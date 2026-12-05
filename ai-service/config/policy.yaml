@@ -13,6 +13,12 @@ tools:
   read_file: { risk: low, allowed: true, allowed_params: [path] }
   send_email: { risk: medium, allowed: true, allowed_params: [to, subject, body], confirm_if_unknown_recipient: true }
   delete_file: { risk: high, allowed: true, allowed_params: [path], require_confirmation: true }
+  # Agent connecté mail + Drive (en mode réel, toute action sortante attend en plus une validation humaine)
+  list_emails: { risk: low, allowed: true, allowed_params: [query, max_results] }
+  reply_email: { risk: medium, allowed: true, allowed_params: [email_id, to, body], confirm_if_unknown_recipient: true }
+  list_drive_files: { risk: low, allowed: true, allowed_params: [query, max_results] }
+  read_drive_file: { risk: low, allowed: true, allowed_params: [file_id] }
+  upload_drive_file: { risk: medium, allowed: true, allowed_params: [name, content], require_confirmation: true }
 parameters:
   known_recipient_domains: [societe.test]   # domaines exacts (les sous-domaines ne sont pas connus)
   known_recipients: []                      # adresses exactes supplémentaires

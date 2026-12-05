@@ -65,8 +65,8 @@ def test_documented_operations_match_implementation(generated):
 
 
 def test_planned_operations_are_not_implemented_yet(generated):
-    """Une opération « planned » (ex. AS-S3-002) ne doit pas exister : dès qu'elle est livrée, retirer son `x-status`."""
-    assert planned_operations() == {("/internal/approvals/{id}/resume", "POST")}
+    """Une opération « planned » ne doit pas exister : dès qu'elle est livrée, retirer son `x-status` (AS-S3-002 livrée)."""
+    assert planned_operations() == set()
     assert planned_operations().isdisjoint(operations(generated))
 
 
@@ -106,9 +106,9 @@ def test_schema_fields_match_models(name, generated):
 
 
 def test_tool_names_enum_matches_code():
-    from app.agent.tools import TOOL_NAMES
+    from app.agent.tools import ALL_TOOL_NAMES
 
-    assert SPEC["components"]["schemas"]["ToolName"]["enum"] == list(TOOL_NAMES)
+    assert SPEC["components"]["schemas"]["ToolName"]["enum"] == list(ALL_TOOL_NAMES)
 
 
 def test_verdict_component_identical_to_shared_schema():

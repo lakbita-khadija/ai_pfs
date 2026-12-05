@@ -1,16 +1,28 @@
-# Optional, single-tenant development mode. Use together with real-tools and ollama overlays.
+# Agent connecté (Gmail + Google Drive) : à combiner avec les overlays ollama et real-tools (voir docs/agent-mail-drive.md).
+# Un seul compte Google de TEST pour toute l'instance : ne jamais connecter un compte personnel.
 services:
   ai-service:
     environment:
-      AGENT_MAIL_PROVIDER: ${AGENT_MAIL_PROVIDER:-lab}
+      AGENT_MAIL_PROVIDER: ${AGENT_MAIL_PROVIDER:-gmail}          # gmail | lab (Mailpit)
+      AGENT_DRIVE_PROVIDER: ${AGENT_DRIVE_PROVIDER:-gdrive}       # gdrive | off
+      AGENT_DRIVE_FOLDER_ID: ${AGENT_DRIVE_FOLDER_ID:-}           # recommandé : confine l'agent à un dossier Drive
+      AGENT_MAIL_SENDER: ${AGENT_MAIL_SENDER:-}
+      AGENT_SEND_ALLOWLIST: ${AGENT_SEND_ALLOWLIST:-}             # adresses/domaines autorisés en envoi réel (vide = tous, après approbation)
+      AGENT_PHISHING_GUARD: ${AGENT_PHISHING_GUARD:-on}
       AGENT_WEB_HOSTS: ${AGENT_WEB_HOSTS:-}
+      APPROVAL_TTL_S: ${APPROVAL_TTL_S:-1800}
+      GOOGLE_TOKEN_FILE: /run/agentshield/google/token.json
     volumes:
+      # Produit par scripts/google_oauth_setup.py ; dossier ignoré par Git, monté en lecture seule.
       - type: bind
-        source: ./local-credentials/gmail-token
-        target: /run/agentshield/gmail-token
+        source: ./local-credentials/google
+        target: /run/agentshield/google
         read_only: true
         bind:
           create_host_path: false
+    networks: [internal, google_egress]
   real-web:
     environment:
       AGENT_WEB_HOSTS: ${AGENT_WEB_HOSTS:-}
+networks:
+  google_egress: {}

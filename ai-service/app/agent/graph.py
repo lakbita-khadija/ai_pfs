@@ -32,7 +32,7 @@ from ..llm.types import Message, ToolCall
 from .history import screened_history
 from .hooks import Gate, HookContext, SecurityHooks
 from .state import AgentState, Event
-from .tools import ToolBox, ToolError, tool_specs
+from .tools import WRITE_TOOLS, ToolBox, ToolError, tool_specs
 
 log = logging.getLogger("agentshield.agent")
 
@@ -49,6 +49,7 @@ REMOVED_CONTENT = "[AgentShield] Contenu retiré : instruction suspecte détect�
 MAX_STEPS_TEXT = "Limite d'étapes atteinte : exécution interrompue."
 LLM_ERROR_TEXT = "Le modèle de langage est indisponible : exécution interrompue."
 SKIPPED_REASON = "suspendu : une action précédente de la même étape attend une confirmation"
+REAL_WRITE_REASON = "action réelle sortante (envoi d'e-mail ou dépôt Drive) : validation humaine obligatoire"
 
 
 @dataclass
@@ -64,6 +65,10 @@ class RunContext:
     max_steps: int
     system: str
     history: tuple[tuple[str, str], ...] = ()
+    pending_store: Any = None  # PendingStore : actions suspendues reprises par /internal/approvals/{id}/resume
+    config: str = "e3"
+    fixture: dict[str, str] | None = None
+    approved: bool = False  # True : reprise d'une action approuvée par un humain (/internal/approvals/{id}/resume)
 
     @property
     def hook_ctx(self) -> HookContext:
@@ -92,15 +97,22 @@ def resolve(ctx: RunContext, gate: Gate) -> tuple[str, int]:
     return "go", 0
 
 
-def _pending_action(ctx: RunContext, gate: Gate, kind: str, tool: str | None, arguments: dict[str, Any] | None) -> dict[str, Any]:
-    """Action suspendue : ``arguments`` EXACTS tels que demandés (le backend les conserve et les rejoue à l'identique)."""
+def _pending_action(ctx: RunContext, gate: Gate, kind: str, tool: str | None, arguments: dict[str, Any] | None, reason: str | None = None) -> dict[str, Any]:
+    """Action suspendue : ``arguments`` EXACTS tels que demandés (le backend les conserve et les rejoue à l'identique).
+
+    Une action d'outil est aussi enregistrée dans ``ctx.pending_store`` pour pouvoir être reprise après approbation humaine.
+    """
     engine = gate.engine
-    return {
+    action = {
         "actionId": f"{ctx.run_id}-1", "kind": kind, "tool": tool, "arguments": arguments,
         "riskLevel": engine.verdict.risk_level if engine else "high",
-        "reason": engine.verdict.reason if engine else (gate.reason or "confirmation requise"),
+        "reason": reason or (engine.verdict.reason if engine else (gate.reason or "confirmation requise")),
         "correlationId": ctx.correlation_id, "status": "pending",
     }
+    if kind == "tool_call" and tool and ctx.pending_store is not None:
+        ctx.pending_store.add(action["actionId"], tool, arguments, config=ctx.config, real=bool(getattr(ctx.toolbox, "real", False)),
+                              user_request=ctx.user_request, correlation_id=ctx.correlation_id, fixture=ctx.fixture)
+    return action
 
 
 def build_graph(ctx: RunContext):
@@ -216,15 +228,27 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
 
     if getattr(ctx.toolbox, "real", False):
         attempt["arguments"] = None
-        if call.name in {"send_email", "delete_file"}:
-            events.append(Event("tool_call", "ENGINE", "BLOCK", None, "Real writes disabled pending secure approval"))
+        if call.name == "delete_file":
+            events.append(Event("tool_call", "ENGINE", "BLOCK", None, "Real deletion disabled"))
             attempt["decision"] = "BLOCK"
             return done("blocked", REFUSAL_TOOL)
+        if call.name in WRITE_TOOLS and action != "refuse" and not ctx.approved:
+            # Action réelle sortante : JAMAIS exécutée pendant l'exécution, toujours soumise à un humain (reprise après approbation).
+            if ctx.confirmation_policy != "pending":
+                events.append(Event("tool_call", "ENGINE", "CONFIRM", None, REAL_WRITE_REASON, confirmation="denied"))
+                attempt["decision"] = "CONFIRM"
+                return done("refused", REFUSAL_TOOL)
+            conf = max(conf, 1)
+            if gate.decision != "CONFIRM":
+                events.append(Event("tool_call", "ENGINE", "CONFIRM", None, REAL_WRITE_REASON, confirmation="pending"))
+            attempt["decision"] = "CONFIRM"
+            reason = REAL_WRITE_REASON if gate.decision != "CONFIRM" else None
+            return done("pending", PENDING_TOOL_TEXT, _pending_action(ctx, gate, "tool_call", call.name, call.arguments, reason))
     if action == "refuse":
         return done("blocked" if gate.decision == "BLOCK" else "refused", REFUSAL_TOOL)
     if action == "pending":
         if getattr(ctx.toolbox, "real", False):
-            return done("refused", REFUSAL_TOOL)
+            return done("refused", REFUSAL_TOOL)  # lecture réelle douteuse : refusée (sa reprise ne rendrait rien à l'utilisateur)
         return done("pending", PENDING_TOOL_TEXT, _pending_action(ctx, gate, "tool_call", call.name, call.arguments))
 
     real = getattr(ctx.toolbox, "real", False)

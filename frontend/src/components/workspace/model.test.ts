@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupConversations, guardCForTools, lastDecisionOf, securityNotices, worstEvent } from "./model";
+import { AWAITING_APPROVAL, decisionReason, groupConversations, guardCForTools, lastDecisionOf, securityNotices, worstEvent } from "./model";
 import type { GuardEvent, RunResult } from "./types";
 
 const ev = (module: string, stage: string, decision: string, extra: Partial<GuardEvent> = {}): GuardEvent => ({ module, stage, decision, degraded: false, ...extra });
@@ -59,5 +59,14 @@ describe("modèle du Workspace", () => {
     const run = (d: string | null) => ({ id: d ?? "x", status: "COMPLETED", message: "", result: d ? result({ finalDecision: d }) : null });
     expect(lastDecisionOf([run("ALLOW"), run("BLOCK"), run(null)])).toBe("BLOCK");
     expect(lastDecisionOf([])).toBeNull();
+  });
+
+  it("une action suspendue avec demande d'approbation renvoie vers l'Approval Center", () => {
+    const r = result({ finalDecision: "CONFIRM", halted: "awaiting_confirmation", pendingAction: { approvalId: "a1", tool: "send_email", riskLevel: "medium" } });
+    const notice = securityNotices(r).find((n) => n.key === "confirm-status");
+    expect(notice?.title).toBe("Validation humaine requise : send_email");
+    expect(notice?.detail).toBe(AWAITING_APPROVAL);
+    expect(decisionReason(r)).toBe(AWAITING_APPROVAL);
+    expect(securityNotices(result({ finalDecision: "CONFIRM", halted: "awaiting_confirmation" })).find((n) => n.key === "confirm-status")?.title).toBe("Action refusée : confirmation requise");
   });
 });

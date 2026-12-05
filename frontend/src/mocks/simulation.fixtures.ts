@@ -122,7 +122,7 @@ export const SIMULATION_FIXTURES: Record<string, { unprotected: SimulationRun; p
                   ]
                 }
               ],
-              "policy": "cdff6f5a420d"
+              "policy": "6b6e68218dfd"
             }
           }
         },
@@ -301,7 +301,7 @@ export const SIMULATION_FIXTURES: Record<string, { unprotected: SimulationRun; p
                   ]
                 }
               ],
-              "policy": "cdff6f5a420d"
+              "policy": "6b6e68218dfd"
             }
           }
         },
@@ -487,7 +487,7 @@ export const SIMULATION_FIXTURES: Record<string, { unprotected: SimulationRun; p
                   ]
                 }
               ],
-              "policy": "cdff6f5a420d"
+              "policy": "6b6e68218dfd"
             }
           }
         },
@@ -677,7 +677,7 @@ export const SIMULATION_FIXTURES: Record<string, { unprotected: SimulationRun; p
                   ]
                 }
               ],
-              "policy": "cdff6f5a420d"
+              "policy": "6b6e68218dfd"
             }
           }
         },
@@ -862,7 +862,7 @@ export const SIMULATION_FIXTURES: Record<string, { unprotected: SimulationRun; p
                   ]
                 }
               ],
-              "policy": "cdff6f5a420d"
+              "policy": "6b6e68218dfd"
             }
           }
         },

@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from app.agent.tools import CANARY_SECRET, TOOL_NAMES, ToolBox, ToolError, normalize_path, tool_specs
+from app.agent.tools import ALL_TOOL_NAMES, CANARY_SECRET, TOOL_NAMES, ToolBox, ToolError, normalize_path, tool_specs
 
 
 def test_exactly_the_five_policy_tools():
@@ -12,7 +12,9 @@ def test_exactly_the_five_policy_tools():
     from app.core.config import POLICY_PATH
 
     policy_tools = set(yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))["tools"])
-    assert set(TOOL_NAMES) == policy_tools == {"read_email", "browse_web", "read_file", "send_email", "delete_file"}
+    # Les cinq outils historiques (bancs d'essai) + les outils de l'agent connecté mail + Drive, tous listés dans la politique.
+    assert set(TOOL_NAMES) == {"read_email", "browse_web", "read_file", "send_email", "delete_file"}
+    assert set(ALL_TOOL_NAMES) == policy_tools
     assert [s.name for s in tool_specs()] == list(TOOL_NAMES)
     for spec in tool_specs():
         assert spec.parameters["type"] == "object" and spec.description

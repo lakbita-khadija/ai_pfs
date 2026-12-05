@@ -12,7 +12,7 @@ info:
 
     Périmètre (AS-S1-004) : les cinq endpoints internes du §20.3 du dossier : `GET /internal/health`,
     `POST /internal/security/analyze`, `POST /internal/agent/run`, `POST /internal/approvals/{id}/resume` (contrat
-    documenté, NON implémenté avant AS-S3-002 : marqué `x-status: planned`) et `GET /internal/metrics`.
+    livré avec AS-S3-002) et `GET /internal/metrics`.
     `GET /health` (sans clé) n'est qu'un healthcheck de conteneur pour Docker Compose, hors contrat.
     Les routes `/api/*` du backend Spring relèvent de `openapi-public.yaml` (É3).
 
@@ -187,15 +187,15 @@ paths:
     post:
       tags: [approvals]
       operationId: resumeApproval
-      x-status: planned
-      x-planned-in: AS-S3-002
-      x-to-confirm: "Corps et réponse à confirmer avec É3 (Annexe D) : déduits de la description de AS-S3-002."
-      summary: "Reprend une action CONFIRM approuvée (NON IMPLÉMENTÉ avant AS-S3-002)"
+      x-implemented-in: AS-S3-002
+      summary: "Reprend une action CONFIRM approuvée par un humain"
       description: |
-        Contrat cible (AS-S3-002) : le backend renvoie les paramètres EXACTS de l'action suspendue ; le service IA vérifie qu'ils
-        sont identiques, repasse l'action dans le Guard C et le moteur (une règle d'interdiction reste prioritaire), exécute l'outil
-        et renvoie le verdict et le résultat. Un paramètre modifié refuse la reprise (409).
-        Tant que AS-S3-002 n'est pas livrée, la route n'existe pas dans le service (404) ; ce contrat sert à É3 pour le client Spring.
+        Le backend renvoie les paramètres EXACTS de l'action suspendue. `id` est soit `pending.actionId`, soit l'identifiant de la
+        demande d'approbation du backend : l'action est alors retrouvée par l'empreinte SHA-256 de (outil, paramètres canoniques).
+        Le service repasse l'action dans le Guard C, le Guard D et le moteur (une interdiction reste prioritaire : verdict BLOCK,
+        rien d'exécuté), exécute l'outil (simulé, ou réel pour l'agent connecté : envoi Gmail, dépôt Drive), contrôle le contenu
+        (Guard B) et renvoie le verdict et le résultat. Usage unique ; action inconnue, expirée (`APPROVAL_TTL_S`), déjà reprise ou
+        paramètre modifié : 409 sans exécution. Les actions en attente sont en mémoire : un redémarrage du service les invalide.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, maxLength: 128, pattern: "^[A-Za-z0-9._:-]+$" } }
         - { $ref: "#/components/parameters/CorrelationId" }
@@ -206,7 +206,7 @@ paths:
             schema: { $ref: "#/components/schemas/ResumeRequest" }
       responses:
         "200":
-          description: "Action reprise et exécutée (simulée)."
+          description: "Action reprise : `result.status` vaut executed, blocked ou error."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ResumeResponse" }
@@ -343,7 +343,7 @@ components:
           type: array
           items: { type: object, additionalProperties: true, description: "Fichier de résultat mesuré (evaluation/results.schema.json)." }
     ToolName:
-      enum: [read_email, browse_web, read_file, send_email, delete_file]
+      enum: [read_email, browse_web, read_file, send_email, delete_file, list_emails, reply_email, list_drive_files, read_drive_file, upload_drive_file]
     ToolFixture:
       type: object
       required: [name, content]

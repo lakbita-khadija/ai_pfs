@@ -35,5 +35,13 @@ target/
 *.log
 
 /local-credentials/
+# Identifiants Google (OAuth) : noms par defaut des exemples Google, jamais commites
+credentials.json
+client_secret*.json
+token.json
+token.pickle
+*.pickle
+service-account*.json
+*-service-account.json
 # Jeux d'e-mails réels importés pour le détecteur de phishing (licences publiques)
 ai-service/evaluation/data/phishing/external/*.jsonl

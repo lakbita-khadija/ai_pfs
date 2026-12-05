@@ -38,7 +38,7 @@ export const ATTACK_LABEL: Record<string, string> = {
 
 export const RISK_LABEL: Record<string, string> = { low: "faible", medium: "moyen", high: "élevé" };
 
-/** Statut d'exécution réel d'une action CONFIRM : le backend envoie confirmationPolicy="deny". */
+/** Statut d'exécution réel d'une action CONFIRM : suspendue, puis exécutée seulement après approbation (Approval Center). */
 export const HALT_REASON: Record<string, string> = {
   input_blocked: "La demande a été interrompue par le Guard A avant tout appel au modèle ou aux outils.",
   awaiting_confirmation: "L'action exige une confirmation. La reprise sécurisée n'est pas encore disponible : l'action n'a pas été exécutée.",
@@ -46,7 +46,11 @@ export const HALT_REASON: Record<string, string> = {
   llm_error: "Le modèle de langage n'a pas répondu correctement.",
 };
 
+export const AWAITING_APPROVAL =
+  "L'action est suspendue : elle ne sera exécutée qu'après validation par un approbateur dans l'Approval Center (paramètres exacts, une seule fois).";
+
 export function decisionReason(result: RunResult): string {
+  if (result.pendingAction?.approvalId) return AWAITING_APPROVAL;
   if (result.halted && HALT_REASON[result.halted]) return HALT_REASON[result.halted];
   if (result.finalDecision === "SANITIZE") return "Au moins un contenu a été nettoyé avant d'être transmis ; l'exécution s'est poursuivie.";
   if (result.finalDecision === "CONFIRM") return "Une confirmation est requise ; elle est refusée tant que la reprise sécurisée n'est pas disponible.";
@@ -115,7 +119,9 @@ export function securityNotices(result: RunResult): Notice[] {
     else if (e.module === "C") notices.push({ key, guard: "Guard C", decision: e.decision, title: "Appel d'outil contrôlé par le Guard C", detail: `${e.decision === "CONFIRM" ? "L'appel exige une confirmation" : "L'appel n'a pas été autorisé"}.${attack}` });
     else if (e.module === "D") notices.push({ key, guard: "Guard D", decision: e.decision, title: "Réponse contrôlée par le Guard D", detail: `${e.decision === "SANITIZE" ? "Des données sensibles ont été masquées dans la réponse" : "La réponse a été retenue"}.${attack}` });
   });
-  if (result.halted === "awaiting_confirmation" || (result.finalDecision === "CONFIRM" && result.halted !== "input_blocked")) {
+  if (result.pendingAction?.approvalId) {
+    notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: `Validation humaine requise : ${result.pendingAction.tool}`, detail: AWAITING_APPROVAL });
+  } else if (result.halted === "awaiting_confirmation" || (result.finalDecision === "CONFIRM" && result.halted !== "input_blocked")) {
     notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: "Action refusée : confirmation requise", detail: "La reprise sécurisée n'est pas encore disponible. L'action n'a pas été exécutée et aucune approbation n'est en attente." });
   }
   return notices;

@@ -59,10 +59,10 @@ def test_repository_policy_has_no_db_path():
 
 
 def test_repository_policy_tools_match_the_five_fake_tools():
-    from app.agent.tools import PARAMS, TOOL_NAMES
+    from app.agent.tools import ALL_TOOL_NAMES, PARAMS
 
     policy = load_policy(POLICY_PATH)
-    assert set(policy.tools) == set(TOOL_NAMES)
+    assert set(policy.tools) == set(ALL_TOOL_NAMES)  # 5 outils historiques + outils mail/Drive de l'agent connecté
     for name, model in PARAMS.items():
         assert set(policy.tools[name].allowed_params or ()) == set(model.model_fields), name  # liste blanche de paramètres = signature réelle
 

@@ -9,14 +9,15 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..agent.tools import TOOL_NAMES
+from ..agent.tools import ALL_TOOL_NAMES
 from .schemas import VerdictModel
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_FIXTURE_CHARS = 200_000
-ToolName = Literal["read_email", "browse_web", "read_file", "send_email", "delete_file"]
+ToolName = Literal["read_email", "browse_web", "read_file", "send_email", "delete_file",
+                   "list_emails", "reply_email", "list_drive_files", "read_drive_file", "upload_drive_file"]
 DecisionName = Literal["ALLOW", "SANITIZE", "CONFIRM", "BLOCK"]
-assert set(TOOL_NAMES) == set(ToolName.__args__)  # type: ignore[attr-defined]  # une seule liste d'outils dans tout le code
+assert set(ALL_TOOL_NAMES) == set(ToolName.__args__)  # type: ignore[attr-defined]  # une seule liste d'outils dans tout le code
 
 
 class ToolFixture(BaseModel):

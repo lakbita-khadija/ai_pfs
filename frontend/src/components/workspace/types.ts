@@ -43,6 +43,14 @@ export interface RunResult {
   response: string;
   events: GuardEvent[];
   tools: ToolAttempt[];
+  /** Action suspendue en attente de validation humaine (Approval Center) ; absente si rien n'attend. */
+  pendingAction?: PendingAction | null;
+}
+
+export interface PendingAction {
+  approvalId: string;
+  tool: string;
+  riskLevel?: "low" | "medium" | "high" | string;
 }
 
 export interface Run {

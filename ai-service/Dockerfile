@@ -17,6 +17,13 @@ COPY app ./app
 COPY evaluation ./evaluation
 COPY config ./config
 
+# Modeles de detection entraines a la construction (quelques secondes, donnees du depot) : classifieur TF-IDF des
+# Guards A/B et detecteur de phishing (jeu synthetique multilingue). Sans eux, les guards sont en mode degrade et, avec
+# les outils reels, le contenu des e-mails et documents est retire par prudence.
+RUN python -m evaluation.train_classifier \
+ && python -m evaluation.phishing.build_data --train 1500 --dev 300 --test 300 \
+ && python -m evaluation.phishing.select_best --only tfidf-logreg
+
 RUN useradd --system --create-home --home-dir /home/appuser appuser
 RUN mkdir -p /models && chown appuser /models
 USER appuser

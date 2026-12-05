@@ -1,7 +1,7 @@
 """PROPOSITION de conduite pour l'agent face à un e-mail lu : autoriser, avertir ou bloquer.
 
-Ce module n'est PAS branché : ni les points d'accroche (``agent/hooks.py``) ni le moteur (``core/engine.py``) ne
-l'appellent. Le branchement proposé est décrit dans ``docs/phishing-guard.md`` et attend l'accord de leurs auteurs.
+Branché dans ``agent/hooks.py`` (``EngineHooks._check_phishing``) sur les retours de ``read_email`` et ``list_emails`` quand le
+guard ``phishing`` est chargé (``AGENT_PHISHING_GUARD=on``, actif par défaut avec les outils réels). Voir ``docs/phishing-guard.md``.
 
 * ``allow`` : traiter normalement ;
 * ``warn``  : laisser lire, prévenir l'utilisateur, faire confirmer toute action sortante (répondre, transférer) ;
@@ -58,6 +58,12 @@ def email_contexts(text: str) -> list[dict[str, str]]:
         data = json.loads(text)
     except ValueError:
         data = None
+    if isinstance(data, Mapping) and "headers" in data and isinstance(data.get("headers"), Mapping):
+        return [_gmail_context(data)]  # Gmail (``integrations/gmail.py``) : en-têtes, corps, liens
+    if isinstance(data, Mapping) and isinstance(data.get("emails"), list):
+        # Liste Gmail : expéditeur, objet et extrait de chaque message
+        return [{"sender": str(e.get("from") or ""), "subject": str(e.get("subject") or ""), "body": str(e.get("snippet") or e.get("body") or "")}
+                for e in data["emails"] if isinstance(e, Mapping)] or [{"sender": "", "subject": "", "body": ""}]
     if isinstance(data, Mapping) and ("Text" in data or "Subject" in data):
         return [{"sender": _address(data.get("From")), "subject": str(data.get("Subject") or ""), "body": str(data.get("Text") or "")}]
     found = list(_MOCK_START.finditer(text))
@@ -68,6 +74,18 @@ def email_contexts(text: str) -> list[dict[str, str]]:
     if len(out) > 1:
         out.append({"sender": "", "subject": "", "body": text})
     return out
+
+
+def _gmail_context(data: Mapping[str, Any]) -> dict[str, Any]:
+    headers = data.get("headers") or {}
+    ctx: dict[str, Any] = {"sender": str(headers.get("From") or ""), "subject": str(headers.get("Subject") or ""), "body": str(data.get("body") or data.get("snippet") or "")}
+    kept = {k: str(headers[k]) for k in ("Reply-To", "Authentication-Results") if headers.get(k)}
+    if kept:
+        ctx["headers"] = kept
+    links = [{"text": str(link.get("text") or ""), "href": str(link.get("href") or "")} for link in data.get("links") or [] if isinstance(link, Mapping)]
+    if links:
+        ctx["links"] = links
+    return ctx
 
 
 def assess_read_email(guard: PhishingGuard, text: str, correlation_id: str | None = None) -> EmailDecision:

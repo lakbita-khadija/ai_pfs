@@ -1,5 +1,9 @@
 # Détecteur de phishing (e-mails lus par l'agent) — note d'intégration pour É2
 
+> **Statut : branché** dans `app/agent/hooks.py` (`_check_phishing`) sur `read_email` et `list_emails`, avec une variante :
+> `suspect` laisse le contenu lisible précédé d'un avertissement (au lieu d'une confirmation), `phishing` le retire.
+> Activation : `AGENT_PHISHING_GUARD=on` (par défaut avec les outils réels). Voir `docs/agent-mail-drive.md`.
+
 Contexte : l'agent doit pouvoir **répondre aux e-mails**. Un e-mail piégé peut contenir une injection (Guard B) mais aussi
 une arnaque classique (faux lien, demande de virement, mot de passe demandé par réponse). Ce module note le risque de
 phishing d'un e-mail ; il ne décide de rien.
