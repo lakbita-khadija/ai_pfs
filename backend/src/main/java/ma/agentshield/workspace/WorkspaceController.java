@@ -8,6 +8,7 @@ import java.util.*;
 import ma.agentshield.approvals.ApprovalService;
 import ma.agentshield.events.SecretMasker;
 import ma.agentshield.integration.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,9 +32,12 @@ public class WorkspaceController {
             "list_emails", "reply_email", "list_drive_files", "read_drive_file", "upload_drive_file",
             "read_attachment", "save_attachment_to_drive", "share_drive_file", "label_email", "archive_email",
             "create_draft", "forward_email", "search_workspace", "list_calendar_events", "create_calendar_event");
+    /** A RUNNING row older than the AI timeout plus a margin belongs to a crashed request: it must not lock the conversation. */
+    private final long staleRunSeconds;
     public WorkspaceController(JdbcTemplate db, AiServiceClient ai, ObjectMapper json, TransactionTemplate tx,
-            ApprovalService approvals, SecretMasker masker) {
+            ApprovalService approvals, SecretMasker masker, @Value("${agentshield.ai-service.timeout-ms:10000}") long aiTimeoutMs) {
         this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker;
+        this.staleRunSeconds=Math.max(60, aiTimeoutMs/1000 + 300);
     }
     private UUID owner(Principal p) {
         return db.queryForObject("SELECT id FROM users WHERE username=? AND enabled", UUID.class, p.getName());
@@ -85,6 +89,10 @@ public class WorkspaceController {
         owned(id,owner(p));
         if(body.requestId()==null || body.message()==null || body.message().isBlank() || body.message().length()>4000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         UUID run=body.requestId(); String correlation=run.toString();
+        // Idempotence and anti double execution: requestId is the primary key (same request twice -> 409) and the partial
+        // unique index workspace_one_running allows a single RUNNING run per conversation (concurrent send -> 409).
+        // A RUNNING row left by a crashed backend would otherwise lock the conversation forever.
+        db.update("UPDATE workspace_runs SET status='FAILED',completed_at=now() WHERE conversation_id=? AND status='RUNNING' AND created_at < now() - make_interval(secs => ?)",id,(double)staleRunSeconds);
         try { db.update("INSERT INTO workspace_runs(id,conversation_id,status,correlation_id) VALUES (?,?,'RUNNING',?)",run,id,correlation); }
         catch(DuplicateKeyException e){throw new ResponseStatusException(HttpStatus.CONFLICT,"Execution already submitted or in progress.");}
         try {

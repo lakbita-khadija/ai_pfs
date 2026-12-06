@@ -12,10 +12,12 @@ interface Props {
 
 export function ChatPanel({ runs, selectedId, hasConversation, onInspect }: Props) {
   const end = useRef<HTMLDivElement>(null);
-  const count = runs.length;
+  // Défilement automatique à chaque nouveau tour ET quand la réponse d'un tour en cours arrive.
+  const last = runs.at(-1);
+  const signature = `${runs.length}:${last?.id ?? ""}:${last?.status ?? ""}:${last?.result ? 1 : 0}`;
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
-  }, [count]);
+  }, [signature]);
   return (
     <div className="ws-messages" role="log" aria-live="polite" aria-label="Messages">
       {runs.length === 0 && (

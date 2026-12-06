@@ -7,13 +7,12 @@ import { applyTheme, loadTheme } from "./preferences";
 import "@fontsource-variable/inter";
 import "./styles.css";
 
-const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
 applyTheme(loadTheme());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter future={ROUTER_FUTURE}>
+    <BrowserRouter>
       <AuthProvider>
         <App />
       </AuthProvider>

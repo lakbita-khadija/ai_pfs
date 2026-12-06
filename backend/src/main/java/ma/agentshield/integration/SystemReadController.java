@@ -2,6 +2,7 @@ package ma.agentshield.integration;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.actuate.health.HealthEndpoint;
@@ -38,6 +39,7 @@ public class SystemReadController {
         catch (RuntimeException ex) { database = "DOWN"; }
         String backend = "UP".equals(health.health().getStatus().getCode()) ? "UP" : "DEGRADED";
         String aiStatus = "DOWN";
+        String model = null;
         try {
             JsonNode data = read("/internal/health");
             if ("ok".equals(data.path("status").asText())) {
@@ -46,13 +48,24 @@ public class SystemReadController {
                         || data.path("stub").asBoolean() || data.path("policy").path("reloadFailed").asBoolean();
                 for (JsonNode guard : data.path("degraded")) { degraded |= guard.asBoolean(); }
                 aiStatus = degraded ? "DEGRADED" : "UP";
+                // Model name only (never provider URL or key), and only for a real, non-simulated LLM.
+                String m = data.path("agent").path("model").asText("");
+                if (!data.path("agent").path("simulated").asBoolean(true) && m.matches("[A-Za-z0-9._:/@+-]{1,80}")) model = m;
             }
         } catch (ResponseStatusException ex) { /* no upstream evidence */ }
         return Map.of("status", "UP".equals(backend) && "UP".equals(database) && "UP".equals(aiStatus) ? "UP" : "DEGRADED",
                 "services", List.of(Map.of("name", "Backend", "status", backend),
                         Map.of("name", "PostgreSQL", "status", database),
-                        Map.of("name", "Service IA", "status", aiStatus,
-                                "detail", "Sonde du service, pas un test d'inference")));
+                        aiService(aiStatus, model)));
+    }
+
+    private static Map<String, Object> aiService(String status, String model) {
+        Map<String, Object> service = new LinkedHashMap<>();
+        service.put("name", "Service IA");
+        service.put("status", status);
+        service.put("detail", "Sonde du service, pas un test d'inference");
+        if (model != null) service.put("model", model);
+        return service;
     }
 
     @GetMapping("/api/analytics/metrics")

@@ -296,6 +296,7 @@ components:
             available: { type: boolean }
             provider: { type: string }
             simulated: { type: boolean }
+            model: { type: string, maxLength: 80, description: "Nom du modèle LLM configuré : /internal/health uniquement, LLM réel uniquement (jamais de clé ni d'URL)." }
             error: { type: string }
         stub: { const: true, description: Présent uniquement sur le stub (AS-S1-010). }
         policy:

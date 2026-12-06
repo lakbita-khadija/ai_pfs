@@ -5,7 +5,6 @@ import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import type { SessionUser } from "../types";
 
-export const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
 export const ANALYST: SessionUser = { username: "analyste", role: "ANALYST", email: "analyste@exemple.test" };
 
@@ -35,7 +34,7 @@ export function mockApi(routes: Routes): ApiMock {
 export function renderApp(path: string, routes: Routes, { loggedIn = true }: { loggedIn?: boolean } = {}) {
   const api = mockApi({ "GET /api/auth/me": loggedIn ? { body: ANALYST } : { status: 401 }, ...routes });
   const utils = render(
-    <MemoryRouter initialEntries={[path]} future={ROUTER_FUTURE}>
+    <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <App />
       </AuthProvider>

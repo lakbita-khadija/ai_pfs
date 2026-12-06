@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AWAITING_APPROVAL, decisionReason, groupConversations, guardCForTools, lastDecisionOf, securityNotices, worstEvent } from "./model";
+import { AWAITING_APPROVAL, decisionReason, groupConversations, guardCForTools, lastDecisionOf, mergeRuns, securityNotices, visibleRuns, worstEvent } from "./model";
 import type { GuardEvent, RunResult } from "./types";
 
 const ev = (module: string, stage: string, decision: string, extra: Partial<GuardEvent> = {}): GuardEvent => ({ module, stage, decision, degraded: false, ...extra });
@@ -69,4 +69,22 @@ describe("modèle du Workspace", () => {
     expect(decisionReason(r)).toBe(AWAITING_APPROVAL);
     expect(securityNotices(result({ finalDecision: "CONFIRM", halted: "awaiting_confirmation" })).find((n) => n.key === "confirm-status")?.title).toBe("Action refusée : confirmation requise");
   });
+
+  it("dédoublonne le tour optimiste avec la ligne RUNNING du backend (même requestId)", () => {
+    const pending = { id: "req-1", status: "RUNNING", message: "x", result: null, pending: true };
+    expect(visibleRuns([], pending)).toHaveLength(1);
+    expect(visibleRuns([{ id: "req-1", status: "RUNNING", message: "x", result: null }], pending)).toHaveLength(1);
+    expect(visibleRuns([{ id: "autre", status: "COMPLETED", message: "y", result: null }], pending)).toHaveLength(2);
+    expect(visibleRuns([{ id: "req-1", status: "RUNNING", message: "[Message not retained]", result: null }], pending)[0].message).toBe("x");
+  });
+
+  it("un relevé tardif ne fait pas repasser un tour terminé à RUNNING", () => {
+    const result = { correlationId: "c", finalDecision: "ALLOW", totalMs: 1, halted: "", response: "ok", events: [], tools: [] };
+    const done = { id: "r", status: "COMPLETED", message: "x", result };
+    const merged = mergeRuns([done], [{ id: "r", status: "RUNNING", message: "x", result: null }]);
+    expect(merged).toEqual([done]);
+    expect(mergeRuns([done], [])).toEqual([done]);
+    expect(mergeRuns([], [{ id: "r", status: "RUNNING", message: "x", result: null }])[0].status).toBe("RUNNING");
+  });
 });
+

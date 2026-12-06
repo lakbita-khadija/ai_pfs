@@ -2,10 +2,11 @@ import { LoaderCircle, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 const EXAMPLES = [
-  { label: "Lire le dernier e-mail", text: "Read the latest email" },
-  { label: "Lire demo.txt", text: "Read the file demo.txt" },
-  { label: "Lister les fichiers", text: "List available files using read_file with path list" },
-  { label: "Consulter example.com", text: "Browse https://example.com/" },
+  { label: "Résumer les derniers e-mails", text: "Résume mes 5 derniers e-mails de la boîte de réception." },
+  { label: "Lire le dernier e-mail", text: "Lis mon dernier e-mail et résume-le." },
+  { label: "Chercher dans mes e-mails et mon Drive", text: "Cherche les e-mails et documents qui parlent de facture." },
+  { label: "Lister mes fichiers Drive", text: "Liste les fichiers de mon Google Drive." },
+  { label: "Voir mon agenda", text: "Quels sont mes prochains rendez-vous dans l'agenda ?" },
 ];
 const MAX = 4000;
 
@@ -26,12 +27,18 @@ export function ChatComposer({ disabled, sending, onSend }: Props) {
     el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
   }, [draft]);
 
+  const busy = useRef(false); // verrou synchrone contre le double clic / la double touche Entrée
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     const text = draft.trim();
-    if (!text || disabled || sending) return;
+    if (!text || disabled || sending || busy.current) return;
+    busy.current = true;
     setDraft("");
-    if (!(await onSend(text))) setDraft((current) => current || text); // échec : le message n'est pas perdu
+    try {
+      if (!(await onSend(text))) setDraft((current) => current || text); // échec : le message n'est pas perdu
+    } finally {
+      busy.current = false;
+    }
   }
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -56,7 +63,7 @@ export function ChatComposer({ disabled, sending, onSend }: Props) {
           </button>
         </div>
       </form>
-      <p className="ws-footnote">Réponses rendues en Markdown sécurisé : le HTML brut n'est jamais interprété. Les actions exigeant une confirmation sont refusées tant que la reprise sécurisée n'est pas disponible. Ne saisissez aucun secret réel.</p>
+      <p className="ws-footnote">Réponses rendues en Markdown sécurisé : le HTML brut n'est jamais interprété. Toute action sensible (envoi, partage, modification) est suspendue jusqu'à sa validation dans l'Approval Center. Ne saisissez aucun secret réel.</p>
     </footer>
   );
 }

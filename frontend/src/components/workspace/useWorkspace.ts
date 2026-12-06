@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "../../services/http";
-import { lastDecisionOf } from "./model";
+import { ApiError } from "../../services/http";
+import { lastDecisionOf, mergeRuns, visibleRuns } from "./model";
 import type { Conversation, Decision, Run } from "./types";
 
 const BASE = "/api/workspace/conversations";
@@ -11,7 +12,10 @@ const POLL_MS = 5000;
  *  - une réponse tardive d'une conversation précédente n'est plus ajoutée à la conversation affichée ;
  *  - les chargements périodiques sont annulables (AbortController) et ne s'empilent pas ;
  *  - le message de l'utilisateur apparaît tout de suite (tour « pending ») et le brouillon est restauré si l'envoi échoue ;
- *  - la dernière décision connue de chaque conversation visitée est mémorisée pour la liste.
+ *  - la dernière décision connue de chaque conversation visitée est mémorisée pour la liste ;
+ *  - un seul envoi à la fois (verrou synchrone : un double clic ou deux « Entrée » rapides ne créent pas deux
+ *    exécutions), et le tour optimiste est dédoublonné avec la ligne « RUNNING » relue depuis le backend
+ *    (même identifiant = requestId), ce qui supprimait le double message et le double loader.
  */
 export function useWorkspace() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -24,6 +28,7 @@ export function useWorkspace() {
   const [error, setError] = useState("");
   const [known, setKnown] = useState<Record<string, Decision>>({});
   const activeRef = useRef("");
+  const inFlight = useRef(false); // verrou synchrone : l'état `sending` n'est visible qu'au rendu suivant
   useEffect(() => {
     activeRef.current = activeId;
   }, [activeId]);
@@ -66,7 +71,7 @@ export function useWorkspace() {
       request<Run[]>(`${BASE}/${activeId}/runs`, {}, controller.signal)
         .then((items) => {
           if (controller.signal.aborted || activeRef.current !== activeId) return;
-          setRuns(items);
+          setRuns((old) => mergeRuns(old, items));
           setSelectedId((old) => (items.some((r) => r.id === old) ? old : (items.at(-1)?.id ?? "")));
           const d = lastDecisionOf(items);
           if (d) setKnown((k) => (k[activeId] === d ? k : { ...k, [activeId]: d }));
@@ -91,32 +96,39 @@ export function useWorkspace() {
     }
   }, [switchTo]);
 
-  const send = useCallback(
-    async (message: string): Promise<boolean> => {
-      const text = message.trim();
-      const id = activeRef.current;
-      if (!id || !text || sending) return false;
-      setSending(true);
-      setError("");
-      setPending({ id: `pending-${crypto.randomUUID()}`, status: "RUNNING", message: text, result: null, pending: true });
-      try {
-        const run = await request<Run>(`${BASE}/${id}/runs`, { method: "POST", json: { requestId: crypto.randomUUID(), message: text } });
-        if (activeRef.current !== id) return true; // l'utilisateur a changé de conversation : l'historique sera rechargé à son retour
-        setRuns((old) => [...old.filter((r) => r.id !== run.id), run]);
-        setSelectedId(run.id);
-        const d = lastDecisionOf([run]);
-        if (d) setKnown((k) => ({ ...k, [id]: d }));
-        return true;
-      } catch {
-        if (activeRef.current === id) setError("L'exécution a échoué ou son résultat est inconnu. Consultez l'historique avant de renvoyer le message.");
-        return false;
-      } finally {
-        setSending(false);
-        setPending(null);
+  const send = useCallback(async (message: string): Promise<boolean> => {
+    const text = message.trim();
+    const id = activeRef.current;
+    if (!id || !text || inFlight.current) return false;
+    inFlight.current = true;
+    setSending(true);
+    setError("");
+    // Un identifiant par envoi volontaire : il sert de clé d'idempotence côté backend et d'identifiant du tour.
+    const requestId = crypto.randomUUID();
+    setPending({ id: requestId, status: "RUNNING", message: text, result: null, pending: true });
+    try {
+      const run = await request<Run>(`${BASE}/${id}/runs`, { method: "POST", json: { requestId, message: text } });
+      if (activeRef.current !== id) return true; // l'utilisateur a changé de conversation : l'historique sera rechargé à son retour
+      setRuns((old) => [...old.filter((r) => r.id !== run.id), run]);
+      setSelectedId(run.id);
+      const d = lastDecisionOf([run]);
+      if (d) setKnown((k) => ({ ...k, [id]: d }));
+      return true;
+    } catch (e) {
+      if (activeRef.current === id) {
+        setError(
+          e instanceof ApiError && e.status === 409
+            ? "Une exécution est déjà en cours dans cette conversation. Attendez sa fin avant d'envoyer un nouveau message."
+            : "L'exécution a échoué ou son résultat est inconnu. Consultez l'historique avant de renvoyer le message.",
+        );
       }
-    },
-    [sending],
-  );
+      return false;
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+      setPending(null);
+    }
+  }, []);
 
   const rename = useCallback(
     async (id: string, title: string) => {
@@ -150,10 +162,10 @@ export function useWorkspace() {
   );
 
   const withDecisions = useMemo(() => conversations.map((c) => ({ ...c, lastDecision: c.lastDecision ?? known[c.id] ?? null })), [conversations, known]);
-  const visibleRuns = useMemo(() => (pending ? [...runs, pending] : runs), [runs, pending]);
+  const shownRuns = useMemo(() => visibleRuns(runs, pending), [runs, pending]);
 
   return {
-    conversations: withDecisions, activeId, runs: visibleRuns, selectedId, setSelectedId, sending, loading, error,
+    conversations: withDecisions, activeId, runs: shownRuns, selectedId, setSelectedId, sending, loading, error,
     clearError: () => setError(""), switchTo, create, send, rename, archive,
   };
 }

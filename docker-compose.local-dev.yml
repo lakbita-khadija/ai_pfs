@@ -1,5 +1,17 @@
-﻿services:
+# Développement local du service IA SANS reconstruire l'image : le code Python de l'hôte remplace celui de l'image.
+#
+# Cause de l'erreur « ModuleNotFoundError: No module named 'app.agent.drive_context' » : l'ancienne version ne montait
+# QUE service.py. Dès que service.py importait un nouveau module, ce module n'existait pas dans l'image (construite
+# plus tôt) et le service IA ne démarrait plus (unhealthy -> backend et frontend bloqués). On monte donc le paquet
+# complet, avec la configuration (policy.yaml) et le paquet evaluation importé par app, pour garder le tout cohérent.
+#
+# Les modèles des Guards (models_cache) restent ceux construits dans l'image (Dockerfile). Pour utiliser des modèles
+# entraînés sur l'hôte, décommentez la ligne models_cache : le dossier doit alors contenir guard_a_tfidf.joblib et
+# phishing_best.joblib, sinon les Guards passent en mode dégradé (contenu externe retiré en mode connecté).
+services:
   ai-service:
     volumes:
-      - ./ai-service/models_cache:/srv/models_cache:ro
-      - ./ai-service/app/agent/service.py:/srv/app/agent/service.py:ro
+      - ./ai-service/app:/srv/app:ro
+      - ./ai-service/config:/srv/config:ro
+      - ./ai-service/evaluation:/srv/evaluation:ro
+      # - ./ai-service/models_cache:/srv/models_cache:ro

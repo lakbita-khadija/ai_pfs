@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
-import { ANALYST, ROUTER_FUTURE } from "../test/utils";
+import { ANALYST } from "../test/utils";
 
 /**
  * Tests du Live Security Monitor — FIXTURES : `fetch` est simulé, aucun vrai backend n'est contacté.
@@ -41,7 +41,7 @@ function renderMonitor(handler: (call: number, page: number) => Reply | Promise<
     if (url.startsWith("/api/dashboard/overview")) return json(await ctx.overview.value);
     return new Response("not found", { status: 404 });
   });
-  const utils = render(<MemoryRouter initialEntries={[path]} future={ROUTER_FUTURE}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+  const utils = render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
   return { ctx, ...utils };
 }
 

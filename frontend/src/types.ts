@@ -42,6 +42,8 @@ export interface ServiceHealth {
   name: string;
   status: ServiceState;
   detail?: string | null;
+  /** Nom du modèle LLM configuré (service IA uniquement, LLM réel) : jamais de clé ni d'URL. */
+  model?: string | null;
 }
 export interface SystemHealth {
   services: ServiceHealth[];

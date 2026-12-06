@@ -13,8 +13,8 @@ interface Props {
 
 /**
  * En-tête de l'agent. Seules des informations réelles sont affichées : le mode de protection est une constante du
- * backend (WorkspaceController : protected / e3), l'état du service IA vient de /api/system/services. Le modèle
- * et le fournisseur ne sont pas exposés par l'API Workspace : ils sont signalés comme indisponibles, jamais devinés.
+ * backend (WorkspaceController : protected / e3), l'état du service IA vient de /api/system/services. Le nom du modèle
+ * n'est affiché que s'il est publié par cette sonde (LLM réel configuré) ; sinon il est signalé « non exposé », jamais deviné.
  */
 export function WorkspaceHeader({ onToggleList, onToggleInspector, listOpen, inspectorOpen }: Props) {
   const { state } = useAsync((signal) => systemService.health(signal));
@@ -25,11 +25,13 @@ export function WorkspaceHeader({ onToggleList, onToggleInspector, listOpen, ins
       <span className="ws-agent-icon" aria-hidden="true"><Bot size={20} /></span>
       <div className="ws-agent-id">
         <h1>Assistant AgentShield</h1>
-        <p>Lecture d'e-mails et de fichiers, navigation web contrôlée</p>
+        <p>E-mails, documents et agenda sous contrôle des quatre Guards</p>
       </div>
       <ul className="ws-chips" aria-label="État de l'agent">
         <li className="ws-chip ws-chip-protect"><ShieldCheck aria-hidden="true" size={13} /> Protégé · E3</li>
-        <li className="ws-chip ws-chip-muted" title="Le modèle et son fournisseur ne sont pas exposés par l'API Workspace."><Cpu aria-hidden="true" size={13} /> Modèle LLM : non exposé</li>
+        {ai?.model
+          ? <li className="ws-chip" title="Modèle LLM configuré dans le service IA (sonde /api/system/services)."><Cpu aria-hidden="true" size={13} /> Modèle LLM : {ai.model}</li>
+          : <li className="ws-chip ws-chip-muted" title="Le service IA ne publie pas de modèle LLM réel (LLM simulé ou sonde indisponible)."><Cpu aria-hidden="true" size={13} /> Modèle LLM : non exposé</li>}
         <li className={`ws-chip${ai ? ` ws-chip-${ai.status.toLowerCase()}` : " ws-chip-muted"}`} title={ai?.detail ?? undefined}>
           <span className="ws-dot" aria-hidden="true" /> Service IA : {ai ? SERVICE_LABEL[ai.status] : state.status === "loading" ? "vérification…" : "indisponible"}
         </li>

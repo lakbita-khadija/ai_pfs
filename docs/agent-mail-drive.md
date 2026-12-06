@@ -73,6 +73,10 @@ docker compose -f docker-compose.yml -f docker-compose.ollama.yml -f docker-comp
 ```
 Ouvrir http://localhost:5173 → *AI Agent Workspace*.
 
+Sous Windows PowerShell, le script `scripts/start-agentshield.ps1` fait la même chose. Il vérifie aussi `.env`, le
+jeton et les healthchecks : `.\scripts\start-agentshield.ps1 -Mode connected -DevFrontend` (voir
+[agent-hardening.md](agent-hardening.md), §7).
+
 ## 3. Utilisation
 - « Liste mes 5 derniers e-mails », « Lis le dernier e-mail et résume-le » → exécutés directement (lecture), contenu contrôlé
   par le Guard B et le détecteur de phishing.

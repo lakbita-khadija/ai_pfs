@@ -6,7 +6,6 @@ Aucune suppression ni modification de fichier existant n'est possible. Le conten
 """
 from __future__ import annotations
 
-import io
 import json
 import os
 import re
@@ -17,6 +16,7 @@ import httpx
 
 from .google_api import GoogleAPI, GoogleAPIError
 from .google_auth import GoogleCredentials
+from .text_extract import DOCX, XLSX, UnsupportedContent, extract_text
 
 DRIVE_BASE = "https://www.googleapis.com/"
 FILE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -33,7 +33,8 @@ EXPORTS = {
 TEXT_TYPES = {"application/json", "application/xml", "text/csv", "text/markdown", "text/plain", "text/html"}
 UPLOAD_TYPES = {".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv", ".json": "application/json"}
 # Pièces jointes enregistrées telles quelles (aucun exécutable, aucune macro)
-BINARY_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", **UPLOAD_TYPES}
+BINARY_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".docx": DOCX, ".xlsx": XLSX, **UPLOAD_TYPES}
+OFFICE_TYPES = {"application/pdf", DOCX, XLSX}
 SHARE_ROLES = {"reader", "commenter"}
 FIELDS = "id,name,mimeType,modifiedTime,size,parents,webViewLink"
 
@@ -76,19 +77,18 @@ class DriveClient:
         if mime in EXPORTS:
             raw = self.api.request("GET", path + "/export", params={"mimeType": EXPORTS[mime]}, max_bytes=MAX_DOWNLOAD).content
             text = raw.decode("utf-8", errors="replace")
-        elif mime == "application/pdf":
-            from pypdf import PdfReader
-
+        elif mime in OFFICE_TYPES:
+            # PDF, Word .docx, Excel .xlsx : extraction bornée commune (text_extract) ; le texte reste une donnée non fiable.
             raw = self.api.request("GET", path, params={"alt": "media"}, max_bytes=MAX_DOWNLOAD).content
-            reader = PdfReader(io.BytesIO(raw))
-            if len(reader.pages) > MAX_PDF_PAGES:
-                raise GoogleAPIError(f"PDF trop long (plus de {MAX_PDF_PAGES} pages)")
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            try:
+                text = extract_text(raw, mime, str(meta.get("name") or ""))
+            except UnsupportedContent as exc:
+                raise GoogleAPIError(str(exc)) from exc
         elif mime.startswith("text/") or mime in TEXT_TYPES:
             raw = self.api.request("GET", path, params={"alt": "media"}, max_bytes=MAX_DOWNLOAD).content
             text = raw.decode("utf-8", errors="replace")
         else:
-            raise GoogleAPIError("format de fichier Drive non pris en charge (Docs, Sheets, Slides, PDF ou texte)")
+            raise GoogleAPIError("format de fichier Drive non pris en charge (Docs, Sheets, Slides, PDF, Word .docx, Excel .xlsx ou texte)")
         return {"id": meta.get("id"), "name": meta.get("name"), "mimeType": mime, "content": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT}
 
     def upload_text(self, name: str, content: str) -> dict[str, Any]:

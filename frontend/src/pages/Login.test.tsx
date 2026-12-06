@@ -70,13 +70,13 @@ describe("Login — Secure Access Portal (fixtures : fetch simulé, aucun vrai b
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => { release = r; });
     renderApp("/login", {}, { loggedIn: false });
-    const original = globalThis.fetch;
-    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const original = vi.mocked(globalThis.fetch).getMockImplementation()!; // le fetch simulé par renderApp
+    const spy = vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
       if (String(input).endsWith("/api/auth/login")) {
         await gate;
         return new Response(JSON.stringify(ANALYST), { status: 200, headers: { "Content-Type": "application/json" } });
       }
-      return (original as typeof fetch)(input, init);
+      return original(input, init);
     });
     await userEvent.type(await screen.findByLabelText("Username"), "analyste");
     await userEvent.type(screen.getByLabelText("Password"), TEST_PWD);

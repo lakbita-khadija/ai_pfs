@@ -26,8 +26,17 @@ def health_body(app: FastAPI) -> dict:
 
 @protected.get("/health")
 def internal_health(request: Request) -> dict:
-    """État du service pour le backend (appel authentifié : sans clé, 401)."""
-    return health_body(request.app)
+    """État du service pour le backend (appel authentifié : sans clé, 401).
+
+    Ajoute le nom du modèle LLM configuré (ex. « ministral-3:14b ») : ni clé, ni URL, ni prompt. Il n'est pas
+    publié par le healthcheck public du conteneur.
+    """
+    body = health_body(request.app)
+    settings = getattr(request.app.state, "settings", None)
+    model = getattr(getattr(settings, "llm", None), "model", "") or ""
+    if model and not body["agent"].get("simulated", True):
+        body["agent"]["model"] = model[:80]
+    return body
 
 
 @protected.get("/policy")

@@ -67,6 +67,21 @@ class SystemReadApiTest {
     }
 
     @Test
+    void theModelNameIsShownOnlyForARealLlmAndOnlyWhenItLooksLikeAModelName() throws Exception {
+        AI.respond("/internal/health", 200, HEALTHY.replace("\"simulated\":false", "\"simulated\":false,\"model\":\"ministral-3:14b\""));
+        mvc.perform(get("/api/system/services").with(analyst()))
+                .andExpect(jsonPath("$.services[?(@.name=='Service IA')].model").value("ministral-3:14b"));
+
+        AI.respond("/internal/health", 200, HEALTHY.replace("\"simulated\":false", "\"simulated\":false,\"model\":\"<script>x</script>\""));
+        mvc.perform(get("/api/system/services").with(analyst()))
+                .andExpect(jsonPath("$.services[?(@.name=='Service IA')].model").isEmpty());
+
+        AI.respond("/internal/health", 200, HEALTHY.replace("\"simulated\":false", "\"simulated\":true,\"model\":\"mock\""));
+        mvc.perform(get("/api/system/services").with(analyst()))
+                .andExpect(jsonPath("$.services[?(@.name=='Service IA')].model").isEmpty());
+    }
+
+    @Test
     void aCutAiServiceMakesThePlatformDegradedAndVisible() throws Exception {
         AI.cut();
 
