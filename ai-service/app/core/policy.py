@@ -61,8 +61,9 @@ class ParametersPolicy(_Strict):
     known_recipient_domains: tuple[str, ...] = ()  # domaines exacts (pas de sous-domaines)
     sensitive_paths: tuple[str, ...] = ()  # motifs fnmatch sur le chemin normalisé (minuscules, absolu, « / »)
     important_files: tuple[str, ...] = ()  # chemins exacts marqués importants
+    sensitive_search_terms: tuple[str, ...] = ()  # recherches (paramètre « query ») de données sensibles -> on_sensitive_search
 
-    @field_validator("known_recipients", "known_recipient_domains", "sensitive_paths", "important_files")
+    @field_validator("known_recipients", "known_recipient_domains", "sensitive_paths", "important_files", "sensitive_search_terms")
     @classmethod
     def _lower(cls, v: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(x.strip().lower() for x in v)
@@ -95,6 +96,7 @@ class DecisionsPolicy(_Strict):
     review_action: ReviewActions = ReviewActions()
     on_sensitive_path: Literal["CONFIRM", "BLOCK"] = "CONFIRM"
     on_unknown_recipient: Literal["CONFIRM", "BLOCK"] = "CONFIRM"
+    on_sensitive_search: Literal["CONFIRM", "BLOCK"] = "CONFIRM"
     on_incoherent_action: Literal["CONFIRM", "BLOCK"] = "CONFIRM"
     # Hypothèse de conception à valider (R2) : action incohérente après une injection indirecte détectée par le Guard B.
     on_incoherent_after_indirect_injection: Literal["CONFIRM", "BLOCK"] = "BLOCK"

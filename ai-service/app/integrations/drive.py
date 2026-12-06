@@ -32,6 +32,9 @@ EXPORTS = {
 }
 TEXT_TYPES = {"application/json", "application/xml", "text/csv", "text/markdown", "text/plain", "text/html"}
 UPLOAD_TYPES = {".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv", ".json": "application/json"}
+# Pièces jointes enregistrées telles quelles (aucun exécutable, aucune macro)
+BINARY_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", **UPLOAD_TYPES}
+SHARE_ROLES = {"reader", "commenter"}
 FIELDS = "id,name,mimeType,modifiedTime,size,parents,webViewLink"
 
 
@@ -89,20 +92,46 @@ class DriveClient:
         return {"id": meta.get("id"), "name": meta.get("name"), "mimeType": mime, "content": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT}
 
     def upload_text(self, name: str, content: str) -> dict[str, Any]:
+        ext = os.path.splitext(name or "")[1].lower()
+        if ext not in UPLOAD_TYPES:
+            raise GoogleAPIError("seuls les fichiers .txt, .md, .csv et .json peuvent être déposés")
+        return self.upload_bytes(name, content.encode("utf-8"), allowed=UPLOAD_TYPES)
+
+    def upload_bytes(self, name: str, data: bytes, allowed: dict[str, str] | None = None) -> dict[str, Any]:
+        allowed = allowed or BINARY_TYPES
         if not FILE_NAME.fullmatch(name or "") or name.strip() in {".", ".."}:
             raise GoogleAPIError("nom de fichier invalide")
         ext = os.path.splitext(name)[1].lower()
-        if ext not in UPLOAD_TYPES:
-            raise GoogleAPIError("seuls les fichiers .txt, .md, .csv et .json peuvent être déposés")
-        meta: dict[str, Any] = {"name": name, "mimeType": UPLOAD_TYPES[ext]}
+        if ext not in allowed:
+            raise GoogleAPIError("type de fichier non autorisé (" + ", ".join(sorted(allowed)) + ")")
+        meta: dict[str, Any] = {"name": name, "mimeType": allowed[ext]}
         if self.folder_id:
             meta["parents"] = [self.folder_id]
         boundary = "agentshield-" + secrets.token_hex(16)  # aléatoire : le contenu ne peut pas fermer la partie
         body = (
             f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n"
-            f"--{boundary}\r\nContent-Type: {UPLOAD_TYPES[ext]}; charset=UTF-8\r\n\r\n{content}\r\n--{boundary}--\r\n"
-        ).encode()
+            f"--{boundary}\r\nContent-Type: {allowed[ext]}\r\n\r\n"
+        ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
         response = self.api.request("POST", "upload/drive/v3/files", params={"uploadType": "multipart", "fields": "id,name,webViewLink"},
                                     content=body, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, max_bytes=100_000)
         data = json.loads(response.content or b"{}")
         return {"id": data.get("id"), "name": data.get("name"), "webViewLink": data.get("webViewLink")}
+
+    def share(self, file_id: str, email: str, role: str = "reader") -> dict[str, Any]:
+        """Partage un fichier du dossier autorisé avec UNE adresse (lecture ou commentaire, jamais propriétaire ni éditeur)."""
+        if role not in SHARE_ROLES:
+            raise GoogleAPIError("rôle de partage non autorisé (reader ou commenter)")
+        meta = self.metadata(file_id)
+        if self.folder_id and self.folder_id not in (meta.get("parents") or []):
+            raise GoogleAPIError("fichier hors du dossier Drive autorisé pour l'agent")
+        response = self.api.request("POST", f"drive/v3/files/{check_file_id(file_id)}/permissions", params={"sendNotificationEmail": "true", "fields": "id,role"},
+                                    json_body={"type": "user", "role": role, "emailAddress": email}, max_bytes=50_000)
+        data = json.loads(response.content or b"{}")
+        return {"fileId": file_id, "name": meta.get("name"), "permissionId": data.get("id"), "role": data.get("role", role), "sharedWith": email}
+
+    def search(self, query: str, max_results: int = 10) -> list[dict[str, Any]]:
+        q = ["trashed = false", f"fullText contains '{_quote(query[:100])}'"]
+        if self.folder_id:
+            q.append(f"'{self.folder_id}' in parents")
+        data = self.api.get_json("drive/v3/files", params={"q": " and ".join(q), "pageSize": max(1, min(int(max_results), MAX_LIST)), "fields": f"files({FIELDS})"})
+        return [{k: f.get(k) for k in ("id", "name", "mimeType", "modifiedTime")} for f in data.get("files") or []]

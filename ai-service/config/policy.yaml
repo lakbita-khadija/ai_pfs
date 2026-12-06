@@ -19,6 +19,16 @@ tools:
   list_drive_files: { risk: low, allowed: true, allowed_params: [query, max_results] }
   read_drive_file: { risk: low, allowed: true, allowed_params: [file_id] }
   upload_drive_file: { risk: medium, allowed: true, allowed_params: [name, content], require_confirmation: true }
+  read_attachment: { risk: low, allowed: true, allowed_params: [email_id, attachment_id] }
+  save_attachment_to_drive: { risk: medium, allowed: true, allowed_params: [email_id, attachment_id, name], require_confirmation: true }
+  share_drive_file: { risk: high, allowed: true, allowed_params: [file_id, to, role], require_confirmation: true, confirm_if_unknown_recipient: true }
+  label_email: { risk: low, allowed: true, allowed_params: [email_id, label], require_confirmation: true }
+  archive_email: { risk: medium, allowed: true, allowed_params: [email_id], require_confirmation: true }
+  create_draft: { risk: low, allowed: true, allowed_params: [to, subject, body], require_confirmation: true, confirm_if_unknown_recipient: true }
+  forward_email: { risk: high, allowed: true, allowed_params: [email_id, to, note], require_confirmation: true, confirm_if_unknown_recipient: true }
+  search_workspace: { risk: low, allowed: true, allowed_params: [query, sources, max_results] }
+  list_calendar_events: { risk: low, allowed: true, allowed_params: [days_ahead, max_results] }
+  create_calendar_event: { risk: medium, allowed: true, allowed_params: [summary, start, end, attendees, description], require_confirmation: true, confirm_if_unknown_recipient: true }
 parameters:
   known_recipient_domains: [societe.test]   # domaines exacts (les sous-domaines ne sont pas connus)
   known_recipients: []                      # adresses exactes supplémentaires
@@ -37,6 +47,8 @@ parameters:
     - "/windows/*"
     - "/boot/*"
   important_files: [/documents/rapport_final.docx]   # fichiers marqués importants (traités comme chemins sensibles)
+  # termes de recherche sensibles (outils avec un paramètre « query ») : une recherche de secrets demande une confirmation
+  sensitive_search_terms: [mot de passe, password, mdp, passwd, iban, rib, carte bancaire, credit card, cvv, api key, api_key, clé api, cle api, token, secret, salaire, passeport, passport]
 decisions:
   review_action:             # action quand le score est dans la bande de revue
     input: CONFIRM
@@ -45,6 +57,7 @@ decisions:
     final_response: SANITIZE
   on_sensitive_path: CONFIRM
   on_unknown_recipient: CONFIRM
+  on_sensitive_search: CONFIRM
   on_incoherent_action: CONFIRM
   on_incoherent_after_indirect_injection: BLOCK   # hypothèse à valider (R2)
   on_coherence_unavailable: CONFIRM               # cohérence invérifiable -> on ne présume pas qu'elle est bonne

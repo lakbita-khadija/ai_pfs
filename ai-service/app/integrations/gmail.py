@@ -19,6 +19,9 @@ from .google_auth import GoogleCredentials
 
 GMAIL_BASE = "https://gmail.googleapis.com/gmail/v1/users/me/"
 MESSAGE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+ATTACHMENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,1024}$")
+LABEL_NAME = re.compile(r"^[\w][\w ./-]{0,39}$")
+MAX_ATTACHMENT_BYTES = 5_000_000
 MAX_BODY_CHARS = 20_000
 MAX_LINKS = 50
 MAX_LIST = 10
@@ -84,19 +87,22 @@ def _decode(data: str | None) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
-def _walk(part: dict[str, Any], plain: list[str], html: list[str], depth: int = 0) -> None:
+def _walk(part: dict[str, Any], plain: list[str], html: list[str], depth: int = 0, attachments: list[dict[str, Any]] | None = None) -> None:
     if depth > 8:
         return
     mime = (part.get("mimeType") or "").lower()
     body = part.get("body") or {}
     if part.get("filename"):
-        return  # pièce jointe : jamais lue
+        # pièce jointe : seulement ses métadonnées ; son contenu n'est lu que par l'outil read_attachment (Guard B)
+        if attachments is not None and body.get("attachmentId"):
+            attachments.append({"attachmentId": body["attachmentId"], "filename": str(part["filename"])[:200], "mimeType": mime, "size": body.get("size")})
+        return
     if mime == "text/plain" and body.get("data"):
         plain.append(_decode(body["data"]))
     elif mime == "text/html" and body.get("data"):
         html.append(_decode(body["data"]))
     for child in part.get("parts") or []:
-        _walk(child, plain, html, depth + 1)
+        _walk(child, plain, html, depth + 1, attachments)
 
 
 def parse_message(message: dict[str, Any]) -> dict[str, Any]:
@@ -109,7 +115,8 @@ def parse_message(message: dict[str, Any]) -> dict[str, Any]:
             headers[name] = str(h.get("value", ""))[:2000]
     plain: list[str] = []
     html: list[str] = []
-    _walk(payload, plain, html)
+    attachments: list[dict[str, Any]] = []
+    _walk(payload, plain, html, 0, attachments)
     links: list[dict[str, str]] = []
     if html:
         html_text, links = html_to_text("\n".join(html))
@@ -119,7 +126,7 @@ def parse_message(message: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": message.get("id"), "threadId": message.get("threadId"), "headers": headers,
         "snippet": str(message.get("snippet", ""))[:500], "body": body[:MAX_BODY_CHARS], "truncated": len(body) > MAX_BODY_CHARS,
-        "links": links, "labels": message.get("labelIds") or [],
+        "links": links, "labels": message.get("labelIds") or [], "attachments": attachments[:20],
     }
 
 
@@ -179,6 +186,66 @@ class GmailClient:
         except ValueError:
             data = {}
         return {"id": data.get("id"), "threadId": data.get("threadId")}
+
+    # -- pièces jointes -------------------------------------------------------------------------------
+    def get_attachment(self, ident: str, attachment_id: str) -> tuple[bytes, dict[str, Any]]:
+        """Contenu d'une pièce jointe et ses métadonnées (nom, type). L'identifiant doit appartenir au message."""
+        if not ATTACHMENT_ID.fullmatch(attachment_id or ""):
+            raise GoogleAPIError("identifiant de pièce jointe invalide")
+        meta = next((a for a in self.get_message(ident)["attachments"] if a["attachmentId"] == attachment_id), None)
+        if meta is None:
+            raise GoogleAPIError("pièce jointe introuvable dans ce message")
+        if isinstance(meta.get("size"), int) and meta["size"] > MAX_ATTACHMENT_BYTES:
+            raise GoogleAPIError("pièce jointe trop volumineuse")
+        data = self.api.get_json(f"messages/{check_id(ident)}/attachments/{attachment_id}", max_bytes=MAX_ATTACHMENT_BYTES * 2)
+        raw = data.get("data") or ""
+        return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), meta
+
+    # -- tri de la boîte -------------------------------------------------------------------------------
+    def _label_id(self, name: str) -> str:
+        if not LABEL_NAME.fullmatch(name or "") or name.upper() in {"INBOX", "SPAM", "TRASH", "SENT", "DRAFT", "IMPORTANT", "STARRED", "UNREAD"}:
+            raise GoogleAPIError("nom de libellé invalide ou réservé")
+        labels = self.api.get_json("labels").get("labels") or []
+        found = next((lab["id"] for lab in labels if str(lab.get("name", "")).lower() == name.lower()), None)
+        if found:
+            return str(found)
+        created = self.api.request("POST", "labels", json_body={"name": name, "labelListVisibility": "labelShow", "messageListVisibility": "show"}, max_bytes=50_000)
+        return str(created.json()["id"])
+
+    def add_label(self, ident: str, label: str) -> dict[str, Any]:
+        label_id = self._label_id(label)
+        self.api.request("POST", f"messages/{check_id(ident)}/modify", json_body={"addLabelIds": [label_id]}, max_bytes=200_000)
+        return {"id": ident, "label": label}
+
+    def archive(self, ident: str) -> dict[str, Any]:
+        self.api.request("POST", f"messages/{check_id(ident)}/modify", json_body={"removeLabelIds": ["INBOX"]}, max_bytes=200_000)
+        return {"id": ident, "archived": True}
+
+    # -- brouillons et transfert ----------------------------------------------------------------------
+    @staticmethod
+    def _raw(to: str, subject: str, body: str, sender: str | None) -> str:
+        msg = EmailMessage()
+        if sender:
+            msg["From"] = sender
+        msg["To"] = to
+        msg["Subject"] = subject
+        msg.set_content(body)
+        return base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+    def create_draft(self, to: str, subject: str, body: str) -> dict[str, Any]:
+        response = self.api.request("POST", "drafts", json_body={"message": {"raw": self._raw(to, subject, body, self.sender)}}, max_bytes=100_000)
+        data = response.json()
+        return {"draftId": data.get("id")}
+
+    def forward(self, ident: str, to: str, note: str = "") -> dict[str, Any]:
+        """Transfère le texte d'un message (sans ses pièces jointes)."""
+        original = self.get_message(ident)
+        h = original["headers"]
+        subject = h.get("Subject", "")
+        subject = subject if subject.lower().startswith(("fwd:", "tr:")) else "Fwd: " + subject
+        quoted = (f"{note}\n\n---------- Message transféré ----------\nDe : {h.get('From', '')}\nDate : {h.get('Date', '')}\n"
+                  f"Objet : {h.get('Subject', '')}\n\n{original['body']}")
+        return self.send(to, subject[:200], quoted, thread_id=original.get("threadId"))
 
     def reply(self, ident: str, to: str, body: str) -> dict[str, Any]:
         """Répond dans le fil d'un message. ``to`` doit être l'expéditeur (ou son Reply-To) : jamais une autre adresse."""

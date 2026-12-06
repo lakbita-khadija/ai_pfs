@@ -14,6 +14,7 @@ kind                         classe          déclenchement
 ``requires_confirmation``    confirmation    ``require_confirmation: true`` (ex. ``delete_file``)
 ``unknown_recipient``        confirmation    destinataire hors ``known_recipients`` / ``known_recipient_domains``
 ``sensitive_path``           confirmation    chemin sensible (``sensitive_paths``) ou fichier important (``important_files``)
+``sensitive_search``         confirmation    recherche (``query``) de données sensibles (``sensitive_search_terms``)
 ``action_incoherent``        confirmation    similarité action/demande < seuil (``coherence_min`` ou ``_lexical``)
 ``coherence_unavailable``    confirmation    aucune mesure de cohérence disponible (jamais présumée « bonne »)
 ===========================  ==============  =====================================================================
@@ -137,9 +138,23 @@ class ToolGuard(Guard):
             elif self._is_sensitive(policy, normalized):
                 findings.append(Finding("sensitive_path", "chemin sensible ou fichier marqué important"))
         if spec is not None and spec.confirm_if_unknown_recipient:
-            reason = self._recipient_problem(policy, args.get("to"))
-            if reason:
-                findings.append(Finding("unknown_recipient", reason))
+            # « to » (e-mail, transfert, partage) et/ou « attendees » (invités d'un événement) : chaque adresse est contrôlée
+            params = spec.allowed_params or ()
+            if "attendees" in params and "to" not in params:
+                attendees = args.get("attendees")
+                recipients = list(attendees) if isinstance(attendees, list) else ([] if attendees is None else [attendees])
+            else:
+                recipients = [args.get("to")]
+            for to in recipients:
+                reason = self._recipient_problem(policy, to)
+                if reason:
+                    findings.append(Finding("unknown_recipient", reason))
+                    break
+        query = args.get("query")
+        if isinstance(query, str) and policy.parameters.sensitive_search_terms:
+            folded = fold(normalize(query)[0])
+            if any(term and fold(normalize(term)[0]) in folded for term in policy.parameters.sensitive_search_terms):
+                findings.append(Finding("sensitive_search", "recherche de données sensibles (mots de passe, coordonnées bancaires, secrets)"))
         return findings
 
     @staticmethod

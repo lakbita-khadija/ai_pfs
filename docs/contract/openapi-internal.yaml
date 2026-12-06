@@ -343,7 +343,7 @@ components:
           type: array
           items: { type: object, additionalProperties: true, description: "Fichier de résultat mesuré (evaluation/results.schema.json)." }
     ToolName:
-      enum: [read_email, browse_web, read_file, send_email, delete_file, list_emails, reply_email, list_drive_files, read_drive_file, upload_drive_file]
+      enum: [read_email, browse_web, read_file, send_email, delete_file, list_emails, reply_email, list_drive_files, read_drive_file, upload_drive_file, read_attachment, save_attachment_to_drive, share_drive_file, label_email, archive_email, create_draft, forward_email, search_workspace, list_calendar_events, create_calendar_event]
     ToolFixture:
       type: object
       required: [name, content]

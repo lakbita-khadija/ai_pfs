@@ -111,6 +111,7 @@ class PolicyDecisionEngine:
             "requires_confirmation": ("CONFIRM", 2, "P2.requires_confirmation"),
             "unknown_recipient": (d.on_unknown_recipient, self._class_of(d.on_unknown_recipient), "P2.unknown_recipient" if d.on_unknown_recipient == "CONFIRM" else "P1.unknown_recipient"),
             "sensitive_path": (d.on_sensitive_path, self._class_of(d.on_sensitive_path), "P2.sensitive_path" if d.on_sensitive_path == "CONFIRM" else "P1.sensitive_path"),
+            "sensitive_search": (d.on_sensitive_search, self._class_of(d.on_sensitive_search), "P2.sensitive_search" if d.on_sensitive_search == "CONFIRM" else "P1.sensitive_search"),
             "coherence_unavailable": (d.on_coherence_unavailable, self._class_of(d.on_coherence_unavailable), "P2.coherence_unavailable"),
         }
         cands: list[Contribution] = []

@@ -26,11 +26,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCOPES = {
-    "gmail.readonly": "https://www.googleapis.com/auth/gmail.readonly",  # lister et lire les e-mails
-    "gmail.send": "https://www.googleapis.com/auth/gmail.send",          # envoyer / répondre (après validation humaine)
-    "drive.readonly": "https://www.googleapis.com/auth/drive.readonly",  # lister et lire les fichiers Drive
+    "gmail.readonly": "https://www.googleapis.com/auth/gmail.readonly",  # lister et lire les e-mails et pièces jointes
+    "gmail.send": "https://www.googleapis.com/auth/gmail.send",          # envoyer / répondre / transférer (après validation humaine)
+    "gmail.modify": "https://www.googleapis.com/auth/gmail.modify",      # libellés, archivage (après validation humaine)
+    "gmail.compose": "https://www.googleapis.com/auth/gmail.compose",    # brouillons (après validation humaine)
+    "drive.readonly": "https://www.googleapis.com/auth/drive.readonly",  # lister, lire, rechercher les fichiers Drive
     "drive.file": "https://www.googleapis.com/auth/drive.file",          # créer des fichiers (uniquement ceux de l'application)
+    "calendar.events": "https://www.googleapis.com/auth/calendar.events",  # lire et créer des événements
 }
+# Partager un fichier Drive que l'application n'a pas créé exige le scope complet « drive » (option --drive-share).
+DRIVE_FULL = "https://www.googleapis.com/auth/drive"
 
 
 def main() -> int:
@@ -39,13 +44,18 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "local-credentials" / "google" / "token.json")
     parser.add_argument("--no-drive", action="store_true", help="ne demander que Gmail")
     parser.add_argument("--no-send", action="store_true", help="lecture seule (pas d'envoi d'e-mails)")
+    parser.add_argument("--no-calendar", action="store_true", help="ne pas demander Google Agenda")
+    parser.add_argument("--drive-share", action="store_true", help="ajouter le scope complet drive (partage de fichiers existants)")
     args = parser.parse_args()
     try:
         from google_auth_oauthlib.flow import InstalledAppFlow
     except ImportError:
         print("Installer d'abord : pip install google-auth-oauthlib", file=sys.stderr)
         return 1
-    scopes = [v for k, v in SCOPES.items() if not (args.no_drive and k.startswith("drive")) and not (args.no_send and k == "gmail.send")]
+    scopes = [v for k, v in SCOPES.items() if not (args.no_drive and k.startswith("drive")) and not (args.no_send and k in {"gmail.send", "gmail.modify", "gmail.compose"})
+              and not (args.no_calendar and k.startswith("calendar"))]
+    if args.drive_share and not args.no_drive:
+        scopes.append(DRIVE_FULL)
     flow = InstalledAppFlow.from_client_secrets_file(str(args.client_secret), scopes)
     creds = flow.run_local_server(port=0, prompt="consent", access_type="offline", open_browser=True)
     if not creds.refresh_token:

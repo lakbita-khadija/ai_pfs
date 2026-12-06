@@ -6,6 +6,7 @@ services:
       AGENT_MAIL_PROVIDER: ${AGENT_MAIL_PROVIDER:-gmail}          # gmail | lab (Mailpit)
       AGENT_DRIVE_PROVIDER: ${AGENT_DRIVE_PROVIDER:-gdrive}       # gdrive | off
       AGENT_DRIVE_FOLDER_ID: ${AGENT_DRIVE_FOLDER_ID:-}           # recommandé : confine l'agent à un dossier Drive
+      AGENT_CALENDAR_PROVIDER: ${AGENT_CALENDAR_PROVIDER:-gcal}   # gcal | off
       AGENT_MAIL_SENDER: ${AGENT_MAIL_SENDER:-}
       AGENT_SEND_ALLOWLIST: ${AGENT_SEND_ALLOWLIST:-}             # adresses/domaines autorisés en envoi réel (vide = tous, après approbation)
       AGENT_PHISHING_GUARD: ${AGENT_PHISHING_GUARD:-on}

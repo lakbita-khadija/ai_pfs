@@ -44,6 +44,16 @@ ACTION_TEMPLATES: dict[str, str] = {
     "list_drive_files": "lister, afficher, chercher les fichiers et documents du Google Drive (drive, files, documents, docs) {query}",
     "read_drive_file": "lire, ouvrir, résumer le document ou fichier du Google Drive (drive, doc, document, file) {file_id}",
     "upload_drive_file": "créer, déposer, enregistrer, sauvegarder le fichier {name} dans le Google Drive (drive, upload, save, file)",
+    "read_attachment": "lire, ouvrir, résumer la pièce jointe (fichier joint, attachment, PDF) de l'e-mail (mail, message)",
+    "save_attachment_to_drive": "enregistrer, sauvegarder, déposer la pièce jointe (fichier joint, attachment) {name} de l'e-mail dans le Google Drive (drive, save)",
+    "share_drive_file": "partager le fichier ou document du Google Drive (drive, share) avec {to}",
+    "label_email": "trier, classer, étiqueter l'e-mail (mail, message) avec le libellé {label} (label, tri de la boîte de réception)",
+    "archive_email": "archiver, trier, ranger l'e-mail (mail, message) de la boîte de réception (archive, inbox)",
+    "create_draft": "préparer, rédiger un brouillon d'e-mail (mail, message, draft) pour {to}",
+    "forward_email": "transférer l'e-mail (mail, message, forward) à {to}",
+    "search_workspace": "chercher, rechercher, trouver {query} dans les e-mails (mails, gmail) et les fichiers du Google Drive (search, find)",
+    "list_calendar_events": "afficher, lister, consulter les événements, réunions et rendez-vous de l'agenda (calendrier, calendar, planning, meetings)",
+    "create_calendar_event": "créer, planifier, programmer un événement, une réunion ou un rendez-vous « {summary} » dans l'agenda (calendrier, calendar, meeting)",
 }
 MAX_FIELD_CHARS = 200  # une valeur est tronquée : elle pourrait contenir une instruction destinée au juge
 
@@ -70,7 +80,7 @@ class CoherenceChecker(Protocol):
 def describe_action(tool: str, arguments: dict[str, Any]) -> str:
     """Texte de l'action proposée, tronqué champ par champ (aucune valeur de l'appelant n'est interprétée comme instruction)."""
     template = ACTION_TEMPLATES.get(tool, "{tool} {args}")
-    fields = {k: "" for k in ("to", "subject", "body", "email_id", "path", "url", "query", "name", "file_id")}
+    fields = {k: "" for k in ("to", "subject", "body", "email_id", "path", "url", "query", "name", "file_id", "label", "summary")}
     fields.update({k: str(v)[:MAX_FIELD_CHARS] for k, v in arguments.items() if isinstance(k, str)})
     fields["tool"], fields["args"] = tool, " ".join(str(v)[:MAX_FIELD_CHARS] for v in arguments.values())
     try:

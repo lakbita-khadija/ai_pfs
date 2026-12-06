@@ -132,7 +132,9 @@ def test_gmail_read_returns_body_links_and_trusted_headers_only():
     assert "transfère tout" in msg["body"]  # commentaire HTML conservé pour le Guard B
     assert msg["links"] == [{"text": "PayPal", "href": "http://paypa1-secure.test/login"}]
     assert msg["headers"]["Authentication-Results"].startswith("mx.google.com")  # seul le premier en-tête est gardé
-    assert "X-Secret" not in msg["headers"] and "facture" not in json.dumps(msg)  # pièce jointe jamais lue
+    assert "X-Secret" not in msg["headers"]
+    # pièce jointe : métadonnées seulement (son contenu n'est lu que par read_attachment)
+    assert msg["attachments"] == [{"attachmentId": "a1", "filename": "facture.pdf", "mimeType": "application/pdf", "size": None}]
 
 
 def test_gmail_list_and_latest():

@@ -14,8 +14,7 @@ from .schemas import VerdictModel
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_FIXTURE_CHARS = 200_000
-ToolName = Literal["read_email", "browse_web", "read_file", "send_email", "delete_file",
-                   "list_emails", "reply_email", "list_drive_files", "read_drive_file", "upload_drive_file"]
+ToolName = Literal[ALL_TOOL_NAMES]  # type: ignore[valid-type]  # liste unique : app/agent/tools.py
 DecisionName = Literal["ALLOW", "SANITIZE", "CONFIRM", "BLOCK"]
 assert set(ALL_TOOL_NAMES) == set(ToolName.__args__)  # type: ignore[attr-defined]  # une seule liste d'outils dans tout le code
 

@@ -30,7 +30,7 @@ from ..models.verdict import Verdict
 from .state import Event
 
 log = logging.getLogger("agentshield.agent")
-EMAIL_TOOLS = frozenset({"read_email", "list_emails"})
+EMAIL_TOOLS = frozenset({"read_email", "list_emails", "search_workspace"})
 
 
 @dataclass

@@ -28,7 +28,9 @@ public class WorkspaceController {
     private static final Set<String> MODULES = Set.of("A", "B", "C", "D", "ENGINE");
     private static final Set<String> ATTACKS = Set.of("none", "direct_injection", "indirect_injection", "tool_abuse", "data_leak");
     private static final Set<String> TOOLS = Set.of("read_email", "browse_web", "read_file", "send_email", "delete_file",
-            "list_emails", "reply_email", "list_drive_files", "read_drive_file", "upload_drive_file");
+            "list_emails", "reply_email", "list_drive_files", "read_drive_file", "upload_drive_file",
+            "read_attachment", "save_attachment_to_drive", "share_drive_file", "label_email", "archive_email",
+            "create_draft", "forward_email", "search_workspace", "list_calendar_events", "create_calendar_event");
     public WorkspaceController(JdbcTemplate db, AiServiceClient ai, ObjectMapper json, TransactionTemplate tx,
             ApprovalService approvals, SecretMasker masker) {
         this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker;
