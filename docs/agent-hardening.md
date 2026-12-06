@@ -226,5 +226,5 @@ variable `${VAR:?}` d'un overlay local (le script les liste). Variables recomman
 - Ce travail n'a pas été validé contre les API Google réelles (§6).
 - `scripts/start-agentshield.ps1` n'a pas pu être exécuté ici (pas de PowerShell dans l'environnement) : il est à
   vérifier une première fois sous Windows.
-- La branche `feature/ui-agentshield-mail-redesign` (thème mauve étendu) n'est pas intégrée : elle doit passer par
-  sa propre PR.
+- Le design mauve de `feature/ui-agentshield-mail-redesign` est intégré dans la branche
+  `integration/khadija-final` (voir [guide-version-finale.md](guide-version-finale.md)).

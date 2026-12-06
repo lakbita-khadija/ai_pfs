@@ -5,17 +5,11 @@ import { renderApp } from "../../test/utils";
 import { NAV_ITEMS } from "./navigation";
 
 describe("MainLayout", () => {
-  it("expose 17 routes protégées", () => {
-    expect(NAV_ITEMS).toHaveLength(17);
+  it("expose 9 routes protégées", () => {
+    expect(NAV_ITEMS).toHaveLength(9);
   });
 
-  // Les routes /lab, /threats et /approvals sont de vraies pages (AS-S1-024, AS-S2-029, AS-S3-018) : voir leurs tests.
-  it("une route placeholder du design est accessible", async () => {
-    renderApp("/policies", {});
-    expect(await screen.findByRole("heading", { name: "Security Policies" })).toBeInTheDocument();
-    expect(screen.getByText(/Illustrative interface/)).toBeInTheDocument();
-  });
-
+  // Toutes les routes sont de vraies pages branchées sur l'API ; les anciennes pages « aperçu » statiques ont été retirées.
   it("la Sidebar liste chaque section et le lien actif est marqué", async () => {
     renderApp("/lab", {});
     const nav = await screen.findByRole("navigation", { name: "Navigation principale" });

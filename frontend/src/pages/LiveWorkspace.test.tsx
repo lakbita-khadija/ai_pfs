@@ -239,5 +239,10 @@ describe("AI Agent Workspace", () => {
     renderApp("/workspace", base({ "GET /api/system/services": { body: { status: "UP", services: [{ name: "Service IA", status: "UP", detail: "Sonde", model: "ministral-3:14b" }] } } }));
     expect(await screen.findByText(/Modèle LLM : ministral-3:14b/)).toBeInTheDocument();
   });
+
+  it("l'ancienne adresse /inspector mène au vrai Security Inspector du Workspace", async () => {
+    renderApp("/inspector", base());
+    expect(await screen.findByRole("complementary", { name: "Security Inspector" })).toBeInTheDocument();
+  });
 });
 

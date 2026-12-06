@@ -1,3 +1,4 @@
+import { BrandScene } from "../brand/BrandScene";
 import { BrandMark } from "./BrandMark";
 import { SecurityArchitecture } from "./SecurityArchitecture";
 
@@ -11,6 +12,7 @@ const GUARDS = [
 export function LoginBrandPanel() {
   return (
     <section className="lg-brand" aria-labelledby="lg-title">
+      <BrandScene className="lg-scene" />
       <div className="lg-brand-inner">
         <div className="lg-logo"><BrandMark size={34} tone="light" /><span>AgentShield AI</span></div>
         <div className="lg-pitch">

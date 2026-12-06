@@ -8,9 +8,9 @@ const KEY = "agentshield.theme";
 export function loadTheme(): Theme {
   try {
     const v = window.localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "system";
+    return v === "light" || v === "dark" || v === "system" ? v : "light"; // clair par défaut, le choix reste modifiable dans Paramètres
   } catch {
-    return "system";
+    return "light";
   }
 }
 
