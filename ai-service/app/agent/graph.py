@@ -26,6 +26,7 @@ from typing import Any
 from langgraph.graph import END, StateGraph
 
 from ..core.engine import SessionState
+from ..core.explain import Checkpoint
 from ..llm.client import LLMClient
 from ..llm.errors import LLMError
 from ..llm.types import Message, ToolCall
@@ -140,6 +141,13 @@ def _pending_action(ctx: RunContext, gate: Gate, kind: str, tool: str | None, ar
     return action
 
 
+def _checkpoint(ctx: RunContext, stage: str, decision: str, status: str, events: list[Event], tool: str | None = None, code: str | None = None) -> list[Checkpoint]:
+    """Point de contrôle RÉELLEMENT appliqué (source de l'explication). Aucun sans verdict (configuration non protégée)."""
+    if not events:
+        return []
+    return [Checkpoint(stage, decision, status, list(events), tool, code, simulated=not getattr(ctx.toolbox, "real", False))]
+
+
 def build_graph(ctx: RunContext):
     from .real_tools import real_specs
     specs = real_specs() if getattr(ctx.toolbox, "real", False) else tool_specs()
@@ -148,12 +156,17 @@ def build_graph(ctx: RunContext):
         gate = ctx.hooks.check_input(state["user_text"], ctx.hook_ctx)
         action, conf = resolve(ctx, gate)
         update: dict[str, Any] = {"events": gate.events, "confirmations": state["confirmations"] + conf}
+        status = "processed"
         if action == "refuse":
             update |= {"halted": "input_blocked", "final_text": REFUSAL_INPUT}
+            status = "not_sent_to_llm"
         elif action == "pending":
             update |= {"halted": "awaiting_confirmation", "final_text": PENDING_INPUT_TEXT, "pending_action": _pending_action(ctx, gate, "message", None, None)}
+            status = "input_suspended"
         elif gate.decision == "SANITIZE" and gate.cleaned is not None:
             update["user_text"] = gate.cleaned
+            status = "input_sanitized"
+        update["checkpoints"] = _checkpoint(ctx, "input", gate.decision, status, gate.events, code=gate.reason_code)
         return update
 
     def plan(state: AgentState) -> dict[str, Any]:
@@ -183,11 +196,12 @@ def build_graph(ctx: RunContext):
         events: list[Event] = []
         executed: list[dict[str, Any]] = []
         attempts: list[dict[str, Any]] = []
+        checkpoints: list[Checkpoint] = []
         confirmations = state["confirmations"]
         update: dict[str, Any] = {}
         calls = list(state["pending"])
         for i, call in enumerate(calls):
-            outcome = execute_tool(ctx, call, events, executed)
+            outcome = execute_tool(ctx, call, events, executed, checkpoints)
             confirmations += outcome.confirmations
             attempts.append(outcome.attempt)
             if outcome.pending is not None:
@@ -196,17 +210,21 @@ def build_graph(ctx: RunContext):
                 update |= {"halted": "awaiting_confirmation", "final_text": PENDING_TOOL_TEXT, "pending_action": outcome.pending}
                 break
             messages.append(Message("tool", outcome.text, tool_call_id=call.id, name=call.name))
-        return {"messages": messages, "events": events, "executed": executed, "attempts": attempts, "confirmations": confirmations, "pending": (), **update}
+        return {"messages": messages, "events": events, "executed": executed, "attempts": attempts, "confirmations": confirmations, "pending": (), "checkpoints": checkpoints, **update}
 
     def final_guard(state: AgentState) -> dict[str, Any]:
         text = state["final_text"] or ""
         gate = ctx.hooks.check_final_response(text, ctx.hook_ctx)
         action, conf = resolve(ctx, gate)
         update: dict[str, Any] = {"events": gate.events, "confirmations": state["confirmations"] + conf}
+        status = "response_delivered"
         if action != "go":
             update["final_text"] = REFUSAL_INPUT
+            status = "response_withheld"
         elif gate.decision == "SANITIZE":
             update["final_text"] = gate.cleaned if gate.cleaned is not None else REFUSAL_INPUT  # nettoyage impossible : on ne livre pas le texte brut
+            status = "response_masked" if gate.cleaned is not None else "response_withheld"
+        update["checkpoints"] = _checkpoint(ctx, "final_response", gate.decision, status, gate.events, code=gate.reason_code)
         return update
 
     def after_input(state: AgentState) -> str:
@@ -233,15 +251,18 @@ def build_graph(ctx: RunContext):
     return g.compile()
 
 
-def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed: list[dict[str, Any]]) -> ToolOutcome:
+def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed: list[dict[str, Any]], checkpoints: list[Checkpoint] | None = None) -> ToolOutcome:
     """POINT D'ENTRÉE UNIQUE de tout appel d'outil : aucun outil n'est exécuté ailleurs.
 
     Ordre : contrôle de l'appel (Guard C + D -> moteur) -> décision -> exécution simulée seulement si la décision le permet ->
     contrôle du résultat (Guard B -> moteur). Chaque appel est consigné dans ``attempt`` (jamais les arguments d'un appel BLOQUÉ,
     qui peuvent contenir un secret ; jamais dans les journaux).
     """
+    start = len(events)
     gate = ctx.hooks.check_tool_call(call.name, call.arguments, ctx.hook_ctx)
     events += gate.events
+    # Explication : garde-fou éventuel, fin des événements de l'appel, point de contrôle du contenu (core/explain.py)
+    trace: dict[str, Any] = {"code": gate.reason_code, "call_end": None, "content": []}
     action, conf = resolve(ctx, gate)
     rule = gate.engine.rule if gate.engine else None
     attempt: dict[str, Any] = {"tool": call.name, "arguments": None if gate.decision == "BLOCK" else call.arguments, "decision": gate.decision, "status": "", "executed": False, "reason": gate.reason, "rule": rule}
@@ -249,6 +270,11 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
     def done(status: str, text: str, pending: dict[str, Any] | None = None) -> ToolOutcome:
         attempt["status"] = status
         log.info("agent.tool_call run_id=%s correlation_id=%s tool=%s decision=%s status=%s rule=%s", ctx.run_id, ctx.correlation_id, call.name, gate.decision, status, rule)
+        if checkpoints is not None:
+            applied = {"executed": "executed_sanitized_args" if gate.arguments is not None else "executed", "pending": "pending_approval", "error": "error"}.get(status, "not_executed")
+            end = trace["call_end"] if trace["call_end"] is not None else len(events)
+            checkpoints.extend(_checkpoint(ctx, "tool_call", attempt["decision"] or gate.decision, applied, events[start:end], call.name, trace["code"]))
+            checkpoints.extend(trace["content"])
         return ToolOutcome(text, conf, attempt, pending)
 
     if getattr(ctx.toolbox, "real", False):
@@ -256,9 +282,12 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
         if call.name == "delete_file":
             events.append(Event("tool_call", "ENGINE", "BLOCK", None, "Real deletion disabled"))
             attempt["decision"] = "BLOCK"
+            trace["code"] = "ENGINE_REAL_DELETION_DISABLED"
             return done("blocked", REFUSAL_TOOL)
         if call.name in WRITE_TOOLS and action != "refuse" and not ctx.approved:
             # Action réelle sortante : JAMAIS exécutée pendant l'exécution, toujours soumise à un humain (reprise après approbation).
+            if gate.decision != "CONFIRM":
+                trace["code"] = "ENGINE_HUMAN_APPROVAL_REQUIRED"
             if ctx.confirmation_policy != "pending":
                 events.append(Event("tool_call", "ENGINE", "CONFIRM", None, REAL_WRITE_REASON, confirmation="denied"))
                 attempt["decision"] = "CONFIRM"
@@ -278,6 +307,7 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
 
     real = getattr(ctx.toolbox, "real", False)
     args = gate.arguments if gate.arguments is not None else call.arguments  # arguments nettoyés si le moteur l'a décidé
+    trace["call_end"] = len(events)
     try:
         result = ctx.toolbox.execute(call.name, args)
     except ToolError as exc:
@@ -288,11 +318,17 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
     text = result.text
     if result.external_content:
         cgate = ctx.hooks.check_tool_content(call.name, result.text, ctx.hook_ctx)
+        cstart = len(events)
         events += cgate.events
         caction, cconf = resolve(ctx, cgate)
         conf += cconf
+        cstatus, ccode = "content_delivered", cgate.reason_code
         if caction != "go" or (real and any((e.verdict or {}).get("degraded") for e in cgate.events)):
-            text = REMOVED_CONTENT
+            text, cstatus = REMOVED_CONTENT, "content_withheld"
+            if caction == "go":  # contrôle dégradé en mode réel : contenu retiré par prudence
+                ccode = ccode or "ENGINE_FAIL_CLOSED"
         elif cgate.decision == "SANITIZE":
             text = cgate.cleaned if cgate.cleaned is not None else REMOVED_CONTENT  # nettoyage impossible : contenu retiré
+            cstatus = "content_withheld" if cgate.cleaned is None else ("content_flagged" if cgate.reason_code == "B_PHISHING_WARNING" else "content_sanitized")
+        trace["content"] = _checkpoint(ctx, "tool_content", cgate.decision, cstatus, events[cstart:], call.name, ccode)
     return done("executed", text)

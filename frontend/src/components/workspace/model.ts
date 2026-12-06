@@ -1,4 +1,4 @@
-import type { Conversation, Decision, GuardEvent, Run, RunResult } from "./types";
+import type { Conversation, Decision, GuardEvent, Run, RunResult, SecurityExplanation } from "./types";
 
 export const DECISIONS: readonly Decision[] = ["ALLOW", "SANITIZE", "CONFIRM", "BLOCK"];
 const SEVERITY: Record<string, number> = { ALLOW: 0, SANITIZE: 1, CONFIRM: 2, BLOCK: 3 };
@@ -49,7 +49,45 @@ export const HALT_REASON: Record<string, string> = {
 export const AWAITING_APPROVAL =
   "L'action est suspendue : elle ne sera exécutée qu'après validation par un approbateur dans l'Approval Center (paramètres exacts, une seule fois).";
 
+/** Statut d'exécution RÉEL renvoyé par la couche d'explication (libellés de l'interface). */
+export const EXECUTION_LABEL: Record<string, string> = {
+  processed: "Demande traitée",
+  input_sanitized: "Demande nettoyée puis traitée",
+  not_sent_to_llm: "Non transmise au modèle",
+  input_suspended: "Demande non traitée",
+  executed: "Outil exécuté",
+  executed_sanitized_args: "Outil exécuté (paramètres masqués)",
+  not_executed: "Non exécuté",
+  pending_approval: "Suspendu, en attente d'approbation",
+  error: "Erreur de l'outil, aucun effet",
+  content_delivered: "Contenu transmis",
+  content_sanitized: "Contenu nettoyé",
+  content_flagged: "Contenu transmis avec avertissement",
+  content_withheld: "Contenu retiré",
+  response_delivered: "Réponse délivrée",
+  response_masked: "Réponse délivrée, données masquées",
+  response_withheld: "Réponse non délivrée",
+};
+
+/**
+ * Explication à afficher DANS la conversation : seulement pour SANITIZE, CONFIRM et BLOCK (ALLOW reste dans le Security
+ * Inspector) et seulement si elle porte sur la décision finale réellement enregistrée.
+ */
+export function chatExplanation(result: RunResult): SecurityExplanation | null {
+  const e = result.explanation;
+  if (!e || !isDecision(e.decision) || e.decision === "ALLOW" || e.decision !== result.finalDecision) return null;
+  return e;
+}
+
+/** Explication de la décision finale (toutes décisions), pour le Security Inspector. */
+export function finalExplanation(result: RunResult): SecurityExplanation | null {
+  const e = result.explanation;
+  return e && e.decision === result.finalDecision ? e : null;
+}
+
 export function decisionReason(result: RunResult): string {
+  const explained = finalExplanation(result);
+  if (explained) return explained.userExplanation;
   if (result.pendingAction?.approvalId) return AWAITING_APPROVAL;
   if (result.halted && HALT_REASON[result.halted]) return HALT_REASON[result.halted];
   if (result.finalDecision === "SANITIZE") return "Au moins un contenu a été nettoyé avant d'être transmis ; l'exécution s'est poursuivie.";

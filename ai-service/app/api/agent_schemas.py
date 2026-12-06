@@ -112,6 +112,61 @@ class AgentEvent(BaseModel):
     latency_ms: float = Field(default=0.0, alias="latencyMs")
     verdict: VerdictModel | None = None
     confirmation: Literal["approved", "denied", "pending"] | None = None
+    reason_code: str | None = Field(default=None, alias="reasonCode", description="Code de raison stable de l'explication de l'étape (core/explain.py).")
+
+
+ExecutionStatus = Literal[
+    "processed", "input_sanitized", "not_sent_to_llm", "input_suspended", "executed", "executed_sanitized_args", "not_executed",
+    "pending_approval", "error", "content_delivered", "content_sanitized", "content_flagged", "content_withheld",
+    "response_delivered", "response_masked", "response_withheld",
+]
+
+
+class ExplanationVerdict(BaseModel):
+    """Verdict individuel d'un module à l'étape expliquée (sans raison détaillée ni métadonnées de détection)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    module: Literal["A", "B", "C", "D", "ENGINE"]
+    decision: DecisionName
+    score: float | None = None
+    attack_type: str | None = Field(default=None, alias="attackType")
+    risk_level: Literal["low", "medium", "high"] | None = Field(default=None, alias="riskLevel")
+
+
+class SecurityExplanation(BaseModel):
+    """Explication déterministe d'une décision (Security Decision Explanation Layer, ``core/explain.py``).
+
+    Construite à partir des verdicts RÉELS et du statut d'exécution EFFECTIF ; jamais produite ni modifiable par le LLM. Ne contient
+    ni contenu analysé, ni argument d'outil, ni seuil, ni identifiant de règle de détection, ni secret.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    reason_code: str = Field(alias="reasonCode", pattern=r"^[A-Z][A-Z0-9_]{2,63}$")
+    decision: DecisionName
+    stage: Literal["input", "tool_call", "tool_content", "final_response"]
+    module: Literal["A", "B", "C", "D", "ENGINE"]
+    guard: str
+    tool: ToolName | None = None
+    language: Literal["fr", "en"]
+    title: str
+    user_explanation: str = Field(alias="userExplanation")
+    why: str
+    technical_explanation: str = Field(alias="technicalExplanation")
+    detected_threat: str = Field(alias="detectedThreat")
+    attack_type: str | None = Field(default=None, alias="attackType")
+    security_impact: str = Field(alias="securityImpact")
+    enforcement_action: str = Field(alias="enforcementAction")
+    execution_status: ExecutionStatus = Field(alias="executionStatus")
+    external_action_executed: bool = Field(alias="externalActionExecuted")
+    safe_alternative: str = Field(alias="safeAlternative")
+    score: float | None = Field(default=None, ge=0, le=1, description="Score réel du verdict déterminant ; null s'il n'existe pas (jamais inventé).")
+    risk_level: Literal["low", "medium", "high"] | None = Field(default=None, alias="riskLevel")
+    policy_rule: str | None = Field(default=None, alias="policyRule")
+    correlation_id: str | None = Field(default=None, alias="correlationId")
+    verdicts: list[ExplanationVerdict]
+    message: str
 
 
 class ToolCallRecord(BaseModel):
@@ -195,5 +250,7 @@ class AgentRunResponse(BaseModel):
     verdicts: list[VerdictModel] = Field(description="Verdicts ordonnés de l'exécution (guards puis ENGINE, étape par étape), tous avec le même correlationId.")
     pending: PendingAction | None = None
     tool_attempts: list[ToolAttempt] = Field(alias="toolAttempts")
+    explanation: SecurityExplanation | None = Field(default=None, description="Explication principale (étape la plus sévère) ; null sans protection.")
+    explanations: list[SecurityExplanation] = Field(default_factory=list, description="Une explication par point de contrôle appliqué, dans l'ordre.")
     llm: LLMInfo
     agent: AgentInfo

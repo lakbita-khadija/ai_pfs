@@ -1,9 +1,10 @@
 import { Bot, Check, Copy, LoaderCircle, ScanSearch } from "lucide-react";
 import { useState } from "react";
+import { DecisionExplanationCard } from "./DecisionExplanationCard";
 import { Markdown } from "./Markdown";
 import { SecurityEventCard } from "./SecurityEventCard";
 import { ToolExecutionCard } from "./ToolExecutionCard";
-import { guardCForTools, securityNotices } from "./model";
+import { chatExplanation, guardCForTools, securityNotices } from "./model";
 import type { Run } from "./types";
 
 interface Props {
@@ -19,7 +20,9 @@ export function ChatMessage({ run, selected, onInspect }: Props) {
   const result = run.result;
   const running = run.pending || run.status === "RUNNING";
   const guardC = result ? guardCForTools(result) : [];
-  const notices = result ? securityNotices(result) : [];
+  // Explication déterministe de la décision finale (SANITIZE, CONFIRM, BLOCK) ; sinon, notices génériques (exécutions antérieures).
+  const explanation = result ? chatExplanation(result) : null;
+  const notices = result && !explanation ? securityNotices(result) : [];
 
   async function copy() {
     try {
@@ -45,12 +48,13 @@ export function ChatMessage({ run, selected, onInspect }: Props) {
               {result.tools.map((t, i) => <ToolExecutionCard key={i} tool={t} guardC={guardC[i]} />)}
             </div>
           )}
+          {explanation && <DecisionExplanationCard explanation={explanation} />}
           {notices.map((n) => <SecurityEventCard key={n.key} notice={n} />)}
           <div className="ws-assistant">
             <span className="ws-avatar" aria-hidden="true"><Bot size={15} /></span>
             <div className="ws-bubble">
               {result.response ? <Markdown text={result.response} /> : (
-                <p className="ws-muted">Aucune réponse n'a été délivrée pour cette exécution. Voir l'événement de sécurité ci-dessus et le Security Inspector.</p>
+                <p className="ws-muted">Aucune réponse n'a été délivrée pour cette exécution. Voir l'explication ci-dessus et le Security Inspector.</p>
               )}
               <div className="ws-bubble-actions">
                 <button type="button" onClick={onInspect} aria-pressed={selected}><ScanSearch aria-hidden="true" size={13} /> Inspecter</button>

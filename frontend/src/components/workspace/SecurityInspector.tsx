@@ -2,6 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { DecisionSummary } from "./DecisionSummary";
 import { ExecutionTimeline } from "./ExecutionTimeline";
+import { ExplanationPanel } from "./ExplanationPanel";
 import { GuardStatusCard } from "./GuardStatusCard";
 import { GUARDS } from "./model";
 import type { Run } from "./types";
@@ -39,13 +40,14 @@ export function SecurityInspector({ run, position, open }: Props) {
         <>
           <div className="ws-inspector-scroll">
             <DecisionSummary result={result} />
+            <ExplanationPanel result={result} />
             <div className="ws-guards">
               {GUARDS.map((g) => <GuardStatusCard key={g.module} guard={g} events={result.events.filter((e) => e.module === g.module)} />)}
             </div>
             <ExecutionTimeline result={result} />
           </div>
           <footer className="ws-inspector-foot">
-            <p className="ws-muted">Le score est un indicateur du détecteur, pas une probabilité d'attaque garantie. Les règles déclenchées et motifs détaillés ne sont pas exposés par l'API Workspace.</p>
+            <p className="ws-muted">Le score est un indicateur du détecteur, pas une probabilité d'attaque garantie. Les explications sont générées de façon déterministe à partir des verdicts réels ; les règles de détection, seuils et contenus analysés ne sont jamais exposés.</p>
             <div className="ws-corr"><span>Correlation ID</span><code>{result.correlationId}</code>
               <button type="button" onClick={() => void copyId()} aria-label="Copier le correlation ID">{copied ? <Check aria-hidden="true" size={13} /> : <Copy aria-hidden="true" size={13} />}</button>
             </div>

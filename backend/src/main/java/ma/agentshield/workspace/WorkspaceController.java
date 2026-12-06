@@ -25,6 +25,7 @@ public class WorkspaceController {
     private final TransactionTemplate tx;
     private final ApprovalService approvals;
     private final SecretMasker masker;
+    private final SecurityExplanationSanitizer explanations;
     private static final Set<String> DECISIONS = Set.of("ALLOW", "SANITIZE", "CONFIRM", "BLOCK");
     private static final Set<String> MODULES = Set.of("A", "B", "C", "D", "ENGINE");
     private static final Set<String> ATTACKS = Set.of("none", "direct_injection", "indirect_injection", "tool_abuse", "data_leak");
@@ -35,8 +36,9 @@ public class WorkspaceController {
     /** A RUNNING row older than the AI timeout plus a margin belongs to a crashed request: it must not lock the conversation. */
     private final long staleRunSeconds;
     public WorkspaceController(JdbcTemplate db, AiServiceClient ai, ObjectMapper json, TransactionTemplate tx,
-            ApprovalService approvals, SecretMasker masker, @Value("${agentshield.ai-service.timeout-ms:10000}") long aiTimeoutMs) {
-        this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker;
+            ApprovalService approvals, SecretMasker masker, SecurityExplanationSanitizer explanations,
+            @Value("${agentshield.ai-service.timeout-ms:10000}") long aiTimeoutMs) {
+        this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker; this.explanations=explanations;
         this.staleRunSeconds=Math.max(60, aiTimeoutMs/1000 + 300);
     }
     private UUID owner(Principal p) {
@@ -124,9 +126,15 @@ public class WorkspaceController {
                 if(ATTACKS.contains(attack))event.put("attackType",attack); if(Set.of("low","medium","high").contains(risk))event.put("riskLevel",risk);
                 if(e.path("score").isNumber())event.put("score",e.path("score").asDouble()); if(e.path("latencyMs").isNumber())event.put("latencyMs",e.path("latencyMs").asDouble());
                 event.put("degraded",v.path("degraded").asBoolean(false));
+                String code=SecurityExplanationSanitizer.reasonCode(e.path("reasonCode")); if(code!=null)event.put("reasonCode",code);
                 // Do not expose arbitrary guard reason/metadata or cleaned tool payloads.
             }
             for(JsonNode t:raw.path("toolAttempts")){String name=t.path("tool").asText(),status=t.path("status").asText(); if(!TOOLS.contains(name)||!Set.of("executed","blocked","refused","pending","error","skipped").contains(status))continue; ObjectNode tool=tools.addObject();tool.put("tool",name);tool.put("status",status);tool.put("executed",t.path("executed").asBoolean());tool.put("simulated",raw.path("agent").path("simulatedTools").asBoolean(true));}
+            // Explainable security decisions: deterministic explanations built by the AI service from the real verdicts and the
+            // real execution status. Strict allow-list filtering; an explanation inconsistent with the final decision is dropped.
+            ObjectNode explanation=explanations.primary(raw.path("explanation"),decision,correlation,TOOLS);
+            if(explanation!=null)result.set("explanation",explanation);
+            var steps=explanations.steps(raw.path("explanations"),correlation,TOOLS); if(!steps.isEmpty())result.set("explanations",steps);
             JsonNode pending=raw.path("pending");
             if("CONFIRM".equals(decision)&&"tool_call".equals(pending.path("kind").asText())&&TOOLS.contains(pending.path("tool").asText())){
                 Map<String,Object> arguments=new LinkedHashMap<>();
@@ -141,7 +149,8 @@ public class WorkspaceController {
             String serialized=json.writeValueAsString(result);
             tx.executeWithoutResult(s->{
                 for(JsonNode e:events){if(!e.has("attackType")||!e.has("riskLevel")||!e.has("score"))continue; double score=e.path("score").asDouble();if(!Double.isFinite(score)||score<0||score>1)continue;
-                    db.update("INSERT INTO events(module,attack_type,decision,risk_level,score,reason,correlation_id) VALUES (?,?,?,?,?,?,?)",e.path("module").asText(),e.path("attackType").asText(),e.path("decision").asText(),e.path("riskLevel").asText(),score,"Workspace security verdict",correlation);}
+                    String reason=e.has("reasonCode")?"Workspace security verdict ["+e.path("reasonCode").asText()+"]":"Workspace security verdict";
+                    db.update("INSERT INTO events(module,attack_type,decision,risk_level,score,reason,correlation_id) VALUES (?,?,?,?,?,?,?)",e.path("module").asText(),e.path("attackType").asText(),e.path("decision").asText(),e.path("riskLevel").asText(),score,reason,correlation);}
                 db.update("UPDATE workspace_runs SET status=?,result_json=?,final_decision=?,completed_at=now() WHERE id=?",status,serialized,decision,run);
             });
             return Map.of("id",run,"status",status,"message",safeInput,"result",result);

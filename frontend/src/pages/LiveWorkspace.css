@@ -150,3 +150,26 @@
   .ws-toggle-list { display: grid; }
   .ws-agent { padding: 10px 12px; } .ws-messages { padding: 14px 12px 6px; } .ws-composer-zone { padding: 6px 12px 8px; } .ws-user { max-width: 92%; }
 }
+
+/* Explainable Security Decisions : carte d'explication dans le fil (SANITIZE / CONFIRM / BLOCK) et panneau du Security Inspector */
+.ws-explain { margin-left: 38px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 32%, var(--border)); border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 6%, var(--surface)); color: var(--text); }
+.ws-explain header { display: flex; align-items: center; gap: 8px; }
+.ws-explain header > svg { color: var(--c); flex: none; }
+.ws-explain h3 { margin: 0; flex: 1; font-size: 14px; font-weight: 700; color: var(--text); }
+.ws-explain h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: var(--primary); }
+.ws-explain p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.ws-explain .ws-explain-lead { margin-top: 8px; }
+.ws-xp { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ws-xp-grid { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 6px 10px; margin: 0; font-size: 12.5px; }
+.ws-xp-grid dt { color: var(--muted); font-weight: 600; }
+.ws-xp-grid dd { margin: 0; overflow-wrap: anywhere; }
+.ws-xp-grid code, .ws-xp-steps code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: var(--ws-soft); padding: 1px 5px; border-radius: 4px; }
+.ws-xp-steps { margin-top: 12px; }
+.ws-xp-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ws-xp-steps ol > li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ws-xp-steps ol > li.is-final { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: var(--ws-soft); }
+.ws-xp-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; }
+.ws-xp-steps p { margin: 4px 0 0; font-size: 12px; }
+.ws-xp-steps ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-xp-steps ul li { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 2px 6px; border-radius: 6px; background: var(--ws-soft); }
+.ws-xp-note { font-size: 11.5px; margin-top: 8px; }
