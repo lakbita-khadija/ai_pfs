@@ -21,6 +21,7 @@ class Event:
     latency_ms: float = 0.0
     verdict: dict[str, Any] | None = None
     confirmation: str | None = None  # approved | denied | pending (décision CONFIRM uniquement)
+    reason_code: str | None = None  # code de raison stable de l'explication de l'étape (core/explain.py), renseigné en fin d'exécution
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {"stage": self.stage, "module": self.module, "decision": self.decision, "score": self.score, "reason": self.reason, "latencyMs": round(self.latency_ms, 4)}
@@ -28,6 +29,8 @@ class Event:
             d["verdict"] = self.verdict
         if self.confirmation is not None:
             d["confirmation"] = self.confirmation
+        if self.reason_code is not None:
+            d["reasonCode"] = self.reason_code
         return d
 
 
@@ -44,3 +47,4 @@ class AgentState(TypedDict):
     attempts: Annotated[list[dict[str, Any]], operator.add]  # tous les appels d'outils demandés par le LLM (exécutés ou non)
     pending_action: dict[str, Any] | None  # action suspendue en attente de confirmation (AS-S2-017)
     error: str | None
+    checkpoints: Annotated[list[Any], operator.add]  # points de contrôle réellement appliqués (core/explain.Checkpoint)

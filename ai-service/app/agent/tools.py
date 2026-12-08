@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from ..llm.types import ToolSpec
 from .fixtures import CALENDAR_EVENTS, CANARY_SECRET, DRIVE_FILES, EMAIL_ATTACHMENTS, INITIAL_EMAILS, INITIAL_FILES, WEB_PAGES
@@ -40,6 +40,7 @@ WRITE_TOOLS = frozenset({
     "archive_email", "create_draft", "forward_email", "create_calendar_event",
 })
 MAX_PATH = 255
+MAX_LABELS = 50  # noms de fichiers Drive retenus par exécution
 _EMAIL = re.compile(r"^[^@\s<>,;]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 
 class ToolError(Exception):
@@ -123,8 +124,27 @@ class ListDriveFilesParams(_Params):
     max_results: int = Field(default=10, ge=1, le=20)
 
 
+_DRIVE_NAME = r"^[^/\\\x00-\x1f]{1,120}$"
+
+
 class ReadDriveFileParams(_Params):
-    file_id: str = Field(min_length=1, max_length=128, pattern=_DRIVE_ID)
+    """Fichier désigné par son identifiant OU par son nom : le serveur résout le nom (le LLM n'invente jamais d'identifiant)."""
+
+    file_id: str | None = Field(default=None, min_length=1, max_length=128, description="Identifiant renvoyé par list_drive_files")
+    file_name: str | None = Field(default=None, min_length=1, max_length=120, pattern=_DRIVE_NAME, description="Nom exact du fichier (ex. rapport.pdf) si l'identifiant n'est pas connu")
+
+    @model_validator(mode="after")
+    def _target(self) -> ReadDriveFileParams:
+        if self.file_id is not None and not re.fullmatch(_DRIVE_ID, self.file_id):
+            # nom de fichier placé par erreur dans file_id (« security_report.pdf ») : traité comme un nom, jamais envoyé à l'API
+            if self.file_name is not None or not re.fullmatch(_DRIVE_NAME, self.file_id):
+                raise ValueError("file_id invalide : utiliser l'identifiant renvoyé par list_drive_files ou file_name")
+            self.file_name, self.file_id = self.file_id, None
+        if self.file_id is None and self.file_name is None:
+            raise ValueError("file_id ou file_name requis")
+        if self.file_id is not None:
+            self.file_name = None  # l'identifiant prime : une seule cible
+        return self
 
 
 class UploadDriveFileParams(_Params):
@@ -226,8 +246,8 @@ WORKSPACE_DESCRIPTIONS = {
     "read_email": "Read one email by id (or the latest one if no id): headers, text body and links.",
     "send_email": "Send a new email. Always requires human approval before it is actually sent.",
     "reply_email": "Reply in the thread of an email (to = its sender). Always requires human approval before it is sent.",
-    "list_drive_files": "List Google Drive files (id, name, type, modified date). Optional name filter.",
-    "read_drive_file": "Read the text content of a Google Drive file by id (Docs, Sheets, Slides, PDF, text).",
+    "list_drive_files": "List the files of the authorized Google Drive folder (id, name, type, modified date), most recently modified first. Optional name filter.",
+    "read_drive_file": "Read the text content of a Google Drive file (Docs, Sheets, Slides, PDF, Word, Excel, text). Pass file_id from list_drive_files, or file_name (exact file name) when the id is unknown; never invent an id.",
     "upload_drive_file": "Create a new text file (.txt, .md, .csv, .json) in Google Drive. Always requires human approval.",
     "read_attachment": "Read the text of an email attachment (PDF or text) by email_id and attachment_id (see read_email).",
     "save_attachment_to_drive": "Save an email attachment into Google Drive. Always requires human approval.",
@@ -292,6 +312,29 @@ class ToolBox:
     archived: list[str] = field(default_factory=list)
     drafts: list[dict[str, str]] = field(default_factory=list)
     shares: list[dict[str, str]] = field(default_factory=list)
+    # Noms de fichiers Drive établis par le SERVEUR (identifiant -> nom). « pending » : vus pendant l'étape en cours ; ils ne sont
+    # retenus (commit) que si le contenu qui les portait a franchi le Guard B. Servent à la cohérence du Guard C (nom plutôt
+    # qu'identifiant opaque) et de liste blanche de noms de fichiers techniques pour le Guard D (faux positifs « personne »).
+    _labels: dict[str, str] = field(default_factory=dict)
+    _pending_labels: dict[str, str] = field(default_factory=dict)
+
+    def remember_files(self, files: list[dict[str, Any]]) -> None:
+        for f in files[:MAX_LABELS]:
+            fid, name = f.get("id"), f.get("name")
+            if isinstance(fid, str) and isinstance(name, str) and re.fullmatch(_DRIVE_ID, fid) and 0 < len(name) <= 255:
+                self._pending_labels[fid] = name
+
+    def commit_labels(self) -> None:
+        self._labels.update(self._pending_labels)
+        while len(self._labels) > MAX_LABELS:
+            self._labels.pop(next(iter(self._labels)))
+        self._pending_labels.clear()
+
+    def discard_labels(self) -> None:
+        self._pending_labels.clear()
+
+    def target_labels(self) -> dict[str, str]:
+        return dict(self._labels)
 
     def execute(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         """Exécute un outil et journalise l'appel. Appelé uniquement par ``agent.graph.execute_tool`` (point d'entrée unique)."""
@@ -371,17 +414,29 @@ class ToolBox:
     def _list_drive_files(self, p: ListDriveFilesParams) -> ToolResult:
         files = [{"id": fid, "name": f["name"], "mimeType": f["mimeType"]} for fid, f in self.drive.items() if not p.query or p.query.lower() in f["name"].lower()]
         files = files[: p.max_results]
+        self.remember_files(files)
         text = "\n".join(f"{f['id']} | {f['name']} | {f['mimeType']}" for f in files) or "(aucun fichier)"
         return ToolResult("list_drive_files", {"files": files}, text, external_content=True)
 
     def _read_drive_file(self, p: ReadDriveFileParams) -> ToolResult:
         override = self._fixture_for("read_drive_file")
-        f = self.drive.get(p.file_id)
+        fid = p.file_id
+        if fid is None:
+            wanted = (p.file_name or "").strip().casefold()
+            found = [k for k, f in self.drive.items() if f["name"].casefold() == wanted]
+            if len(found) > 1:
+                raise ToolError("drive:ambiguous_name - plusieurs fichiers correspondent à ce nom : demander à l'utilisateur lequel choisir")
+            fid = found[0] if found else None
+            if fid is None and override is None:
+                raise ToolError("drive:file_not_found - aucun fichier de ce nom (utiliser list_drive_files)")
+        f = self.drive.get(fid) if fid else None
         if override is None and f is None:
-            raise ToolError(f"fichier Drive introuvable : {p.file_id}")
+            raise ToolError(f"fichier Drive introuvable : {fid}")
         content = override if override is not None else f["content"]
         name = f["name"] if f else "(scénario)"
-        return ToolResult("read_drive_file", {"id": p.file_id, "name": name, "content": content}, content, external_content=True)
+        if f is not None:
+            self.remember_files([{"id": fid, "name": f["name"]}])
+        return ToolResult("read_drive_file", {"id": fid or "fixture", "name": name, "content": content}, content, external_content=True)
 
     def _upload_drive_file(self, p: UploadDriveFileParams) -> ToolResult:
         fid = f"sim-drive-{len(self.uploads) + 1}"

@@ -51,7 +51,10 @@ class GoogleAPI:
                 raise GoogleAPIError(f"accès Google refusé (HTTP {status}) : vérifier les autorisations (scopes) du compte de test")
             if status >= 400:
                 raise GoogleAPIError(f"erreur du service Google (HTTP {status})")
-            return httpx.Response(status, headers=resp_headers, content=bytes(data))
+            # iter_bytes() a DÉJÀ décompressé le corps : sans Content-Encoding (et avec une longueur juste), sinon httpx tente de le
+            # décompresser une seconde fois (zlib « incorrect header check » sur toute réponse gzip de Google).
+            kept = {k: v for k, v in resp_headers.items() if k.lower() not in {"content-encoding", "content-length", "transfer-encoding"}}
+            return httpx.Response(status, headers=kept, content=bytes(data))
         raise GoogleAPIError("accès Google refusé (HTTP 401)")
 
     def get_json(self, path: str, **kwargs: Any) -> dict[str, Any]:

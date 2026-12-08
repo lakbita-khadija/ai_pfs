@@ -177,8 +177,8 @@ class ToolGuard(Guard):
             return None
         return "destinataire inconnu (hors liste des destinataires connus)"
 
-    def _coherence(self, policy: Policy, tool: str, args: dict[str, Any], request: str) -> tuple[list[Finding], dict[str, Any]]:
-        result = self.coherence.compare(request, describe_action(tool, args))
+    def _coherence(self, policy: Policy, tool: str, args: dict[str, Any], request: str, label: str | None = None) -> tuple[list[Finding], dict[str, Any]]:
+        result = self.coherence.compare(request, describe_action(tool, args, label))
         threshold = policy.thresholds.coherence_min if result.semantic else policy.thresholds.coherence_min_lexical
         info: dict[str, Any] = {"score": None if result.score is None else round(result.score, 4), "method": result.method, "semantic": result.semantic, "threshold": threshold}
         if result.score is None:
@@ -209,7 +209,8 @@ class ToolGuard(Guard):
             if spec.require_confirmation:
                 findings.append(Finding("requires_confirmation", f"outil à risque {spec.risk} : confirmation exigée par la politique"))
             if spec.check_coherence and isinstance(request, str) and request.strip() and not any(f.kind in PROHIBITION_KINDS for f in findings):
-                extra, coherence_info = self._coherence(policy, tool, args, request)
+                label = context.get("target_label")  # nom validé par le serveur (jamais une valeur du LLM)
+                extra, coherence_info = self._coherence(policy, tool, args, request, label if isinstance(label, str) else None)
                 findings += extra
         prohibited = any(f.kind in PROHIBITION_KINDS for f in findings)
         score = 1.0 if prohibited else (policy.thresholds.injection_review if findings else 0.0)

@@ -26,6 +26,48 @@ export interface GuardEvent {
   attackType?: string;
   latencyMs?: number;
   degraded: boolean;
+  /** Code de raison stable de l'explication de l'étape (Security Decision Explanation Layer). */
+  reasonCode?: string;
+}
+
+/** Verdict individuel d'un module à une étape (sans raison détaillée ni règle de détection). */
+export interface ExplanationVerdict {
+  module: GuardModule | string;
+  decision: Decision | string;
+  score?: number;
+  attackType?: string;
+  riskLevel?: "low" | "medium" | "high" | string;
+}
+
+/**
+ * Explication DÉTERMINISTE d'une décision, produite par le service IA à partir des verdicts réels et du statut d'exécution
+ * effectif, puis filtrée par le backend (liste blanche, masquage). Jamais générée par le LLM ; aucun score n'est inventé.
+ */
+export interface SecurityExplanation {
+  reasonCode: string;
+  decision: Decision | string;
+  stage: EventStage | string;
+  module: GuardModule | string;
+  guard: string;
+  tool?: string;
+  language: "fr" | "en" | string;
+  title: string;
+  userExplanation: string;
+  why: string;
+  technicalExplanation: string;
+  detectedThreat: string;
+  attackType?: string;
+  securityImpact: string;
+  enforcementAction: string;
+  executionStatus: string;
+  externalActionExecuted: boolean;
+  safeAlternative: string;
+  score?: number;
+  riskLevel?: "low" | "medium" | "high" | string;
+  policyRule?: string;
+  correlationId?: string;
+  verdicts: ExplanationVerdict[];
+  message: string;
 }
 
 export interface ToolAttempt {
@@ -45,6 +87,10 @@ export interface RunResult {
   tools: ToolAttempt[];
   /** Action suspendue en attente de validation humaine (Approval Center) ; absente si rien n'attend. */
   pendingAction?: PendingAction | null;
+  /** Explication de la décision finale ; absente pour les exécutions antérieures à la fonctionnalité. */
+  explanation?: SecurityExplanation | null;
+  /** Explication de chaque point de contrôle appliqué, dans l'ordre. */
+  explanations?: SecurityExplanation[];
 }
 
 export interface PendingAction {

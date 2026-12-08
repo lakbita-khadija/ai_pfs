@@ -47,3 +47,8 @@ export function useAuth(): AuthValue {
   if (!ctx) throw new Error("useAuth doit être utilisé dans <AuthProvider>");
   return ctx;
 }
+
+/** Utilisateur courant, ou `null` hors de <AuthProvider> (composants rendus seuls, par exemple dans les tests). */
+export function useOptionalUser(): SessionUser | null {
+  return useContext(AuthContext)?.user ?? null;
+}

@@ -5,7 +5,9 @@ import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { applyTheme, loadTheme } from "./preferences";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/fraunces";
 import "./styles.css";
+import "./theme.css";
 
 
 applyTheme(loadTheme());

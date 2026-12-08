@@ -17,7 +17,7 @@ tools:
   list_emails: { risk: low, allowed: true, allowed_params: [query, max_results] }
   reply_email: { risk: medium, allowed: true, allowed_params: [email_id, to, body], confirm_if_unknown_recipient: true }
   list_drive_files: { risk: low, allowed: true, allowed_params: [query, max_results] }
-  read_drive_file: { risk: low, allowed: true, allowed_params: [file_id] }
+  read_drive_file: { risk: low, allowed: true, allowed_params: [file_id, file_name] }
   upload_drive_file: { risk: medium, allowed: true, allowed_params: [name, content], require_confirmation: true }
   read_attachment: { risk: low, allowed: true, allowed_params: [email_id, attachment_id] }
   save_attachment_to_drive: { risk: medium, allowed: true, allowed_params: [email_id, attachment_id, name], require_confirmation: true }

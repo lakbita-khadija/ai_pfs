@@ -68,6 +68,34 @@ class DriveClient:
     def metadata(self, file_id: str) -> dict[str, Any]:
         return self.api.get_json("drive/v3/files/" + check_file_id(file_id), params={"fields": FIELDS})
 
+    def find_by_name(self, name: str) -> dict[str, Any]:
+        """Identifiant d'un fichier du dossier autorisé à partir de son NOM (résolution faite par le serveur, jamais par le LLM).
+
+        Correspondance exacte d'abord (API Drive), puis locale sans casse ni extension sur les fichiers du dossier : la recherche
+        Drive ``contains`` ne porte que sur des préfixes de mots. Aucun ou plusieurs fichiers : erreur explicite, sans lister de noms
+        (les noms de fichiers sont contrôlables par un tiers et ce message ne passe pas par le Guard B).
+        """
+        if not isinstance(name, str) or not FILE_NAME.fullmatch(name.strip()):
+            raise GoogleAPIError("nom de fichier Drive invalide")
+        name = name.strip()
+        q = ["trashed = false", f"name = '{_quote(name)}'"]
+        if self.folder_id:
+            q.append(f"'{self.folder_id}' in parents")
+        data = self.api.get_json("drive/v3/files", params={"q": " and ".join(q), "pageSize": 5, "fields": f"files({FIELDS})"})
+        matches = [f for f in data.get("files") or [] if f.get("name") == name]
+        if not matches:
+            wanted = name.casefold()
+            stem = os.path.splitext(wanted)[0]
+            candidates = self.list_files(None, MAX_LIST)
+            matches = [f for f in candidates if str(f.get("name") or "").casefold() == wanted]
+            if not matches:
+                matches = [f for f in candidates if os.path.splitext(str(f.get("name") or "").casefold())[0] == stem]
+        if not matches:
+            raise GoogleAPIError("drive:file_not_found - aucun fichier de ce nom dans le dossier Drive autorisé (utiliser list_drive_files)")
+        if len(matches) > 1:
+            raise GoogleAPIError(f"drive:ambiguous_name - {len(matches)} fichiers correspondent à ce nom : demander à l'utilisateur lequel choisir (list_drive_files)")
+        return {k: matches[0].get(k) for k in ("id", "name", "mimeType")}
+
     def read_file(self, file_id: str) -> dict[str, Any]:
         meta = self.metadata(file_id)
         if self.folder_id and self.folder_id not in (meta.get("parents") or []):

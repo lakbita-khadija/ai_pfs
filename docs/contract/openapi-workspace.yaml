@@ -47,7 +47,7 @@ paths:
                 requestId: {type: string, format: uuid}
                 message: {type: string, minLength: 1, maxLength: 4000}
       responses:
-        '200': {description: Protected E3 run with projected verdicts and sandbox tool statuses}
+        '200': {description: "Protected E3 run with projected verdicts and sandbox tool statuses. result.explanation (optional) is the filtered deterministic SecurityExplanation of the final decision (see openapi-internal.yaml), result.explanations the per-checkpoint explanations, and each event may carry a stable reasonCode."}
         '404': {description: Not found or not owned}
         '409': {description: Duplicate request or concurrent run}
         '503': {description: Execution unavailable or unknown outcome; inspect history before retrying}

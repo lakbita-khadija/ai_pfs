@@ -58,7 +58,9 @@ describe("AI Agent Workspace", () => {
     renderApp("/workspace", base());
     expect(await screen.findByText(/Service IA : opérationnel/)).toBeInTheDocument();
     expect(screen.getByText(/Modèle LLM : non exposé/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/ministral|qwen|gmail|outils autorisés/i);
+    // Le sous-titre de l'en-tête cite Gmail (produit), mais le fil de conversation n'invente ni modèle ni outil.
+    expect(screen.getByRole("log", { name: "Messages" }).textContent).not.toMatch(/ministral|qwen|gmail|outils autorisés/i);
+    expect(document.body.textContent).not.toMatch(/ministral|qwen|outils autorisés/i);
   });
 
   it("Security Inspector : verdicts réels, Guard non exécuté grisé et jamais présenté comme réussi", async () => {
@@ -238,6 +240,11 @@ describe("AI Agent Workspace", () => {
   it("affiche le nom du modèle LLM seulement quand la sonde du service IA le publie", async () => {
     renderApp("/workspace", base({ "GET /api/system/services": { body: { status: "UP", services: [{ name: "Service IA", status: "UP", detail: "Sonde", model: "ministral-3:14b" }] } } }));
     expect(await screen.findByText(/Modèle LLM : ministral-3:14b/)).toBeInTheDocument();
+  });
+
+  it("l'ancienne adresse /inspector mène au vrai Security Inspector du Workspace", async () => {
+    renderApp("/inspector", base());
+    expect(await screen.findByRole("complementary", { name: "Security Inspector" })).toBeInTheDocument();
   });
 });
 

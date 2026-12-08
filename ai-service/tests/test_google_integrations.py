@@ -246,3 +246,15 @@ def test_drive_upload_text_only_in_folder():
     for bad in ("../x.txt", "virus.exe", "a/b.txt"):
         with pytest.raises(GoogleAPIError):
             drive().upload_text(bad, "x")
+
+
+def test_gzip_responses_are_decoded_once():
+    """Google répond en gzip : le corps lu par morceaux est déjà décompressé et ne doit pas l'être une seconde fois."""
+    import gzip
+
+    def handler(request):
+        body = gzip.compress(json.dumps({"messages": [{"id": "m1"}]}).encode())
+        return httpx.Response(200, headers={"Content-Encoding": "gzip", "Content-Type": "application/json"}, content=body)
+
+    client = GmailClient(FixedCreds(), httpx.MockTransport(handler))
+    assert client.latest_id() == "m1"

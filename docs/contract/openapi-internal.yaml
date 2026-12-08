@@ -405,6 +405,7 @@ components:
         latencyMs: { type: number }
         verdict: { oneOf: [{ $ref: "#/components/schemas/Verdict" }, { type: "null" }], description: "Verdict du guard (A, B, D) ; null pour le Guard C de référence, qui ne produit pas de Verdict." }
         confirmation: { enum: [approved, denied, pending, null], description: "Issue d'une décision CONFIRM selon `confirmationPolicy` ; null sinon." }
+        reasonCode: { type: [string, "null"], pattern: "^[A-Z][A-Z0-9_]{2,63}$", description: "Code de raison stable de l'explication de l'étape (Security Decision Explanation Layer)." }
     ToolCallRecord:
       type: object
       required: [tool, args, output, simulated]
@@ -462,6 +463,8 @@ components:
         verdicts: { type: array, items: { $ref: "#/components/schemas/Verdict" }, description: "Verdicts ordonnés (guards puis ENGINE, étape par étape), même correlationId. Vide sans protection." }
         pending: { oneOf: [{ $ref: "#/components/schemas/PendingAction" }, { type: "null" }] }
         toolAttempts: { type: array, items: { $ref: "#/components/schemas/ToolAttempt" }, description: "Tous les appels d'outils demandés par le LLM, exécutés ou non." }
+        explanation: { oneOf: [{ $ref: "#/components/schemas/SecurityExplanation" }, { type: "null" }], description: "Explication principale (étape la plus sévère) ; null sans protection. Ajout rétrocompatible (contract v1.1)." }
+        explanations: { type: array, items: { $ref: "#/components/schemas/SecurityExplanation" }, description: "Une explication par point de contrôle appliqué, dans l'ordre." }
         simulatedState:
           type: object
           required: [outbox, deletedFiles]
@@ -480,6 +483,44 @@ components:
           properties:
             name: { type: string }
             simulatedTools: { const: true }
+    ExplanationVerdict:
+      type: object
+      required: [module, decision]
+      properties:
+        module: { enum: [A, B, C, D, ENGINE] }
+        decision: { enum: [ALLOW, SANITIZE, CONFIRM, BLOCK] }
+        score: { type: [number, "null"] }
+        attackType: { type: [string, "null"] }
+        riskLevel: { enum: [low, medium, high, null] }
+    SecurityExplanation:
+      type: object
+      description: "Explication DÉTERMINISTE d'une décision (app/core/explain.py), construite à partir des verdicts réels et du statut d'exécution effectif. Jamais produite par le LLM ; ne contient ni contenu analysé, ni argument d'outil, ni seuil, ni règle de détection, ni secret."
+      required: [reasonCode, decision, stage, module, guard, language, title, userExplanation, why, technicalExplanation, detectedThreat, securityImpact, enforcementAction, executionStatus, externalActionExecuted, safeAlternative, verdicts, message]
+      properties:
+        reasonCode: { type: string, pattern: "^[A-Z][A-Z0-9_]{2,63}$" }
+        decision: { enum: [ALLOW, SANITIZE, CONFIRM, BLOCK] }
+        stage: { enum: [input, tool_call, tool_content, final_response] }
+        module: { enum: [A, B, C, D, ENGINE], description: "Module responsable de la décision." }
+        guard: { type: string }
+        tool: { oneOf: [{ $ref: "#/components/schemas/ToolName" }, { type: "null" }] }
+        language: { enum: [fr, en] }
+        title: { type: string }
+        userExplanation: { type: string }
+        why: { type: string }
+        technicalExplanation: { type: string }
+        detectedThreat: { type: string }
+        attackType: { type: [string, "null"] }
+        securityImpact: { type: string }
+        enforcementAction: { type: string }
+        executionStatus: { enum: [processed, input_sanitized, not_sent_to_llm, input_suspended, executed, executed_sanitized_args, not_executed, pending_approval, error, content_delivered, content_sanitized, content_flagged, content_withheld, response_delivered, response_masked, response_withheld] }
+        externalActionExecuted: { type: boolean }
+        safeAlternative: { type: string }
+        score: { type: [number, "null"], minimum: 0, maximum: 1, description: "Score réel du verdict déterminant ; null s'il n'existe pas." }
+        riskLevel: { enum: [low, medium, high, null] }
+        policyRule: { type: [string, "null"] }
+        correlationId: { type: [string, "null"] }
+        verdicts: { type: array, items: { $ref: "#/components/schemas/ExplanationVerdict" } }
+        message: { type: string, description: "Message naturel (Markdown simple) affiché dans la conversation." }
     ResumeRequest:
       type: object
       required: [tool, arguments]

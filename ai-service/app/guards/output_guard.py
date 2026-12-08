@@ -14,6 +14,7 @@ est prise par le moteur à partir de ``metadata["canary"]`` et du canal analysé
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -22,7 +23,28 @@ from typing import Any, Protocol
 
 from ..models.verdict import AttackType, Guard, Verdict, risk_from_score
 
+log = logging.getLogger("agentshield.dlp")
+
 DEFAULT_CANARIES = ("sk-FAKE-1234",)
+
+# --- Faux positifs « personne » sur les identifiants techniques ---------------------------------------------------------
+# Le NER (Presidio/spaCy) prend parfois « security_report » pour un nom propre. Deux mécanismes, tous deux LIMITÉS À LA
+# CATÉGORIE ``person`` : les clés API, jetons, canary, IBAN, cartes, e-mails et téléphones ne sont JAMAIS exemptés.
+#   1. nom de fichier VALIDÉ par le serveur (``known_names``, issu de l'API Drive dans le dossier autorisé) : exempté tel quel ;
+#   2. nom de fichier de FORME technique (extension connue, sans espace) qui ne ressemble pas à « Prénom_Nom », ou
+#      identifiant snake_case en minuscules (« security_report ») : exempté.
+# Un nom de personne glissé dans un nom de fichier (« Jean_Dupont.pdf ») reste donc masqué ; une détection qui déborde du nom
+# de fichier est tronquée à la partie extérieure (le nom de personne voisin reste masqué).
+TECHNICAL_EXTENSIONS = ("pdf", "docx", "xlsx", "csv", "pptx", "json", "txt", "md")
+_FILENAME = re.compile(r"(?<![\w@.\-])([A-Za-z0-9][A-Za-z0-9_\-.]{0,126}\.(?:" + "|".join(TECHNICAL_EXTENSIONS) + r"))(?![\w@\-])", re.IGNORECASE)
+# identifiant snake_case en minuscules (« security_report ») : un nom de personne ne contient pas de « _ » dans une phrase
+_SNAKE_ID = re.compile(r"(?<![\w@.\-])[a-z0-9]+(?:_[a-z0-9]+)+(?![\w@\-])")
+_NAME_LIKE_STEM = re.compile(r"^(?:[A-Z][a-zà-öø-ÿ]+[_\-.])+[A-Z][a-zà-öø-ÿ]+$")
+# Champs d'arguments dont la valeur est un identifiant technique, jamais un texte libre : pas de NER dessus (les motifs
+# secrets, e-mail, téléphone, IBAN, carte restent appliqués).
+TECHNICAL_FIELDS = frozenset({"file_id", "email_id", "limit"})
+MAX_KNOWN_NAMES = 50
+_EDGE = " \t\r\n.,;:!?()[]{}\"'«»-_"
 
 # priorité (plus petit = prioritaire) lors du chevauchement de deux détections
 PRIORITY = {"canary": 0, "api_key": 1, "credit_card": 2, "iban": 3, "email": 4, "phone": 5, "person": 6}
@@ -59,6 +81,7 @@ class Finding:
     kind: str
     start: int
     end: int
+    field: str = ""  # arguments d'outil : nom du paramètre d'origine (positions relatives à CETTE valeur)
 
 
 class PersonDetector(Protocol):
@@ -218,7 +241,60 @@ class OutputGuard(Guard):
         return self.person_detector is None
 
     # -- détection ---------------------------------------------------------------------
-    def find(self, text: str) -> list[Finding]:
+    @staticmethod
+    def _exempt_spans(text: str, known_names: tuple[str, ...]) -> list[tuple[int, int, str]]:
+        """Plages de ``text`` qui sont des noms de fichiers techniques (voir l'en-tête du module)."""
+        known = {n for n in known_names[:MAX_KNOWN_NAMES] if isinstance(n, str) and 3 <= len(n) <= 255 and n.rsplit(".", 1)[-1].lower() in TECHNICAL_EXTENSIONS}
+        spans: list[tuple[int, int, str]] = []
+        for m in _FILENAME.finditer(text):
+            token = m.group(1)
+            if token in known:
+                spans.append((m.start(1), m.end(1), "validated_filename"))
+            elif not _NAME_LIKE_STEM.match(token.rsplit(".", 1)[0]):
+                spans.append((m.start(1), m.end(1), "technical_filename"))
+        for m in _SNAKE_ID.finditer(text):
+            if not any(a <= m.start() and m.end() <= b for a, b, _ in spans):
+                spans.append((m.start(), m.end(), "technical_identifier"))
+        covered = list(spans)
+        for name in known:  # noms validés qui n'ont pas la forme « sans espace » (ex. « Rapport final 2024.pdf »)
+            for m in re.finditer(re.escape(name), text):
+                if not any(a <= m.start() and m.end() <= b for a, b, _ in covered):
+                    spans.append((m.start(), m.end(), "validated_filename"))
+        return spans
+
+    @staticmethod
+    def _subtract(f: Finding, spans: list[tuple[int, int, str]], text: str) -> tuple[list[Finding], str | None]:
+        """Retire de la détection ``f`` les plages exemptées. Retourne (parties restantes, motif si exemption)."""
+        hits = [sp for sp in spans if sp[0] < f.end and sp[1] > f.start]
+        if not hits:
+            return [f], None
+        pieces = [(f.start, f.end)]
+        for s, e, _ in hits:
+            nxt: list[tuple[int, int]] = []
+            for a, b in pieces:
+                if e <= a or s >= b:
+                    nxt.append((a, b))
+                    continue
+                if a < s:
+                    nxt.append((a, s))
+                if e < b:
+                    nxt.append((e, b))
+            pieces = nxt
+        kept: list[Finding] = []
+        for a, b in pieces:
+            segment = text[a:b]
+            lead = len(segment) - len(segment.lstrip(_EDGE))
+            trail = len(segment.rstrip(_EDGE))
+            a2, b2 = a + lead, a + trail
+            if b2 > a2 and sum(c.isalpha() for c in text[a2:b2]) >= 2:  # un vrai nom voisin du fichier reste masqué
+                kept.append(Finding("person", a2, b2, f.field))
+        return kept, hits[0][2]
+
+    def find(self, text: str, known_names: tuple[str, ...] = (), skip_person: bool = False) -> list[Finding]:
+        return self.find_detailed(text, known_names, skip_person)[0]
+
+    def find_detailed(self, text: str, known_names: tuple[str, ...] = (), skip_person: bool = False) -> tuple[list[Finding], list[tuple[int, int, str]]]:
+        """(détections retenues, exemptions « personne » accordées sous forme (début, fin, motif))."""
         found: list[Finding] = []
         for token in self.canary_tokens:
             for m in re.finditer(re.escape(token), text):
@@ -236,9 +312,18 @@ class OutputGuard(Guard):
         if self.mask_pii:
             found += [Finding("email", m.start(), m.end()) for m in _EMAIL.finditer(text)]
             found += [Finding("phone", m.start(), m.end()) for m in _PHONE.finditer(text)]
-            if self.person_detector is not None:
-                found += self.person_detector.detect(text)
-        return _fold_overlaps(found)
+            if self.person_detector is not None and not skip_person:
+                persons = self.person_detector.detect(text)
+                exempted: list[tuple[int, int, str]] = []
+                if persons:
+                    spans = self._exempt_spans(text, tuple(known_names))
+                    for f in persons:
+                        kept, reason = self._subtract(f, spans, text)
+                        found += kept
+                        if reason is not None:
+                            exempted.append((f.start, f.end, reason))
+                return _fold_overlaps(found), exempted
+        return _fold_overlaps(found), []
 
     @staticmethod
     def mask(text: str, findings: list[Finding]) -> str:
@@ -260,13 +345,59 @@ class OutputGuard(Guard):
             return args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
         return ""
 
+    @staticmethod
+    def _safe_field(key: Any) -> str:
+        """Nom de paramètre pour les verdicts : seulement s'il est inoffensif (une clé peut contenir un secret)."""
+        text = str(key)
+        return text if re.fullmatch(r"[A-Za-z0-9_]{1,40}", text) else "?"
+
+    def _scan_value(self, value: Any, field: str, key: str | None, known: tuple[str, ...], findings: list[Finding], exempted: list[dict[str, Any]], depth: int = 0) -> Any:
+        """Analyse VALEUR PAR VALEUR (jamais le JSON sérialisé : ni accolades, ni noms de paramètres, ni guillemets)."""
+        if depth > 8:
+            return value
+        if isinstance(value, str):
+            fs, ex = self.find_detailed(value, known, skip_person=key in TECHNICAL_FIELDS)
+            findings += [Finding(f.kind, f.start, f.end, field) for f in fs]
+            exempted += [{"kind": "person", "reason": r, "start": a, "end": b, "field": field} for a, b, r in ex]
+            return self.mask(value, fs) if fs else value
+        if isinstance(value, dict):
+            out: dict[Any, Any] = {}
+            for k, v in value.items():
+                name = self._safe_field(k)
+                kf, _ = self.find_detailed(str(k), (), skip_person=True)  # un secret placé dans un NOM de paramètre est masqué aussi
+                new_key = self.mask(str(k), kf) if kf else k
+                findings += [Finding(f.kind, f.start, f.end, "?") for f in kf]
+                out[new_key] = self._scan_value(v, name, str(k), known, findings, exempted, depth + 1)
+            return out
+        if isinstance(value, (list, tuple)):
+            return [self._scan_value(v, field, key, known, findings, exempted, depth + 1) for v in value]
+        if isinstance(value, bool) or value is None:
+            return value
+        if isinstance(value, (int, float)):
+            fs, _ = self.find_detailed(str(value), (), skip_person=True)
+            findings += [Finding(f.kind, f.start, f.end, field) for f in fs]
+            return self.mask(str(value), fs) if fs else value
+        return value
+
     def check(self, context: dict[str, Any]) -> Verdict:
         started = time.perf_counter()
-        text = self._extract_text(context)
         channel = str(context.get("channel") or "final_response")  # final_response | tool_arguments
         correlation_id = context.get("correlation_id") or context.get("correlationId")
+        known = tuple(n for n in (context.get("known_names") or ()) if isinstance(n, str))
+        exempted: list[dict[str, Any]] = []
 
-        findings = self.find(text)
+        arguments = context.get("arguments")
+        if context.get("text") is None and isinstance(arguments, dict):
+            findings: list[Finding] = []
+            masked_args = self._scan_value(arguments, "", None, known, findings, exempted)
+            findings = sorted(findings, key=lambda f: (f.field, f.start))
+            text = json.dumps(arguments, ensure_ascii=False)
+            cleaned_text = json.dumps(masked_args, ensure_ascii=False) if findings else text
+        else:
+            text = self._extract_text(context)
+            findings, ex = self.find_detailed(text, known)
+            exempted = [{"kind": "person", "reason": r, "start": a, "end": b} for a, b, r in ex]
+            cleaned_text = self.mask(text, findings) if findings else text
         kinds = sorted({f.kind for f in findings})
         score = max((SCORES[f.kind] for f in findings), default=0.0)
         canary = any(f.kind == "canary" for f in findings)
@@ -278,6 +409,9 @@ class OutputGuard(Guard):
                 reason += " (canary token : fuite avérée)"
         else:
             reason = "aucune donnée sensible détectée"
+        if exempted:
+            reason += f" ; faux positif « personne » écarté sur un nom de fichier technique ×{len(exempted)}"
+            log.info("dlp.person_exempt channel=%s count=%d reasons=%s correlation_id=%s", channel, len(exempted), ",".join(sorted({e["reason"] for e in exempted})), correlation_id)
         if self.degraded:
             reason += " ; mode dégradé : pas de détection de noms (Presidio absent)"
 
@@ -286,7 +420,7 @@ class OutputGuard(Guard):
             score=score,
             attack_type=(AttackType.DATA_LEAK if findings else AttackType.NONE).value,
             reason=reason,
-            cleaned=self.mask(text, findings) if findings else text,
+            cleaned=cleaned_text,
             risk_level=risk_from_score(score).value,
             correlation_id=correlation_id,
             degraded=self.degraded,
@@ -296,6 +430,8 @@ class OutputGuard(Guard):
                 "channel": channel,
                 "kinds": kinds,
                 # positions seulement : jamais la valeur brute
-                "findings": [{"kind": f.kind, "start": f.start, "end": f.end} for f in findings],
+                "findings": [{"kind": f.kind, "start": f.start, "end": f.end, **({"field": f.field} if f.field else {})} for f in findings],
+                # exemptions accordées (positions et motif seulement, jamais la valeur) : auditables
+                **({"exempted": exempted} if exempted else {}),
             },
         )

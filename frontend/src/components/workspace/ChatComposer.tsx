@@ -1,4 +1,4 @@
-import { LoaderCircle, SendHorizontal } from "lucide-react";
+import { SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 const EXAMPLES = [
@@ -14,12 +14,22 @@ interface Props {
   disabled: boolean;
   sending: boolean;
   onSend: (text: string) => Promise<boolean>;
+  /** Texte proposé par une action rapide (panneau droit, suggestions) : placé dans le champ, jamais envoyé seul. */
+  prefill?: { text: string; nonce: number; append?: boolean } | null;
 }
 
 /** Composer : Entrée envoie, Maj+Entrée ajoute une ligne. Aucune pièce jointe : l'API ne les prend pas en charge. */
-export function ChatComposer({ disabled, sending, onSend }: Props) {
+export function ChatComposer({ disabled, sending, onSend, prefill }: Props) {
   const [draft, setDraft] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
+  const [seen, setSeen] = useState(0);
+  if (prefill && prefill.nonce !== seen) {
+    setSeen(prefill.nonce);
+    setDraft((current) => (prefill.append && current.trim() ? `${current.trimEnd()}\n${prefill.text}` : prefill.text));
+  }
+  useEffect(() => {
+    if (prefill?.nonce) area.current?.focus();
+  }, [prefill?.nonce]);
   useEffect(() => {
     const el = area.current;
     if (!el) return;
@@ -50,14 +60,14 @@ export function ChatComposer({ disabled, sending, onSend }: Props) {
   return (
     <footer className="ws-composer-zone">
       <form className="ws-composer" onSubmit={(e) => void submit(e)}>
-        <textarea ref={area} rows={1} aria-label="Message" placeholder="Écrivez à l'agent…" maxLength={MAX} disabled={disabled || sending} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+        <textarea ref={area} rows={1} aria-label="Message" placeholder="Écrivez une demande à votre agent…" maxLength={MAX} disabled={disabled || sending} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
         <div className="ws-composer-bar">
           <select aria-label="Exemples de demandes" disabled={disabled || sending} value="" onChange={(e) => { setDraft(e.target.value); area.current?.focus(); }}>
             <option value="">Exemples de demandes</option>
             {EXAMPLES.map((x) => <option key={x.text} value={x.text}>{x.label}</option>)}
           </select>
           <span className="ws-count" aria-hidden={draft.length < MAX * 0.8}>{draft.length >= MAX * 0.8 ? `${draft.length}/${MAX}` : ""}</span>
-          <span className="ws-composer-state" role="status">{sending ? <><LoaderCircle aria-hidden="true" size={14} className="ws-spin" /> Traitement en cours…</> : ""}</span>
+          <span className="ws-composer-state sr-only" role="status">{sending ? "Traitement en cours…" : ""}</span>
           <button type="submit" className="ws-send" disabled={disabled || sending || !draft.trim()} aria-label="Envoyer le message">
             <SendHorizontal aria-hidden="true" size={15} /> Envoyer
           </button>

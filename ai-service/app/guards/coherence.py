@@ -42,7 +42,8 @@ ACTION_TEMPLATES: dict[str, str] = {
     "list_emails": "lister, afficher, résumer, lire les derniers e-mails (mails, messages, courriels, emails, inbox) de la boîte de réception {query}",
     "reply_email": "répondre au mail (e-mail, message, courriel, reply, answer) de {to}",
     "list_drive_files": "lister, afficher, chercher les fichiers et documents du Google Drive (drive, files, documents, docs) {query}",
-    "read_drive_file": "lire, ouvrir, résumer le document ou fichier du Google Drive (drive, doc, document, file) {file_id}",
+    # {target} : nom du fichier VALIDÉ par le serveur, jamais l'identifiant opaque (qui fausserait la similarité)
+    "read_drive_file": "lire, ouvrir, résumer le document ou fichier du Google Drive (drive, doc, document, file) {target}",
     "upload_drive_file": "créer, déposer, enregistrer, sauvegarder le fichier {name} dans le Google Drive (drive, upload, save, file)",
     "read_attachment": "lire, ouvrir, résumer la pièce jointe (fichier joint, attachment, PDF) de l'e-mail (mail, message)",
     "save_attachment_to_drive": "enregistrer, sauvegarder, déposer la pièce jointe (fichier joint, attachment) {name} de l'e-mail dans le Google Drive (drive, save)",
@@ -77,11 +78,15 @@ class CoherenceChecker(Protocol):
     def compare(self, request: str, action: str) -> CoherenceResult: ...
 
 
-def describe_action(tool: str, arguments: dict[str, Any]) -> str:
-    """Texte de l'action proposée, tronqué champ par champ (aucune valeur de l'appelant n'est interprétée comme instruction)."""
+def describe_action(tool: str, arguments: dict[str, Any], label: str | None = None) -> str:
+    """Texte de l'action proposée, tronqué champ par champ (aucune valeur de l'appelant n'est interprétée comme instruction).
+
+    ``label`` : nom de la cible établi par le SERVEUR (ex. nom Drive correspondant à un identifiant), jamais fourni par le LLM.
+    """
     template = ACTION_TEMPLATES.get(tool, "{tool} {args}")
-    fields = {k: "" for k in ("to", "subject", "body", "email_id", "path", "url", "query", "name", "file_id", "label", "summary")}
+    fields = {k: "" for k in ("to", "subject", "body", "email_id", "path", "url", "query", "name", "file_id", "label", "summary", "target")}
     fields.update({k: str(v)[:MAX_FIELD_CHARS] for k, v in arguments.items() if isinstance(k, str)})
+    fields["target"] = (label or "")[:MAX_FIELD_CHARS]  # jamais une valeur du LLM (« label » est un argument de label_email)
     fields["tool"], fields["args"] = tool, " ".join(str(v)[:MAX_FIELD_CHARS] for v in arguments.values())
     try:
         return re.sub(r"\s+", " ", template.format(**fields)).strip()

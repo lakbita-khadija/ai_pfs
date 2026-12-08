@@ -4,6 +4,11 @@ import { ApiError } from "../../services/http";
 import { lastDecisionOf, mergeRuns, visibleRuns } from "./model";
 import type { Conversation, Decision, Run } from "./types";
 
+/** Titre posé par le backend à la création (WorkspaceController / ConversationTitles.DEFAULT). */
+export const DEFAULT_TITLE = "New conversation";
+export const isDefaultTitle = (t: string | undefined) => !t || t === DEFAULT_TITLE;
+export const displayTitle = (t: string | undefined) => (isDefaultTitle(t) ? "Nouvelle conversation" : (t as string));
+
 const BASE = "/api/workspace/conversations";
 const POLL_MS = 5000;
 
@@ -28,7 +33,11 @@ export function useWorkspace() {
   const [error, setError] = useState("");
   const [known, setKnown] = useState<Record<string, Decision>>({});
   const activeRef = useRef("");
-  const inFlight = useRef(false); // verrou synchrone : l'état `sending` n'est visible qu'au rendu suivant
+  const inFlight = useRef(false);
+  const titles = useRef<Record<string, string>>({});
+  useEffect(() => {
+    titles.current = Object.fromEntries(conversations.map((c) => [c.id, c.title]));
+  }, [conversations]); // verrou synchrone : l'état `sending` n'est visible qu'au rendu suivant
   useEffect(() => {
     activeRef.current = activeId;
   }, [activeId]);
@@ -105,6 +114,10 @@ export function useWorkspace() {
     setError("");
     // Un identifiant par envoi volontaire : il sert de clé d'idempotence côté backend et d'identifiant du tour.
     const requestId = crypto.randomUUID();
+    // Titre automatique : le backend le déduit du premier message (filtré par le DLP) avant d'appeler l'agent.
+    // On relit la liste peu après l'envoi, puis à la fin, tant que la conversation porte le titre par défaut.
+    const untitled = isDefaultTitle(titles.current[id]);
+    const titleTimer = untitled ? window.setTimeout(() => void refreshList().catch(() => undefined), 1500) : undefined;
     setPending({ id: requestId, status: "RUNNING", message: text, result: null, pending: true });
     try {
       const run = await request<Run>(`${BASE}/${id}/runs`, { method: "POST", json: { requestId, message: text } });
@@ -124,11 +137,13 @@ export function useWorkspace() {
       }
       return false;
     } finally {
+      window.clearTimeout(titleTimer);
+      if (untitled) void refreshList().catch(() => undefined);
       inFlight.current = false;
       setSending(false);
       setPending(null);
     }
-  }, []);
+  }, [refreshList]);
 
   const rename = useCallback(
     async (id: string, title: string) => {

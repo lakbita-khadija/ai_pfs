@@ -115,3 +115,17 @@ Comparer avec le mode non protégé (Lab, configuration E1) pour montrer l'effet
 - Le détecteur de phishing est entraîné sur le jeu synthétique à la construction de l'image ; pour de meilleurs résultats,
   importer les jeux réels (voir `docs/phishing-guard.md`). Les pièces jointes ne sont pas analysées.
 - En mode réel, une lecture jugée douteuse (CONFIRM) est refusée plutôt que suspendue : sa reprise ne rendrait rien à l'utilisateur.
+
+## Lecture Drive par nom et faux positifs « personne » (reprise de `fix/drive-read-and-dlp`)
+
+| Problème constaté | Correction |
+|---|---|
+| `read_drive_file` échouait avant tout appel réseau quand le LLM plaçait un **nom** (`security_report.pdf`) dans `file_id`, et à partir du 2e tour le LLM n'avait plus d'identifiant valide | `read_drive_file` accepte `file_name` ; un nom placé dans `file_id` est reconnu. Le **serveur** résout le nom dans le dossier autorisé (`DriveClient.find_by_name` : exact, puis sans casse ni extension). Aucun fichier ou plusieurs : erreur `drive:file_not_found` / `drive:ambiguous_name`, sans liste de noms (ce message ne passe pas par le Guard B). Le dossier reste revérifié par `read_file`. |
+| Le NER du Guard D prenait `security_report` pour un nom de personne (`[PERSONNE]`) | Exemption **limitée à la catégorie `person`** : noms de fichiers de forme technique, identifiants snake_case, et noms validés par le serveur. Les arguments d'outil sont analysés valeur par valeur. Clés, jetons, canary, IBAN, cartes, e-mails et téléphones ne sont jamais exemptés ; `Jean_Dupont.pdf` reste masqué. |
+| La cohérence du Guard C comparait la demande à un identifiant opaque | Le modèle d'action de `read_drive_file` utilise le **nom validé par le serveur** (`target`), jamais une valeur du LLM. |
+
+Noms « validés » : identifiant → nom tirés des réponses de l'API Drive (`list_drive_files`, `read_drive_file`, `search_workspace`), retenus
+**seulement** si le contenu qui les portait a franchi le Guard B avec ALLOW et sans mode dégradé.
+
+Non repris : le stockage des références Drive par conversation (`driveRefs`, migration `V4__workspace_drive_refs.sql`). La résolution par
+nom côté serveur rend ce contexte inutile pour relire un document, et évite de stocker des noms de fichiers en base.

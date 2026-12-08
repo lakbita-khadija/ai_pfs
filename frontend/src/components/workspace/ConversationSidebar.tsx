@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { DecisionBadge } from "./DecisionBadge";
 import { groupConversations } from "./model";
 import type { Conversation } from "./types";
+import { displayTitle } from "./useWorkspace";
 
 interface Props {
   conversations: Conversation[];
@@ -21,7 +22,7 @@ export function ConversationSidebar({ conversations, activeId, loading, onSelect
   const [title, setTitle] = useState("");
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return groupConversations(q ? conversations.filter((c) => c.title.toLowerCase().includes(q)) : conversations);
+    return groupConversations(q ? conversations.filter((c) => displayTitle(c.title).toLowerCase().includes(q)) : conversations);
   }, [conversations, query]);
 
   async function commitRename(id: string) {
@@ -55,12 +56,12 @@ export function ConversationSidebar({ conversations, activeId, loading, onSelect
                   ) : (
                     <>
                       <button type="button" className="ws-conv-main" aria-current={c.id === activeId ? "true" : undefined} onClick={() => onSelect(c.id)}>
-                        <span className="ws-conv-title">{c.title}</span>
+                        <span className="ws-conv-title">{displayTitle(c.title)}</span>
                         {c.lastDecision && <DecisionBadge decision={c.lastDecision} size="sm" />}
                       </button>
                       <span className="ws-conv-actions">
-                        <button type="button" aria-label={`Renommer ${c.title}`} onClick={() => { setTitle(c.title); setRenaming(c.id); }}><Pencil aria-hidden="true" size={13} /></button>
-                        <button type="button" aria-label={`Archiver ${c.title}`} onClick={() => { if (window.confirm("Archiver cette conversation ? Les enregistrements d'audit de sécurité sont conservés.")) void onArchive(c.id); }}><Archive aria-hidden="true" size={13} /></button>
+                        <button type="button" aria-label={`Renommer ${displayTitle(c.title)}`} onClick={() => { setTitle(displayTitle(c.title)); setRenaming(c.id); }}><Pencil aria-hidden="true" size={13} /></button>
+                        <button type="button" aria-label={`Archiver ${displayTitle(c.title)}`} onClick={() => { if (window.confirm("Archiver cette conversation ? Les enregistrements d'audit de sécurité sont conservés.")) void onArchive(c.id); }}><Archive aria-hidden="true" size={13} /></button>
                       </span>
                     </>
                   )}

@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
+import { BrandScene } from "../components/brand/BrandScene";
 import { AsyncView } from "../components/AsyncView";
 import { OverviewCharts } from "../components/OverviewCharts";
 import { RecentActivity } from "../components/RecentActivity";
@@ -16,7 +17,8 @@ export default function Overview() {
   const { state, reload } = useAsync((s) => dashboardService.overview(s));
   return (
     <section className="as-overview">
-      <div className="as-title"><div><h1>Security Command Center</h1><p>Supervision et gouvernance des agents IA · Historique disponible</p></div><button type="button" onClick={reload} className="inline-flex items-center gap-2"><RefreshCw size={15} aria-hidden="true"/> Actualiser</button></div>
+      <div className="as-hero"><BrandScene variant="banner" />
+      <div className="as-title"><div><h1>Security Command Center</h1><p>Supervision et gouvernance des agents IA · Historique disponible</p></div><button type="button" onClick={reload} className="inline-flex items-center gap-2"><RefreshCw size={15} aria-hidden="true"/> Actualiser</button></div></div>
       <AsyncView state={state} onRetry={reload} isEmpty={hasNoActivity} emptyMessage="Aucune requête analysée pour l'instant.">
         {(d) => (
           <>

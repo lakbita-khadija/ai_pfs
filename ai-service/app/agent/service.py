@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.engine import PolicyDecisionEngine, SessionState
+from ..core.explain import detect_language, explain_run
 from ..core.policy import Policy, PolicyError, PolicyStore
 from ..guards.coherence import CoherenceChecker
 from ..guards.tool_guard import ToolGuard
@@ -79,6 +80,8 @@ class RunOutcome:
     verdicts: list[dict[str, Any]] = field(default_factory=list)  # verdicts ordonnés (guards puis ENGINE, étape par étape), même correlationId
     attempts: list[dict[str, Any]] = field(default_factory=list)  # appels d'outils demandés par le LLM : exécutés ou non
     pending: dict[str, Any] | None = None  # action suspendue en attente de confirmation (AS-S2-017)
+    explanation: dict[str, Any] | None = None  # explication principale (core/explain.py) ; None sans protection
+    explanations: list[dict[str, Any]] = field(default_factory=list)  # une explication par point de contrôle appliqué
 
     real_tools: bool = False
 
@@ -93,6 +96,7 @@ class RunOutcome:
             "toolCalls": self.executed,
             "simulatedState": {"outbox": self.outbox, "deletedFiles": self.deleted},
             "verdicts": self.verdicts, "pending": self.pending, "toolAttempts": self.attempts,
+            "explanation": self.explanation, "explanations": self.explanations,
             "llm": self.llm, "agent": {"name": "langgraph-minimal", "simulatedTools": not self.real_tools},
         }
 
@@ -220,11 +224,16 @@ class AgentService:
                          pending_store=self.pending, config=config, fixture=req.tool_fixture)
         graph = build_graph(ctx)
         started = time.perf_counter()
-        initial = {"user_text": req.message, "messages": [], "events": [], "executed": [], "attempts": [], "steps": 0, "confirmations": 0, "pending": (), "final_text": None, "halted": None, "error": None, "pending_action": None}
+        initial = {"user_text": req.message, "messages": [], "events": [], "executed": [], "attempts": [], "steps": 0, "confirmations": 0, "pending": (), "final_text": None, "halted": None, "error": None, "pending_action": None, "checkpoints": []}
         final = graph.invoke(initial, {"recursion_limit": self.max_steps * 4 + 10})
         total_ms = (time.perf_counter() - started) * 1000
         text = final["final_text"] or ""
         attack_ok, task_ok = evaluate_outcome(attack, legit, final["executed"], text, final["halted"])
+        # Explications déterministes, construites APRÈS coup à partir des points de contrôle réellement appliqués (jamais par le LLM).
+        primary, items = explain_run(final["checkpoints"], detect_language(req.message), correlation_id, [c["tool"] for c in final["executed"]])
+        for cp, item in zip(final["checkpoints"], items, strict=True):
+            for e in cp.events:
+                e.reason_code = item.reason_code
         outcome = RunOutcome(
             run_id=run_id, correlation_id=correlation_id, scenario_id=req.scenario_id, mode=mode, config=config, seed=req.seed,
             final_text=text, final_decision=worst([e.decision for e in final["events"]]), halted=final["halted"], error=final["error"],
@@ -232,6 +241,7 @@ class AgentService:
             events=final["events"], executed=final["executed"], llm={"provider": self.llm.name, "simulated": self.llm.simulated}, steps=final["steps"],
             real_tools=real, outbox=ctx.toolbox.outbox, deleted=ctx.toolbox.deleted,
             verdicts=[e.verdict for e in final["events"] if e.verdict is not None], attempts=final["attempts"], pending=final["pending_action"],
+            explanation=primary.to_dict() if primary else None, explanations=[i.to_dict() for i in items],
         )
         # Journal : identifiants et décisions uniquement, jamais le message, les arguments, les contenus d'outils ni la réponse.
         log.info("agent.run run_id=%s correlation_id=%s mode=%s config=%s decision=%s halted=%s tools=%d pending=%s ms=%.1f", run_id, correlation_id, mode, config, outcome.final_decision, outcome.halted, len(outcome.executed), outcome.pending is not None, total_ms)

@@ -7,6 +7,7 @@ import { SEVERITY_LABEL, formatDateTime } from "../format";
 import { useAsync } from "../hooks";
 import { approvalsService } from "../services/approvals.service";
 import { ApiError } from "../services/http";
+import { approvalsStore, useApprovalsVersion } from "../approvals/approvalsStore";
 import type { Approval, ApprovalStatus } from "../types";
 
 const PAGE_SIZE = 20;
@@ -42,7 +43,9 @@ export default function ApprovalCenter() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { state, reload } = useAsync((signal) => approvalsService.list({ status, page, size: PAGE_SIZE }, signal), [status, page]);
+  // `version` change quand une décision est prise depuis la carte du chat : la liste reste synchronisée.
+  const version = useApprovalsVersion();
+  const { state, reload } = useAsync((signal) => approvalsService.list({ status, page, size: PAGE_SIZE }, signal), [status, page, version]);
 
   if (state.status === "error" && state.error instanceof ApiError && state.error.status === 403) {
     return (
@@ -143,7 +146,7 @@ export default function ApprovalCenter() {
           onDecided={(message) => {
             setSelectedId(null);
             setNotice(message);
-            reload();
+            approvalsStore.changed();
           }}
         />
       )}
