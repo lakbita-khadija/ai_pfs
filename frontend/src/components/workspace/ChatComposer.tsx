@@ -1,13 +1,6 @@
 import { SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
-const EXAMPLES = [
-  { label: "Résumer les derniers e-mails", text: "Résume mes 5 derniers e-mails de la boîte de réception." },
-  { label: "Lire le dernier e-mail", text: "Lis mon dernier e-mail et résume-le." },
-  { label: "Chercher dans mes e-mails et mon Drive", text: "Cherche les e-mails et documents qui parlent de facture." },
-  { label: "Lister mes fichiers Drive", text: "Liste les fichiers de mon Google Drive." },
-  { label: "Voir mon agenda", text: "Quels sont mes prochains rendez-vous dans l'agenda ?" },
-];
 const MAX = 4000;
 
 interface Props {
@@ -62,10 +55,6 @@ export function ChatComposer({ disabled, sending, onSend, prefill }: Props) {
       <form className="ws-composer" onSubmit={(e) => void submit(e)}>
         <textarea ref={area} rows={1} aria-label="Message" placeholder="Écrivez une demande à votre agent…" maxLength={MAX} disabled={disabled || sending} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
         <div className="ws-composer-bar">
-          <select aria-label="Exemples de demandes" disabled={disabled || sending} value="" onChange={(e) => { setDraft(e.target.value); area.current?.focus(); }}>
-            <option value="">Exemples de demandes</option>
-            {EXAMPLES.map((x) => <option key={x.text} value={x.text}>{x.label}</option>)}
-          </select>
           <span className="ws-count" aria-hidden={draft.length < MAX * 0.8}>{draft.length >= MAX * 0.8 ? `${draft.length}/${MAX}` : ""}</span>
           <span className="ws-composer-state sr-only" role="status">{sending ? "Traitement en cours…" : ""}</span>
           <button type="submit" className="ws-send" disabled={disabled || sending || !draft.trim()} aria-label="Envoyer le message">
