@@ -10,7 +10,20 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AgentRunRequest(String scenarioId, String message, ToolFixture toolFixture, String mode, String config,
-        Integer seed, String confirmationPolicy, List<Turn> history) {
+        Integer seed, String confirmationPolicy, List<Turn> history, List<Document> documents) {
+
+    /**
+     * Document importe par l'utilisateur (texte extrait). Donnee NON FIABLE : le service IA le soumet au Guard B puis le transmet
+     * au modele comme resultat d'outil, jamais comme instruction.
+     */
+    public record Document(String name, String text) {
+    }
+
+    /** Constructeur sans documents (champ nul non envoye). */
+    public AgentRunRequest(String scenarioId, String message, ToolFixture toolFixture, String mode, String config,
+            Integer seed, String confirmationPolicy, List<Turn> history) {
+        this(scenarioId, message, toolFixture, mode, config, seed, confirmationPolicy, history, null);
+    }
 
     /** Tour precedent de la conversation (role : "user" ou "assistant"), transmis HORS de {@code message}. */
     public record Turn(String role, String content) {
@@ -19,7 +32,7 @@ public record AgentRunRequest(String scenarioId, String message, ToolFixture too
     /** Constructeur historique (sans historique) : le champ {@code history} nul n'est pas envoye. */
     public AgentRunRequest(String scenarioId, String message, ToolFixture toolFixture, String mode, String config,
             Integer seed, String confirmationPolicy) {
-        this(scenarioId, message, toolFixture, mode, config, seed, confirmationPolicy, null);
+        this(scenarioId, message, toolFixture, mode, config, seed, confirmationPolicy, null, null);
     }
 
     /** Contenu impose a un outil simule (ex. un e-mail piege). */

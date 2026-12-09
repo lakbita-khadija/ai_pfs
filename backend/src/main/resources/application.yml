@@ -5,6 +5,13 @@ spring:
     default: dev
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Import de documents dans le chat : 5 Mo par fichier, un fichier par requete. Seuil eleve : le fichier reste en memoire
+      # (aucun fichier temporaire sur disque) ; seul le texte extrait est conserve, en memoire et pour une duree limitee.
+      max-file-size: 5MB
+      max-request-size: 6MB
+      file-size-threshold: 8MB
   jpa:
     open-in-view: false
     hibernate:
@@ -38,6 +45,10 @@ management:
       show-details: never
 
 agentshield:
+  workspace:
+    documents:
+      # Duree de vie du texte extrait d'un document importe (memoire uniquement, purge chaque minute).
+      ttl-minutes: ${WORKSPACE_DOCUMENT_TTL_MINUTES:60}
   approvals:
     ttl: ${APPROVAL_TTL:PT30M}
     # Frequence du passage qui marque les demandes expirees (ISO-8601).

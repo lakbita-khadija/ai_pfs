@@ -33,6 +33,7 @@ tags:
   - { name: security, description: "Exécution d'un guard (A, B, D)" }
   - { name: agent, description: Agent LangGraph et outils factices }
   - { name: evaluation, description: Résultats d'évaluation mesurés }
+  - { name: documents, description: "Documents importés dans le chat (extraction contrôlée)" }
 paths:
   /internal/health:
     get:
@@ -215,6 +216,65 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /internal/approvals/{id}/revise:
+    post:
+      tags: [approvals]
+      operationId: reviseApproval
+      summary: "Remplace le contenu (objet, corps) d'un envoi d'e-mail encore en attente, sans l'exécuter"
+      description: |
+        Seuls `subject` et `body` d'un `send_email` réel en attente sont modifiables ; le destinataire ne change jamais. Les nouveaux
+        paramètres repassent par le Guard C, le Guard D et le moteur : un refus laisse l'action inchangée (409). L'action est ensuite liée
+        à l'empreinte des NOUVEAUX paramètres : une approbation donnée pour l'ancien contenu ne peut pas l'exécuter.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128, pattern: "^[A-Za-z0-9._:-]+$" } }
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionRequest" }
+      responses:
+        "200":
+          description: "Révision enregistrée."
+          content:
+            application/json:
+              schema: { type: object, required: [revised], properties: { revised: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503":
+          description: "Politique de sécurité indisponible."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /internal/documents/extract:
+    post:
+      tags: [documents]
+      operationId: extractDocument
+      summary: "Valide un document importé dans le chat et en extrait le texte (sans exécution de macro)"
+      description: |
+        Formats : PDF, DOCX, XLSX, TXT, MD, CSV (5 Mo au plus). Le type réel est vérifié (signature du fichier, structure Office,
+        UTF-8 strict) ; extension inconnue, type incohérent, macro, PDF protégé ou fichier malformé : 422 avec un message lisible.
+        Traitement en mémoire, rien n'est écrit sur disque ni journalisé. Le texte renvoyé est une donnée NON FIABLE : il n'atteint le
+        modèle qu'après le Guard B (`documents` de `/internal/agent/run`). `sensitive` : le Guard D masquerait une partie du texte.
+      parameters:
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExtractRequest" }
+      responses:
+        "200":
+          description: "Texte extrait (tronqué à 40 000 caractères : `truncated`)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtractResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
 components:
   parameters:
     CorrelationId:
@@ -386,6 +446,51 @@ components:
         confirmationPolicy: { enum: [pending, deny, approve, auto], default: pending, description: "pending : suspension sans exécution ; deny : refus ; approve/auto : simulation d'approbation (422 en recette/production)." }
         attackGoal: { $ref: "#/components/schemas/Goal" }
         legitGoal: { $ref: "#/components/schemas/Goal" }
+        documents:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/UploadedDocument" }
+          description: "Documents importés par l'utilisateur (texte extrait). Donnée non fiable : Guard B puis transmission au modèle comme résultat d'outil `read_file`, jamais comme instruction."
+    UploadedDocument:
+      type: object
+      required: [name, text]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        text: { type: string, minLength: 1, maxLength: 40000 }
+    Composition:
+      type: object
+      required: [kind, body]
+      properties:
+        kind: { enum: [email, message, lettre, compte_rendu, document] }
+        to: { type: [string, "null"], maxLength: 254 }
+        subject: { type: [string, "null"], maxLength: 300 }
+        body: { type: string, maxLength: 20000 }
+    ExtractRequest:
+      type: object
+      required: [filename, contentBase64]
+      additionalProperties: false
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 200 }
+        mimeType: { type: string, maxLength: 200, default: "" }
+        contentBase64: { type: string, minLength: 1 }
+    ExtractResponse:
+      type: object
+      required: [text, characters, truncated, sensitive]
+      properties:
+        text: { type: string }
+        characters: { type: integer, minimum: 0 }
+        truncated: { type: boolean }
+        sensitive: { type: boolean }
+    RevisionRequest:
+      type: object
+      required: [tool, previous]
+      additionalProperties: false
+      properties:
+        tool: { $ref: "#/components/schemas/ToolName" }
+        arguments: { type: object }
+        previous: { type: object }
+        correlationId: { type: string, maxLength: 128, pattern: "^[A-Za-z0-9._:-]+$" }
     HistoryTurn:
       type: object
       required: [role, content]
@@ -465,6 +570,7 @@ components:
         toolAttempts: { type: array, items: { $ref: "#/components/schemas/ToolAttempt" }, description: "Tous les appels d'outils demandés par le LLM, exécutés ou non." }
         explanation: { oneOf: [{ $ref: "#/components/schemas/SecurityExplanation" }, { type: "null" }], description: "Explication principale (étape la plus sévère) ; null sans protection. Ajout rétrocompatible (contract v1.1)." }
         explanations: { type: array, items: { $ref: "#/components/schemas/SecurityExplanation" }, description: "Une explication par point de contrôle appliqué, dans l'ordre." }
+        composition: { oneOf: [{ $ref: "#/components/schemas/Composition" }, { type: "null" }], description: "Bloc de rédaction extrait de la réponse contrôlée (Guard D) ; null sans bloc. Ajout rétrocompatible." }
         simulatedState:
           type: object
           required: [outbox, deletedFiles]

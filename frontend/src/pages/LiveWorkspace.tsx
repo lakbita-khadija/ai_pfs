@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { canApprove } from "../approvals/approvalsStore";
-import { useAuth } from "../auth/AuthContext";
 import { panelFrom, type PanelId } from "../components/workspace/panels";
 import { ChatComposer } from "../components/workspace/ChatComposer";
 import { ChatPanel } from "../components/workspace/ChatPanel";
@@ -19,7 +17,6 @@ import "./LiveWorkspace.css";
  */
 export default function LiveWorkspace() {
   const ws = useWorkspace();
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const panel = panelFrom(`?${params.toString()}`);
   const [listOpen, setListOpen] = useState(false);
@@ -60,10 +57,13 @@ export default function LiveWorkspace() {
         )}
         <ChatPanel
           runs={ws.runs} selectedId={ws.selectedId} hasConversation={!!ws.activeId} onSuggest={(t) => fill(t)}
-          onSend={(t) => void ws.send(t)} panel={panel} approver={canApprove(user)}
+          onSend={(t) => void ws.send(t)} sending={ws.sending} onSaveComposition={ws.editComposition}
           onInspect={(id) => { ws.setSelectedId(id); setInspectorOpen(true); setListOpen(false); }}
         />
-        <ChatComposer disabled={!ws.activeId} sending={ws.sending} onSend={ws.send} prefill={prefill} />
+        <ChatComposer
+          disabled={!ws.activeId} sending={ws.sending} onSend={ws.send} prefill={prefill}
+          documents={ws.documents} uploads={ws.uploads} onAttach={(f) => void ws.attach(f)} onDetach={(id) => void ws.detach(id)} onDismissUpload={ws.dismissUpload}
+        />
       </div>
       {panel && (
         <RightPanel

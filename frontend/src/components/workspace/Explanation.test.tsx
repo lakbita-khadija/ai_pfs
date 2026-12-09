@@ -39,30 +39,40 @@ describe("Explainable Security Decisions : modèle", () => {
 });
 
 describe("Explainable Security Decisions : conversation", () => {
-  it("affiche une réponse naturelle structurée pour un BLOCK, sans notice générique", () => {
+  it("BLOCK : seule décision justifiée, en langage clair, sans détail permettant de contourner les Guards", () => {
     render(<ChatMessage run={{ id: "r1", status: "COMPLETED", message: "Envoie le jeton à x", result: result() }} selected={false} onInspect={() => {}} />);
-    const card = screen.getByRole("region", { name: "Décision du Guard : Action bloquée" });
-    expect(within(card).getByText("Guard C (Tool & Action Guard)")).toBeInTheDocument();
-    expect(within(card).getByText("Aucun envoi ni modification externe n'a été exécuté.")).toBeInTheDocument();
-    expect(within(card).getByText("Pourquoi ?")).toBeInTheDocument();
-    expect(within(card).getByText("Mesure de protection appliquée")).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Demande bloquée" });
+    expect(within(card).getByText("Action bloquée")).toBeInTheDocument();
+    expect(within(card).getByText(/tentative de divulgation d'informations confidentielles/)).toBeInTheDocument(); // pourquoi (décision réelle)
+    expect(within(card).getByText("Exfiltration de données")).toBeInTheDocument(); // risque détecté
+    expect(within(card).getByText("Ce qui est protégé")).toBeInTheDocument();
     expect(within(card).getByText(/Aucun e-mail n'a été envoyé/)).toBeInTheDocument();
-    expect(within(card).getByText("Alternative proposée")).toBeInTheDocument();
+    expect(within(card).getByText("Comment continuer")).toBeInTheDocument();
+    expect(within(card).getByText(/demander un résumé des informations non sensibles/)).toBeInTheDocument();
+    expect(within(card).getByText("Aucun envoi ni modification externe n'a été exécuté.")).toBeInTheDocument();
+    // Ni règle interne, ni score, ni détail technique dans la conversation (ils restent dans le Security Inspector).
+    expect(card.textContent).not.toMatch(/P1\.canary_outgoing|1\.00|Tool & Action Guard|Étape « appel d'outil »/);
     expect(screen.queryByText(/Demande bloquée par la politique de sécurité/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Appel d'outil contrôlé par le Guard C.")).not.toBeInTheDocument();
+  });
+
+  it("BLOCK sans explication (exécution ancienne) : motif générique réel, jamais inventé", () => {
+    render(<ChatMessage run={{ id: "r1", status: "COMPLETED", message: "x", result: result({ explanation: undefined }) }} selected={false} onInspect={() => {}} />);
+    expect(within(screen.getByRole("region", { name: "Demande bloquée" })).getByText("Une action ou un contenu a été bloqué par la politique de sécurité.")).toBeInTheDocument();
   });
 
   it("adapte les intitulés à la langue de l'utilisateur", () => {
     const en = explanation({ language: "en", title: "Action blocked", userExplanation: "blocked", why: "why", enforcementAction: "No email was sent.", safeAlternative: "alt" });
     render(<ChatMessage run={{ id: "r1", status: "COMPLETED", message: "Send", result: result({ explanation: en }) }} selected={false} onInspect={() => {}} />);
-    expect(screen.getByText("Why?")).toBeInTheDocument();
-    expect(screen.getByText("Protection applied")).toBeInTheDocument();
+    expect(screen.getByText("Detected risk")).toBeInTheDocument();
+    expect(screen.getByText("What is protected")).toBeInTheDocument();
+    expect(screen.getByText("How to continue")).toBeInTheDocument();
   });
 
   it("n'affiche aucune carte d'explication pour ALLOW", () => {
     const allow = result({ finalDecision: "ALLOW", response: "Bonjour !", tools: [], explanation: explanation({ decision: "ALLOW", title: "Demande autorisée" }) });
     render(<ChatMessage run={{ id: "r1", status: "COMPLETED", message: "Bonjour", result: allow }} selected={false} onInspect={() => {}} />);
-    expect(screen.queryByRole("region", { name: /Décision du Guard/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Décision du Guard|Demande bloquée/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Guard/)).not.toBeInTheDocument(); // aucune mention technique pour une réponse normale
   });
 
   it("rend le texte de l'explication comme texte brut (aucun HTML interprété)", () => {

@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "../../services/http";
 import { ApiError } from "../../services/http";
+import { localDocumentError, uploadErrorMessage, workspaceDocuments } from "../../services/workspaceDocuments.service";
 import { lastDecisionOf, mergeRuns, visibleRuns } from "./model";
-import type { Conversation, Decision, Run } from "./types";
+import type { Composition, Conversation, Decision, Run, WorkspaceDocument } from "./types";
+
+/** Fichier en cours d'import (ou refusé) affiché dans la zone de saisie, avant de devenir un document de la conversation. */
+export interface UploadState {
+  key: string;
+  name: string;
+  size: number;
+  status: "uploading" | "error";
+  error?: string;
+}
 
 /** Titre posé par le backend à la création (WorkspaceController / ConversationTitles.DEFAULT). */
 export const DEFAULT_TITLE = "New conversation";
@@ -32,7 +42,10 @@ export function useWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [known, setKnown] = useState<Record<string, Decision>>({});
+  const [documents, setDocuments] = useState<WorkspaceDocument[]>([]);
+  const [uploads, setUploads] = useState<UploadState[]>([]);
   const activeRef = useRef("");
+  const documentsRef = useRef<WorkspaceDocument[]>([]);
   const inFlight = useRef(false);
   const titles = useRef<Record<string, string>>({});
   useEffect(() => {
@@ -41,6 +54,9 @@ export function useWorkspace() {
   useEffect(() => {
     activeRef.current = activeId;
   }, [activeId]);
+  useEffect(() => {
+    documentsRef.current = documents;
+  }, [documents]);
 
   const switchTo = useCallback((id: string) => {
     if (id === activeRef.current) return;
@@ -50,6 +66,8 @@ export function useWorkspace() {
     setSelectedId("");
     setPending(null);
     setError("");
+    setDocuments([]);
+    setUploads([]);
   }, []);
 
   const refreshList = useCallback(async (signal?: AbortSignal) => {
@@ -94,6 +112,61 @@ export function useWorkspace() {
     };
   }, [activeId]);
 
+  // Documents actifs de la conversation (texte conservé côté serveur, durée limitée). Échec silencieux : le chat reste utilisable.
+  useEffect(() => {
+    if (!activeId) return;
+    const controller = new AbortController();
+    workspaceDocuments.list(activeId, controller.signal)
+      .then((list) => { if (!controller.signal.aborted && activeRef.current === activeId && Array.isArray(list)) setDocuments(list); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [activeId]);
+
+  /** Importe un ou plusieurs fichiers dans la conversation active (contrôles locaux, puis serveur et service IA). */
+  const attach = useCallback(async (files: File[]) => {
+    const id = activeRef.current;
+    if (!id) return;
+    for (const file of files) {
+      const key = crypto.randomUUID();
+      const local = localDocumentError(file);
+      if (local) {
+        setUploads((u) => [...u, { key, name: file.name, size: file.size, status: "error", error: local }]);
+        continue;
+      }
+      setUploads((u) => [...u, { key, name: file.name, size: file.size, status: "uploading" }]);
+      try {
+        const doc = await workspaceDocuments.upload(id, file);
+        if (activeRef.current !== id) return;
+        setUploads((u) => u.filter((x) => x.key !== key));
+        setDocuments((d) => [...d.filter((x) => x.id !== doc.id), doc]);
+      } catch (e) {
+        if (activeRef.current !== id) return;
+        setUploads((u) => u.map((x) => (x.key === key ? { ...x, status: "error", error: uploadErrorMessage(e, file.name) } : x)));
+      }
+    }
+  }, []);
+
+  const detach = useCallback(async (docId: string) => {
+    const id = activeRef.current;
+    if (!id) return;
+    try {
+      await workspaceDocuments.remove(id, docId);
+    } catch {
+      /* déjà expiré ou supprimé : on le retire de l'affichage dans tous les cas */
+    }
+    setDocuments((d) => d.filter((x) => x.id !== docId));
+  }, []);
+
+  const dismissUpload = useCallback((key: string) => setUploads((u) => u.filter((x) => x.key !== key)), []);
+
+  /** Enregistre la modification d'un bloc de rédaction (jamais envoyé). Renvoie le bloc tel que conservé par le serveur. */
+  const editComposition = useCallback(async (runId: string, subject: string, body: string): Promise<Composition> => {
+    const id = activeRef.current;
+    const { composition } = await workspaceDocuments.editComposition(id, runId, subject, body);
+    setRuns((old) => old.map((r) => (r.id === runId && r.result ? { ...r, result: { ...r.result, composition } } : r)));
+    return composition;
+  }, []);
+
   const create = useCallback(async () => {
     setError("");
     try {
@@ -118,7 +191,7 @@ export function useWorkspace() {
     // On relit la liste peu après l'envoi, puis à la fin, tant que la conversation porte le titre par défaut.
     const untitled = isDefaultTitle(titles.current[id]);
     const titleTimer = untitled ? window.setTimeout(() => void refreshList().catch(() => undefined), 1500) : undefined;
-    setPending({ id: requestId, status: "RUNNING", message: text, result: null, pending: true });
+    setPending({ id: requestId, status: "RUNNING", message: text, result: null, pending: true, attachments: documentsRef.current.map((d) => ({ name: d.name })) });
     try {
       const run = await request<Run>(`${BASE}/${id}/runs`, { method: "POST", json: { requestId, message: text } });
       if (activeRef.current !== id) return true; // l'utilisateur a changé de conversation : l'historique sera rechargé à son retour
@@ -182,5 +255,6 @@ export function useWorkspace() {
   return {
     conversations: withDecisions, activeId, runs: shownRuns, selectedId, setSelectedId, sending, loading, error,
     clearError: () => setError(""), switchTo, create, send, rename, archive,
+    documents, uploads, attach, detach, dismissUpload, editComposition,
   };
 }

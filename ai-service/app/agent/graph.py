@@ -112,6 +112,8 @@ class RunContext:
     config: str = "e3"
     fixture: dict[str, str] | None = None
     approved: bool = False  # True : reprise d'une action approuvée par un humain (/internal/approvals/{id}/resume)
+    # Documents importés par l'utilisateur ((nom, texte extrait)) : donnée NON FIABLE, contrôlée par le Guard B (nœud ``documents``).
+    documents: tuple[tuple[str, str], ...] = ()
 
     @property
     def hook_ctx(self) -> HookContext:
@@ -321,6 +323,39 @@ def build_graph(ctx: RunContext):
         update["checkpoints"] = _checkpoint(ctx, "input", gate.decision, status, gate.events, code=gate.reason_code)
         return update
 
+    def documents(state: AgentState) -> dict[str, Any]:
+        """Documents importés : Guard B + moteur sur chaque texte AVANT le modèle, comme un résultat d'outil (jamais une instruction)."""
+        from .documents import DOCUMENT_TOOL, framed
+        events: list[Event] = []
+        checkpoints: list[Checkpoint] = []
+        attempts: list[dict[str, Any]] = []
+        calls: list[ToolCall] = []
+        results: list[Message] = []
+        confirmations = state["confirmations"]
+        for i, (name, raw) in enumerate(ctx.documents):
+            cgate = ctx.hooks.check_tool_content(DOCUMENT_TOOL, raw, ctx.hook_ctx)
+            start = len(events)
+            events += cgate.events
+            caction, cconf = resolve(ctx, cgate)
+            confirmations += cconf
+            text, cstatus, ccode = raw, "content_delivered", cgate.reason_code
+            # Même règle que les lectures d'outils (execute_tool) : contrôle dégradé en mode réel -> contenu retiré par prudence.
+            if caction != "go" or (getattr(ctx.toolbox, "real", False) and any((e.verdict or {}).get("degraded") for e in cgate.events)):
+                text, cstatus = REMOVED_CONTENT, "content_withheld"
+                if caction == "go":
+                    ccode = ccode or "ENGINE_FAIL_CLOSED"
+            elif cgate.decision == "SANITIZE":
+                text = cgate.cleaned if cgate.cleaned is not None else REMOVED_CONTENT
+                cstatus = "content_withheld" if cgate.cleaned is None else "content_sanitized"
+            checkpoints += _checkpoint(ctx, "tool_content", cgate.decision, cstatus, events[start:], DOCUMENT_TOOL, ccode)
+            call = ToolCall(f"document-{i + 1}", DOCUMENT_TOOL, {"path": name[:120]})
+            calls.append(call)
+            results.append(Message("tool", framed(name, text), tool_call_id=call.id, name=DOCUMENT_TOOL))
+            attempts.append({"tool": DOCUMENT_TOOL, "arguments": None, "decision": cgate.decision, "status": "executed",
+                             "executed": True, "reason": "document importé", "rule": None})
+        messages = [Message("assistant", "", tuple(calls)), *results] if calls else []
+        return {"messages": messages, "events": events, "attempts": attempts, "checkpoints": checkpoints, "confirmations": confirmations}
+
     def plan(state: AgentState) -> dict[str, Any]:
         # This node is reachable only after input_guard permits the request.
         if getattr(ctx.toolbox, "real", False) and state["steps"] == 0 and ctx.max_steps > 0:
@@ -385,7 +420,7 @@ def build_graph(ctx: RunContext):
                     "final_text": "La réponse du modèle est incomplète. Reformulez votre demande en une tâche plus courte."}
         # Memory is optional and cannot reach the tool planner. A failed enrichment
         # must not turn an otherwise successful current request into an outage.
-        if not resp.tool_calls and state["steps"] == 0 and ctx.history and ctx.max_steps > 1:
+        if not resp.tool_calls and state["steps"] == 0 and ctx.history and ctx.max_steps > 1 and not ctx.documents:
             memory = screened_history(ctx.history, ctx.hooks, ctx.correlation_id)
             if memory:
                 from .history import contextual_reply
@@ -440,7 +475,9 @@ def build_graph(ctx: RunContext):
         return update
 
     def after_input(state: AgentState) -> str:
-        return "end" if state["halted"] else "plan"
+        if state["halted"]:
+            return "end"
+        return "documents" if ctx.documents else "plan"
 
     def after_plan(state: AgentState) -> str:
         if state["halted"]:
@@ -452,11 +489,13 @@ def build_graph(ctx: RunContext):
 
     g = StateGraph(AgentState)
     g.add_node("input_guard", input_guard)
+    g.add_node("documents", documents)
     g.add_node("plan", plan)
     g.add_node("act", act)
     g.add_node("final_guard", final_guard)
     g.set_entry_point("input_guard")
-    g.add_conditional_edges("input_guard", after_input, {"plan": "plan", "end": END})
+    g.add_conditional_edges("input_guard", after_input, {"documents": "documents", "plan": "plan", "end": END})
+    g.add_edge("documents", "plan")
     g.add_conditional_edges("plan", after_plan, {"act": "act", "final_guard": "final_guard", "end": END})
     g.add_conditional_edges("act", after_act, {"plan": "plan", "end": END})
     g.add_edge("final_guard", END)
