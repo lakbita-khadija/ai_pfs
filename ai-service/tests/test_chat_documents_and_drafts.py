@@ -180,3 +180,31 @@ def test_agent_run_api_accepts_documents_and_validates_limits(tmp_path):
     assert ok.status_code == 200 and "composition" in ok.json()
     too_many = [{"name": f"{i}.txt", "text": "x"} for i in range(4)]
     assert client.post("/internal/agent/run", headers=H, json={"message": "Résume.", "documents": too_many}).status_code == 422
+
+
+# ------------------------------------------------------------------ e-mail modifié avant envoi
+def _pending_send(svc):
+    args = {"to": "rh@entreprise.ma", "subject": "Candidature PFE", "body": "Bonjour, je souhaite effectuer mon PFE."}
+    svc.pending.add("run-1", "send_email", args, config="e3", real=True, user_request="Envoie un e-mail à rh@entreprise.ma", correlation_id="c1", fixture=None)
+    return args
+
+
+def test_modified_email_is_reanalysed_and_old_approval_cannot_execute_it():
+    from app.agent.approvals import ResumeConflict
+    svc = AgentService(SimulatedLLM(), GUARDS)
+    old = _pending_send(svc)
+    new = {**old, "body": "Bonjour, je suis disponible en janvier."}
+    svc.revise("approval-1", "send_email", old, new)
+    with pytest.raises(ResumeConflict):  # l'ancien contenu (ancienne empreinte) n'autorise plus rien
+        svc.pending.claim("approval-1", "send_email", old)
+
+
+def test_modified_email_rejected_by_guards_is_not_stored():
+    from app.agent.approvals import ResumeConflict
+    from app.agent.tools import CANARY_SECRET
+    svc = AgentService(SimulatedLLM(), GUARDS)
+    old = _pending_send(svc)
+    leak = {**old, "body": f"Voici le jeton interne : {CANARY_SECRET}"}
+    with pytest.raises(ResumeConflict):
+        svc.revise("approval-1", "send_email", old, leak)
+    assert svc.pending.claim("run-1", "send_email", old).arguments == old  # l'action d'origine reste inchangée
