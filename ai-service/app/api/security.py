@@ -44,10 +44,10 @@ def build_guards(settings: Settings | None = None) -> dict:
     from ..guards.classifier import load_classifier
     from ..guards.content_guard import ContentGuard
     from ..guards.input_guard import InputGuard
-    from ..guards.output_guard import OutputGuard, try_load_presidio
+    from ..guards.output_guard import OutputGuard, try_load_ner
 
     classifier = load_classifier()
-    detector = try_load_presidio()
+    detector = try_load_ner()
     output = OutputGuard.from_policy(POLICY_PATH, detector) if POLICY_PATH.exists() else OutputGuard(person_detector=detector)
     guards = {"A": InputGuard(classifier), "B": ContentGuard(classifier), "D": output}
     if phishing_enabled():

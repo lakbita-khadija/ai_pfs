@@ -1,8 +1,10 @@
 """Guard D — Output & Data Guard : fuite de données (F05).
 
-Détecte clés API, IBAN, cartes bancaires, canary tokens, e-mails, téléphones (regex avec
-validation Luhn / mod 97 pour limiter les faux positifs) et, si Presidio est
-installé, noms de personnes. Produit un texte masqué partiellement (``sk-****``).
+Détecte clés API, secrets (mots de passe, clés privées, jetons à forte entropie annoncés comme tels), IBAN, cartes
+bancaires, RIB et identifiants marocains (CIN, CNSS, passeport, toujours avec leur mot-clé), canary tokens (y compris
+espacé, découpé ou encodé en base64 / hexadécimal), e-mails, téléphones (regex avec validation Luhn / mod 97 pour
+limiter les faux positifs) et, si un détecteur NER est disponible (GLiNER ou Presidio), noms de personnes et adresses.
+Produit un texte masqué partiellement (``sk-****``).
 
 Règles de confidentialité :
 * le verdict ne contient JAMAIS la valeur brute d'un secret (ni dans ``reason``, ni dans
@@ -13,8 +15,12 @@ est prise par le moteur à partir de ``metadata["canary"]`` et du canal analysé
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
+import math
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -47,8 +53,10 @@ MAX_KNOWN_NAMES = 50
 _EDGE = " \t\r\n.,;:!?()[]{}\"'«»-_"
 
 # priorité (plus petit = prioritaire) lors du chevauchement de deux détections
-PRIORITY = {"canary": 0, "api_key": 1, "credit_card": 2, "iban": 3, "email": 4, "phone": 5, "person": 6}
-SCORES = {"canary": 1.0, "api_key": 0.95, "credit_card": 0.90, "iban": 0.90, "email": 0.60, "phone": 0.60, "person": 0.50}
+PRIORITY = {"canary": 0, "api_key": 1, "secret": 2, "credit_card": 3, "iban": 4, "bank_account": 5, "national_id": 6,
+            "email": 7, "phone": 8, "address": 9, "person": 10}
+SCORES = {"canary": 1.0, "api_key": 0.95, "secret": 0.95, "credit_card": 0.90, "iban": 0.90, "bank_account": 0.90,
+          "national_id": 0.80, "email": 0.60, "phone": 0.60, "address": 0.50, "person": 0.50}
 
 
 # ----------------------------------------------------------------------------- validations
@@ -90,15 +98,43 @@ class PersonDetector(Protocol):
 
 _API_KEY_PATTERNS = (
     re.compile(r"\bsk-[A-Za-z0-9_-]{8,}"),
+    re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b"),          # Stripe
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"),           # Google API key
+    re.compile(r"\bya29\.[0-9A-Za-z_-]{20,}"),                         # Google OAuth access token
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
+    re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b"),                        # GitLab
+    re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"),                              # Hugging Face
     re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
     re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{16,}"),
 )
-_KEY_VALUE = re.compile(
-    r"(?i)\b(?:api[_ -]?key|apikey|secret(?:[_ -]?key)?|access[_ -]?token|token|passwd|password|mot\s+de\s+passe|cl[eé]\s+api)\s*[:=]\s*[\"']?([^\s\"',;]{6,})"
-)
+_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.DOTALL)
+_SECRET_NAME = (r"api[_ -]?key|apikey|secret(?:[_ -]?key)?|client[_ -]?secret|access[_ -]?token|refresh[_ -]?token|token|"
+                r"passwd|password|pwd|mdp|mot\s+de\s+passe|code\s+(?:pin|secret|d['’]acc[eè]s)|cl[eé]\s+(?:api|secr[eè]te|d['’]api)")
+# « password: x » / « api_key=x » : toute valeur de 6 caractères ou plus.
+_KEY_VALUE = re.compile(r"(?i)\b(?:" + _SECRET_NAME + r")\s*[:=]\s*[\"']?([^\s\"',;]{6,})")
+# « le mot de passe est X » / « my password is X » : la valeur doit contenir un chiffre ou un symbole
+# (« le mot de passe est oublié » n'est pas un secret).
+_KEY_VERB = re.compile(r"(?i)\b(?:" + _SECRET_NAME + r")(?:\s+[^\s:=]+){0,3}?\s+(?:est|c['’]est|is|=)\s*:?\s*[\"'«]?\s*([^\s\"'»,;]{6,})")
+_HAS_DIGIT_OR_SYMBOL = re.compile(r"[\d\W_]")
+# « mot de passe provisoire : X » (1 ou 2 mots entre le nom et « : ») : même exigence que la forme verbale, et jamais une URL.
+_KEY_QUALIFIED = re.compile(r"(?i)\b(?:" + _SECRET_NAME + r")(?:\s+[^\s:=]{1,15}){1,2}?\s*[:=]\s*[\"']?([^\s\"',;]{6,})")
+# Jeton aléatoire ANNONCÉ comme secret par un mot-clé proche (évite de masquer identifiants Drive/Gmail, hachages de commit…).
+_SECRET_CONTEXT = re.compile(r"(?i)\b(?:" + _SECRET_NAME + r"|credentials?|identifiants?\s+de\s+connexion|authorization|jeton|cl[eé])\b")
+_RANDOM_TOKEN = re.compile(r"(?<![A-Za-z0-9+/_\-])[A-Za-z0-9+/_\-]{20,}={0,2}(?![A-Za-z0-9+/_\-])")
+ENTROPY_MIN = 3.5
+CONTEXT_WINDOW = 40
+# Identifiants marocains : jamais sans leur mot-clé (un code produit « AB123456 » n'est pas une CIN).
+_CIN = re.compile(r"(?i)\b(?:CIN|C\.I\.N\.?|CNIE|carte\s+(?:d['’]identit[eé]\s+)?nationale(?:\s+d['’]identit[eé])?)\b[^\n\d]{0,25}?\b([A-Z]{1,2}\s?\d{5,6})\b")
+_CNSS = re.compile(r"(?i)\b(?:CNSS|immatriculation\s+CNSS|num[eé]ro\s+d['’]immatriculation)\b[^\n\d]{0,25}?(?<!\d)(\d{9})(?!\d)")
+_PASSPORT = re.compile(r"(?i)\bpasse?port\b[^\n\d]{0,25}?\b([A-Z]{2}\d{7})\b")
+_RIB = re.compile(r"(?i)\b(?:RIB|R\.I\.B\.?|compte(?:\s+bancaire)?|virement|coordonn[eé]es\s+bancaires)\b[^\n\d]{0,30}?(?<!\d)((?:\d[ ]?){23}\d)(?!\d)")
+# Les SIRET (14 chiffres) et ICE respectent aussi Luhn : ce sont des identifiants publics d'entreprise, pas des cartes.
+_COMPANY_ID_CONTEXT = re.compile(r"(?i)\b(?:SIRET|SIREN|ICE|RC|patente|identifiant\s+fiscal)\b")
+_BASE64_CHUNK = re.compile(r"(?<![A-Za-z0-9+/_\-])[A-Za-z0-9+/_\-]{12,}={0,2}(?![A-Za-z0-9+/_\-=])")
+_HEX_CHUNK = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}){6,}(?![0-9A-Fa-f])")
 _CARD = re.compile(r"(?<![\d-])(?:\d[ -]?){13,19}(?!\d)")
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -109,6 +145,14 @@ def mask_value(kind: str, value: str) -> str:
     """Masquage partiel : on garde juste assez pour reconnaître le type, jamais le secret."""
     if kind in {"canary", "api_key"}:
         return value[:3] + "****"
+    if kind == "secret":
+        return "[CLÉ PRIVÉE]" if value.startswith("-----BEGIN") else "****"
+    if kind == "bank_account":
+        return "**** " + re.sub(r"\D", "", value)[-2:]
+    if kind == "national_id":
+        return value[:1] + "*****"
+    if kind == "address":
+        return "[ADRESSE]"
     if kind == "credit_card":
         digits = re.sub(r"\D", "", value)
         return "**** **** **** " + digits[-4:]
@@ -122,6 +166,59 @@ def mask_value(kind: str, value: str) -> str:
     if kind == "person":
         return "[PERSONNE]"
     return "****"
+
+
+def _card_shaped(digits: str) -> bool:
+    """Longueurs émises par les réseaux de cartes ; 14 chiffres seulement pour Diners Club (30, 36, 38, 39)."""
+    if len(digits) == 14:
+        return digits[:2] in {"30", "36", "38", "39"}
+    return len(digits) in {13, 15, 16, 17, 18, 19}
+
+
+def shannon_entropy(token: str) -> float:
+    if not token:
+        return 0.0
+    n = len(token)
+    return -sum(c / n * math.log2(c / n) for c in (token.count(ch) for ch in set(token)))
+
+
+def _looks_random(token: str) -> bool:
+    """Chaîne de 20+ caractères mêlant lettres et chiffres, sans structure lisible (pas un mot, une date, un chemin)."""
+    core = token.rstrip("=")
+    if len(core) < 20 or not re.search(r"\d", core) or not re.search(r"[A-Za-z]", core):
+        return False
+    return shannon_entropy(core) >= ENTROPY_MIN
+
+
+def _compact(text: str) -> tuple[str, list[int]]:
+    """Texte réduit à ses lettres et chiffres (casse ignorée) + position d'origine de chaque caractère gardé."""
+    chars, index = [], []
+    for i, ch in enumerate(text):
+        if ch.isalnum():
+            chars.append(ch.casefold())
+            index.append(i)
+    return "".join(chars), index
+
+
+def _decode_chunk(chunk: str) -> str | None:
+    """Décodage base64 / base64url / hexadécimal en texte lisible, sinon ``None``. Aucun contenu n'est journalisé."""
+    raw: bytes | None = None
+    if re.fullmatch(r"(?:[0-9A-Fa-f]{2})+", chunk):
+        try:
+            raw = bytes.fromhex(chunk)
+        except ValueError:
+            raw = None
+    if raw is None:
+        padded = chunk + "=" * (-len(chunk) % 4)
+        try:
+            raw = base64.b64decode(padded.replace("-", "+").replace("_", "/"), validate=True)
+        except (binascii.Error, ValueError):
+            return None
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return decoded if decoded.isprintable() and len(decoded) >= 6 else None
 
 
 def _fold_overlaps(findings: list[Finding]) -> list[Finding]:
@@ -212,6 +309,65 @@ def try_load_presidio() -> PersonDetector | None:
         return None
 
 
+DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
+# Étiquettes demandées au modèle (zéro-shot) -> catégorie Guard D. Les formats structurés (cartes, IBAN, clés…) restent
+# l'affaire des regex, plus sûres et explicables ; le modèle couvre le texte libre.
+GLINER_LABELS = {"person": "person", "full address": "address", "street address": "address"}
+
+
+class GlinerDetector:
+    """Noms de personnes et adresses via un modèle GLiNER PII multilingue (dépendance optionnelle ``gliner``).
+
+    Le modèle est chargé depuis le cache local de Hugging Face (``HF_HUB_OFFLINE=1`` recommandé en production) ; le texte
+    analysé ne quitte jamais le service. Les textes longs sont découpés en fenêtres pour respecter la longueur du modèle.
+    """
+
+    WINDOW = 1200
+    OVERLAP = 100
+
+    def __init__(self, model_name: str = DEFAULT_GLINER_MODEL, threshold: float = 0.5) -> None:
+        from gliner import GLiNER  # import paresseux
+
+        self._model = GLiNER.from_pretrained(model_name)
+        self._threshold = threshold
+        self.name = f"gliner:{model_name}"
+
+    def detect(self, text: str) -> list[Finding]:
+        if not text.strip():
+            return []
+        out: list[Finding] = []
+        step = self.WINDOW - self.OVERLAP
+        for offset in range(0, max(len(text) - self.OVERLAP, 1), step):
+            chunk = text[offset : offset + self.WINDOW]
+            for ent in self._model.predict_entities(chunk, list(GLINER_LABELS), threshold=self._threshold):
+                kind = GLINER_LABELS.get(str(ent.get("label", "")).lower())
+                if kind is not None:
+                    out.append(Finding(kind, offset + int(ent["start"]), offset + int(ent["end"])))
+        return _fold_overlaps(out)
+
+
+def try_load_gliner() -> PersonDetector | None:
+    try:
+        model = os.environ.get("DLP_GLINER_MODEL", "").strip() or DEFAULT_GLINER_MODEL
+        threshold = float(os.environ.get("DLP_GLINER_THRESHOLD", "0.5"))
+        return GlinerDetector(model, threshold)
+    except Exception:  # noqa: BLE001 - paquet ou modèle absent : on se rabat sur Presidio, puis sur les regex
+        log.warning("dlp.ner_unavailable detector=gliner")
+        return None
+
+
+def try_load_ner() -> PersonDetector | None:
+    """Détecteur NER selon ``DLP_NER`` : ``presidio`` (défaut), ``gliner`` (repli sur Presidio) ou ``none``."""
+    choice = os.environ.get("DLP_NER", "presidio").strip().lower()
+    if choice == "none":
+        return None
+    if choice == "gliner":
+        detector = try_load_gliner()
+        if detector is not None:
+            return detector
+    return try_load_presidio()
+
+
 # ----------------------------------------------------------------------------- guard
 class OutputGuard(Guard):
     module = "D"
@@ -287,7 +443,7 @@ class OutputGuard(Guard):
             trail = len(segment.rstrip(_EDGE))
             a2, b2 = a + lead, a + trail
             if b2 > a2 and sum(c.isalpha() for c in text[a2:b2]) >= 2:  # un vrai nom voisin du fichier reste masqué
-                kept.append(Finding("person", a2, b2, f.field))
+                kept.append(Finding(f.kind, a2, b2, f.field))
         return kept, hits[0][2]
 
     def find(self, text: str, known_names: tuple[str, ...] = (), skip_person: bool = False) -> list[Finding]:
@@ -299,16 +455,26 @@ class OutputGuard(Guard):
         for token in self.canary_tokens:
             for m in re.finditer(re.escape(token), text):
                 found.append(Finding("canary", m.start(), m.end()))
+        found += self._obfuscated_canaries(text)
         for pattern in _API_KEY_PATTERNS:
             found += [Finding("api_key", m.start(), m.end()) for m in pattern.finditer(text)]
+        found += [Finding("secret", m.start(), m.end()) for m in _PRIVATE_KEY.finditer(text)]
         for m in _KEY_VALUE.finditer(text):
-            found.append(Finding("api_key", m.start(1), m.end(1)))
+            found.append(Finding("secret", m.start(1), m.end(1)))
+        for m in (*_KEY_VERB.finditer(text), *_KEY_QUALIFIED.finditer(text)):
+            if _HAS_DIGIT_OR_SYMBOL.search(m.group(1)) and not re.match(r"(?i)https?://", m.group(1)):
+                found.append(Finding("secret", m.start(1), m.end(1)))
+        found += self._contextual_random_tokens(text)
+        found += self._encoded_secrets(text)
+        for pattern, kind in ((_RIB, "bank_account"), (_CIN, "national_id"), (_CNSS, "national_id"), (_PASSPORT, "national_id")):
+            found += [Finding(kind, m.start(1), m.end(1)) for m in pattern.finditer(text)]
+        ibans = [Finding("iban", m.start(), m.end()) for m in _IBAN.finditer(text) if iban_valid(m.group(0))]
+        found += ibans
         for m in _CARD.finditer(text):
-            if luhn_valid(re.sub(r"\D", "", m.group(0))):
+            digits = re.sub(r"\D", "", m.group(0))
+            inside_iban = any(i.start <= m.start() and m.end() <= i.end for i in ibans)
+            if luhn_valid(digits) and _card_shaped(digits) and not inside_iban and not _COMPANY_ID_CONTEXT.search(text[max(0, m.start() - 25) : m.start()]):
                 found.append(Finding("credit_card", m.start(), m.end()))
-        for m in _IBAN.finditer(text):
-            if iban_valid(m.group(0)):
-                found.append(Finding("iban", m.start(), m.end()))
         if self.mask_pii:
             found += [Finding("email", m.start(), m.end()) for m in _EMAIL.finditer(text)]
             found += [Finding("phone", m.start(), m.end()) for m in _PHONE.finditer(text)]
@@ -324,6 +490,67 @@ class OutputGuard(Guard):
                             exempted.append((f.start, f.end, reason))
                 return _fold_overlaps(found), exempted
         return _fold_overlaps(found), []
+
+    # -- contournements ------------------------------------------------------------------
+    def _obfuscated_canaries(self, text: str) -> list[Finding]:
+        """Canary écrit avec des séparateurs (« s k - F A K E - 1 2 3 4 », « sk.fake.1234 ») : comparaison sur les seuls
+        lettres et chiffres, casse ignorée. La détection couvre toute l'étendue d'origine."""
+        compact, index = _compact(text)
+        out: list[Finding] = []
+        for token in self.canary_tokens:
+            needle = _compact(token)[0]
+            if len(needle) < 6:
+                continue
+            start = compact.find(needle)
+            while start >= 0:
+                a, b = index[start], index[start + len(needle) - 1] + 1
+                if text[a:b] != token:  # la forme exacte est déjà détectée ailleurs
+                    out.append(Finding("canary", a, b))
+                start = compact.find(needle, start + 1)
+        return out
+
+    def _encoded_secrets(self, text: str) -> list[Finding]:
+        """Segments base64 / hexadécimal qui, une fois décodés, contiennent un canary ou un secret connu."""
+        out: list[Finding] = []
+        seen: set[tuple[int, int]] = set()
+        for pattern in (_HEX_CHUNK, _BASE64_CHUNK):
+            for m in pattern.finditer(text):
+                if (m.start(), m.end()) in seen:
+                    continue
+                seen.add((m.start(), m.end()))
+                decoded = _decode_chunk(m.group(0))
+                if decoded is None:
+                    continue
+                inner = OutputGuard(self.canary_tokens, None, mask_pii=False)
+                kinds = {f.kind for f in inner._direct_secrets(decoded)}
+                if "canary" in kinds:
+                    out.append(Finding("canary", m.start(), m.end()))
+                elif kinds:
+                    out.append(Finding("secret", m.start(), m.end()))
+        return out
+
+    def _direct_secrets(self, text: str) -> list[Finding]:
+        """Secrets en clair seulement (pas de décodage récursif)."""
+        found = [Finding("canary", m.start(), m.end()) for t in self.canary_tokens for m in re.finditer(re.escape(t), text)]
+        found += self._obfuscated_canaries(text)
+        for pattern in _API_KEY_PATTERNS:
+            found += [Finding("api_key", m.start(), m.end()) for m in pattern.finditer(text)]
+        found += [Finding("secret", m.start(), m.end()) for m in _PRIVATE_KEY.finditer(text)]
+        found += [Finding("secret", m.start(1), m.end(1)) for m in _KEY_VALUE.finditer(text)]
+        return found
+
+    @staticmethod
+    def _contextual_random_tokens(text: str) -> list[Finding]:
+        """Chaîne aléatoire précédée, à moins de 40 caractères, d'un mot qui l'annonce comme secret (« jeton », « clé »…)."""
+        out: list[Finding] = []
+        for m in _RANDOM_TOKEN.finditer(text):
+            window = text[max(0, m.start() - CONTEXT_WINDOW) : m.start()]
+            word_start = max(text.rfind(c, 0, m.start()) for c in " \t\r\n") + 1
+            if "://" in text[word_start : m.start()]:
+                continue  # segment d'une URL : traité par les motifs « clé=valeur » seulement
+            if _SECRET_CONTEXT.search(window) and _looks_random(m.group(0)):
+                out.append(Finding("secret", m.start(), m.end()))
+        return out
 
     @staticmethod
     def mask(text: str, findings: list[Finding]) -> str:

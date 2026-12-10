@@ -104,6 +104,9 @@ CONTENT_KIND = {
 SENSITIVE_KIND = {
     "api_key": ("clé d'API", "API key"), "iban": ("IBAN", "IBAN"), "credit_card": ("numéro de carte bancaire", "credit card number"),
     "email": ("adresse e-mail", "email address"), "phone": ("numéro de téléphone", "phone number"), "person": ("nom de personne", "person name"),
+    "secret": ("secret (mot de passe, clé privée ou jeton)", "secret (password, private key or token)"),
+    "bank_account": ("RIB", "bank account number"), "national_id": ("numéro d'identité (CIN, CNSS ou passeport)", "national ID number"),
+    "address": ("adresse postale", "postal address"),
     # « canary » : jamais nommé (révèlerait l'existence et la nature du jeton) -> « information interne confidentielle »
 }
 GUARD_LABEL = {
