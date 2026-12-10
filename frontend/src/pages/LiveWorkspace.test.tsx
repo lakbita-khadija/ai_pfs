@@ -48,10 +48,18 @@ describe("AI Agent Workspace", () => {
     expect(await screen.findByRole("heading", { name: "Aujourd'hui" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Précédentes" })).toBeInTheDocument();
     expect(await screen.findByText("read_email")).toBeInTheDocument();
-    expect(screen.getByText(/Contenu externe traité par le Guard B/)).toBeInTheDocument();
-    expect(container.querySelector(".ws-bubble ol li strong")?.textContent).toBe("Réunion budget");
-    expect(container.querySelector(".ws-bubble script")).toBeNull();
-    expect(container.querySelector(".ws-bubble")?.textContent).toContain("<script>alert(1)</script>");
+    // SANITIZE : une seule ligne discrète, fondée sur le verdict réel du Guard B ; le détail des contrôles reste replié.
+    expect(screen.getByText("Une partie du contenu lu a été filtrée par sécurité.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Décision du Guard/ })).not.toBeInTheDocument();
+    const actions = container.querySelector("details.ws-actions") as HTMLDetailsElement;
+    expect(actions.open).toBe(false);
+    expect(within(actions).getByText("1 action effectuée")).toBeInTheDocument();
+    expect(within(actions).getByText("Contenu externe vérifié")).toBeInTheDocument(); // verdict du Guard B toujours consultable
+    expect(container.querySelector(".ws-answer ol li strong")?.textContent).toBe("Réunion budget");
+    expect(container.querySelector(".ws-answer script")).toBeNull();
+    expect(container.querySelector(".ws-answer")?.textContent).toContain("<script>alert(1)</script>");
+    // La réponse précède les détails techniques (hiérarchie visuelle).
+    expect(container.querySelector(".ws-answer")!.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("n'invente ni modèle, ni nombre d'outils ; le service IA vient de l'API", async () => {

@@ -77,6 +77,38 @@ export interface ToolAttempt {
   simulated: boolean;
 }
 
+/**
+ * Bloc de rédaction (e-mail, message, lettre, compte rendu, document) extrait par le service IA APRÈS le Guard D, puis filtré
+ * par le backend (liste blanche, DLP de stockage). Absent pour les réponses sans bloc et les exécutions antérieures.
+ */
+export type CompositionKind = "email" | "message" | "lettre" | "compte_rendu" | "document";
+export interface Composition {
+  kind: CompositionKind | string;
+  to?: string;
+  subject?: string;
+  body: string;
+  /** Vrai si l'utilisateur a modifié le bloc (jamais envoyé automatiquement). */
+  edited?: boolean;
+}
+
+/** Document importé utilisé par une exécution (nom seulement : le texte extrait n'est jamais renvoyé au navigateur). */
+export interface RunDocument {
+  name: string;
+}
+
+/** Document actif d'une conversation (GET /api/workspace/conversations/{id}/documents). */
+export interface WorkspaceDocument {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  characters: number;
+  truncated: boolean;
+  sensitive: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface RunResult {
   correlationId: string;
   finalDecision: Decision | string;
@@ -91,6 +123,10 @@ export interface RunResult {
   explanation?: SecurityExplanation | null;
   /** Explication de chaque point de contrôle appliqué, dans l'ordre. */
   explanations?: SecurityExplanation[];
+  /** Contenu rédigé, distinct du texte conversationnel (`response`). */
+  composition?: Composition | null;
+  /** Documents importés transmis à l'agent pour ce tour. */
+  documents?: RunDocument[];
 }
 
 export interface PendingAction {
@@ -106,4 +142,6 @@ export interface Run {
   result: RunResult | null;
   /** Vrai pour le tour affiché de façon optimiste, avant la réponse du serveur. */
   pending?: boolean;
+  /** Documents joints affichés pendant l'envoi optimiste (noms seulement). */
+  attachments?: RunDocument[];
 }

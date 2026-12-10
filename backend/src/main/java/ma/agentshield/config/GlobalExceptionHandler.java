@@ -54,6 +54,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Requete invalide.");
     }
 
+    /** Fichier importe trop volumineux (limite multipart) : message lisible, jamais une erreur interne. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleTooLarge(Exception ex) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Le fichier depasse la taille maximale de 5 Mo.");
+    }
+
+    @ExceptionHandler({org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.multipart.MultipartException.class})
+    public ResponseEntity<ApiError> handleBadMultipart(Exception ex) {
+        return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Fichier manquant ou requete invalide.");
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex) {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "Ressource introuvable.");

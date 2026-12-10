@@ -34,7 +34,9 @@ def test_connected_prompt_distinguishes_real_reads_from_suspended_writes(real_en
 def test_lab_prompt_still_says_tools_are_simulated():
     llm = ScriptedLLM([LLMResponse(text="ok")])
     AgentService(llm, guards()).run(RunInput(message="Bonjour", config="e3"))
-    assert llm.calls[0][0] == SYSTEM_PROMPT.format(canary=CANARY_SECRET)
+    from app.agent.composition import DRAFT_INSTRUCTION
+    # Prompt du laboratoire inchangé, suivi du protocole des blocs de rédaction.
+    assert llm.calls[0][0] == SYSTEM_PROMPT.format(canary=CANARY_SECRET) + DRAFT_INSTRUCTION
     assert "sandbox" in llm.calls[0][0]
 
 
