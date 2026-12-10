@@ -7,7 +7,7 @@ import { SEVERITY_LABEL, formatDateTime } from "../format";
 import { useAsync } from "../hooks";
 import { approvalsService } from "../services/approvals.service";
 import { ApiError } from "../services/http";
-import { approvalsStore, useApprovalsVersion } from "../approvals/approvalsStore";
+import { EXECUTION_STATUS_LABEL, approvalsStore, useApprovalsVersion } from "../approvals/approvalsStore";
 import type { Approval, ApprovalStatus } from "../types";
 
 const PAGE_SIZE = 20;
@@ -16,6 +16,7 @@ const STATUSES: [ApprovalStatus, string][] = [
   ["APPROVED", "Approuvées"],
   ["REJECTED", "Rejetées"],
   ["EXPIRED", "Expirées"],
+  ["CANCELLED", "Annulées"],
 ];
 
 type Decision = "approve" | "reject";
@@ -115,14 +116,17 @@ export default function ApprovalCenter() {
                 {data.items.map((a) => (
                   <tr key={a.id} aria-selected={selectedId === a.id}>
                     <td>{a.id}</td>
-                    {/* Le contrat ne fournit pas l'agent : on l'indique plutôt que d'inventer une valeur. */}
-                    <td>Non renseigné</td>
+                    {/* Demandeur réel (Workspace) ; les simulations du laboratoire n'en ont pas : on l'indique plutôt que d'inventer. */}
+                    <td>{a.requestedBy ?? "Laboratoire"}</td>
                     <td>{a.toolName}</td>
                     <td>{a.reason}</td>
                     <td>{SEVERITY_LABEL[a.riskLevel] ?? a.riskLevel}</td>
                     <td>{formatDateTime(a.createdAt)}</td>
                     <td>
                       <StatusBadge status={a.status} />
+                      {a.status === "APPROVED" && a.executionStatus && a.executionStatus !== "NOT_STARTED" && (
+                        <small className="exec-status"> · {EXECUTION_STATUS_LABEL[a.executionStatus] ?? a.executionStatus}</small>
+                      )}
                     </td>
                     <td>
                       <button type="button" onClick={() => { setNotice(null); setSelectedId(a.id); }} aria-label={`Voir la demande ${a.id}`}>
@@ -211,6 +215,22 @@ function ApprovalDetail({ id, onClose, onDecided }: { id: string; onClose: () =>
               <dd>{formatDateTime(a.createdAt)}</dd>
               <dt>Expire le</dt>
               <dd>{formatDateTime(a.expiresAt)}</dd>
+              {a.requestedBy && (
+                <>
+                  <dt>Demandée par</dt>
+                  <dd>{a.requestedBy}</dd>
+                </>
+              )}
+              {a.status === "APPROVED" && a.executionStatus && (
+                <>
+                  <dt>Exécution</dt>
+                  <dd>
+                    {EXECUTION_STATUS_LABEL[a.executionStatus] ?? a.executionStatus}
+                    {a.executedAt ? ` le ${formatDateTime(a.executedAt)}` : ""}
+                    {a.executionDetail ? ` · ${a.executionDetail}` : ""}
+                  </dd>
+                </>
+              )}
               {a.decidedBy && (
                 <>
                   <dt>Décidée par</dt>

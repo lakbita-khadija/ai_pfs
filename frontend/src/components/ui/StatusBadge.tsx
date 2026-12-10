@@ -34,6 +34,7 @@ export const STATUS: Record<string, Def> = {
   APPROVED: { label: "Approuvée", tone: "success", icon: CircleCheck },
   REJECTED: { label: "Rejetée", tone: "danger", icon: CircleX },
   EXPIRED: { label: "Expirée", tone: "neutral", icon: Clock },
+  CANCELLED: { label: "Annulée", tone: "neutral", icon: Clock },
 };
 
 interface Props {

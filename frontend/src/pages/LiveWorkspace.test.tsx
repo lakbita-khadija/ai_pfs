@@ -149,7 +149,7 @@ describe("AI Agent Workspace", () => {
     await user.type(screen.getByRole("searchbox", { name: "Rechercher une conversation" }), "page");
     expect(screen.queryByRole("button", { name: "Résumé des mails" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Test d'une page web" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Archiver Test d'une page web" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer Test d'une page web" }));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE" && c.url.endsWith("/c2"))).toBe(true));
   });

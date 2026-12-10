@@ -34,7 +34,7 @@ describe("Approval Center", () => {
     expect(within(table).getByText("delete_file")).toBeInTheDocument();
     expect(within(table).getByText("Élevée")).toBeInTheDocument();
     expect(within(table).getByText("En attente")).toBeInTheDocument();
-    expect(within(table).getByText("Non renseigné")).toBeInTheDocument(); // l'agent n'est pas fourni par l'API
+    expect(within(table).getAllByText("Laboratoire").length).toBeGreaterThan(0); // pas de demandeur : simulation du laboratoire
     expect(api.calls.find((c) => c.url.startsWith("/api/approvals?"))?.url).toContain("status=PENDING");
   });
 
