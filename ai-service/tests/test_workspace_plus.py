@@ -318,7 +318,7 @@ def test_real_writes_are_suspended_then_executed_once_after_approval(monkeypatch
     monkeypatch.setattr(real_tools, "GmailClient", lambda **kw: gmail(log))
     monkeypatch.setattr(real_tools, "DriveClient", lambda: drive(log))
     svc = AgentService(RealLLM([calls((tool, args))]), guards())
-    out = svc.run(RunInput(message="Range ce mail, prépare le brouillon ou enregistre la pièce jointe", config="e3"))
+    out = svc.run(RunInput(message="Range ce mail, prépare le brouillon pour bob@societe.test ou enregistre la pièce jointe", config="e3"))
     writes = [entry for entry in log if entry[0] == "POST"]
     assert out.pending and out.pending["tool"] == tool and writes == []
     res = svc.resume("approval", tool, out.pending["arguments"])

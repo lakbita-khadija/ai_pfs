@@ -230,7 +230,7 @@ def test_real_gmail_send_explained_as_waiting_for_human_and_not_sent(monkeypatch
     monkeypatch.setenv("AGENT_REAL_TOOLS", "true")
     monkeypatch.setenv("AGENT_MAIL_PROVIDER", "gmail")
     monkeypatch.setattr(real_tools, "GmailClient", lambda **kw: fake)
-    svc = AgentService(RealLLM([calls(("send_email", {"to": "bob@societe.test", "subject": "Réunion", "body": "Confirmé"}))]), guards())
+    svc = AgentService(RealLLM([LLMResponse(text='{"subject": "Réunion", "body": "Confirmé"}')]), guards())
     out = svc.run(RunInput(message="Envoie un mail à bob@societe.test pour confirmer la réunion", config="e3"))
     e = out.explanation
     assert e["reasonCode"] == "ENGINE_HUMAN_APPROVAL_REQUIRED" and e["executionStatus"] == "pending_approval"

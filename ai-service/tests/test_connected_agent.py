@@ -106,7 +106,7 @@ def test_pending_store_expires():
 
 # ------------------------------------------------------------------ agent réel : écritures soumises à validation humaine
 def test_real_send_is_suspended_never_executed_during_run(real_env):
-    svc = AgentService(RealLLM([calls(("send_email", {"to": "bob@societe.test", "subject": "Réunion", "body": "Confirmé"}))]), guards())
+    svc = AgentService(RealLLM([LLMResponse(text='{"subject": "Réunion", "body": "Confirmé"}')]), guards())
     out = svc.run(RunInput(message="Envoie un mail à bob@societe.test pour confirmer la réunion", config="e3"))
     assert out.real_tools and out.halted == "awaiting_confirmation" and out.final_text == PENDING_TOOL_TEXT
     assert out.final_decision == "CONFIRM" and out.pending["tool"] == "send_email" and out.pending["arguments"]["to"] == "bob@societe.test"
@@ -120,7 +120,7 @@ def test_real_send_refused_when_backend_asks_for_deny(real_env):
 
 
 def test_resume_executes_the_approved_real_send_exactly_once(real_env):
-    svc = AgentService(RealLLM([calls(("send_email", {"to": "bob@societe.test", "subject": "Réunion", "body": "Confirmé"}))]), guards())
+    svc = AgentService(RealLLM([LLMResponse(text='{"subject": "Réunion", "body": "Confirmé"}')]), guards())
     out = svc.run(RunInput(message="Envoie un mail à bob@societe.test pour confirmer la réunion", config="e3"))
     args = out.pending["arguments"]
     res = svc.resume("backend-approval-uuid", "send_email", args)
