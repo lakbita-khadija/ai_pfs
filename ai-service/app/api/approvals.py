@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..agent.approvals import ResumeConflict
-from ..agent.service import PolicyUnavailableError
+from ..agent.service import ConfigurationError, PolicyUnavailableError
 from .agent import _agent
 from .agent_schemas import ToolName
 from .schemas import VerdictModel
@@ -60,3 +60,47 @@ def resume(body: ResumeRequest, request: Request, id: str = Path(max_length=128,
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PolicyUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+# -- préparation d'une action rédigée ---------------------------------------------------------------------------
+actions = APIRouter(prefix="/internal/actions", dependencies=[Depends(require_service_key)])
+
+
+class PrepareRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    tool: ToolName
+    arguments: dict[str, Any]
+    correlation_id: str | None = Field(default=None, alias="correlationId", max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+@actions.post("/prepare")
+def prepare(body: PrepareRequest, request: Request) -> dict:
+    """Contrôle (Guard C + D + moteur) d'un appel d'outil structuré, SANS exécution. ``decision`` : BLOCK ou CONFIRM ;
+    ``pending`` (CONFIRM) : action suspendue, à présenter à un approbateur (reprise : ``/internal/approvals/{id}/resume``)."""
+    try:
+        return _agent(request).prepare(body.tool, body.arguments, body.correlation_id or getattr(request.state, "correlation_id", None))
+    except ConfigurationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except PolicyUnavailableError as exc:
+        raise HTTPException(status_code=503, detail="politique indisponible") from exc
+
+
+# -- titres de conversation ----------------------------------------------------------------------------------------
+titles = APIRouter(prefix="/internal/titles", dependencies=[Depends(require_service_key)])
+
+
+class TitleRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    text: str = Field(min_length=1, max_length=4000)
+    correlation_id: str | None = Field(default=None, alias="correlationId", max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+@titles.post("")
+def title(body: TitleRequest, request: Request) -> dict:
+    """Titre court généré par le LLM à partir d'un texte DÉJÀ filtré par le DLP. ``title`` vaut ``null`` en cas de refus ou d'échec."""
+    from ..agent.titles import generate_title
+
+    agent = _agent(request)
+    return {"title": generate_title(agent.llm, agent.guards, body.text, body.correlation_id)}

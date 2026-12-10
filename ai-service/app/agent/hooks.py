@@ -130,6 +130,13 @@ class EngineHooks:
         decision, events = out
         return Gate(decision.decision, events, engine=decision, reason=decision.verdict.reason), decision
 
+    def _argument_mask_kinds(self) -> tuple[str, ...] | None:
+        """Catégories masquées dans les arguments d'un outil : celles de la politique (``output.mask_patterns``)."""
+        try:
+            return tuple(self.engine._current().output.mask_patterns)
+        except Exception:  # noqa: BLE001 - politique illisible : masquage complet (plus prudent)
+            return None
+
     # -- points d'accroche ---------------------------------------------------------------------------------
     def check_input(self, text, ctx):
         if "A" not in self.enabled:
@@ -153,7 +160,8 @@ class EngineHooks:
                 return self._failure("tool_call", "C", exc)
         if "D" in self.enabled:
             try:
-                d_verdict = self.guards["D"].check({"arguments": arguments, "channel": "tool_arguments", "correlation_id": ctx.correlation_id, "known_names": tuple(ctx.labels.values())})
+                d_verdict = self.guards["D"].check({"arguments": arguments, "channel": "tool_arguments", "correlation_id": ctx.correlation_id,
+                                                    "known_names": tuple(ctx.labels.values()), "mask_kinds": self._argument_mask_kinds()})
             except Exception as exc:  # noqa: BLE001
                 return self._failure("tool_call", "D", exc)
             verdicts.append(d_verdict)

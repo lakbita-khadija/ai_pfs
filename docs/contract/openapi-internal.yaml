@@ -248,6 +248,82 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /internal/actions/prepare:
+    post:
+      tags: [approvals]
+      operationId: prepareAction
+      summary: "Contrôle un appel d'outil structuré issu d'un bloc de rédaction, sans l'exécuter"
+      description: |
+        Outils : `send_email`, `create_draft`. Les paramètres EXACTS (destinataire complet saisi par l'utilisateur, objet, corps) passent
+        par le Guard C, le Guard D et le moteur, sans LLM. `decision` vaut BLOCK (rien n'est suspendu) ou CONFIRM : l'action est alors
+        suspendue (`pending`) et ne sera exécutée qu'après une approbation humaine (`/internal/approvals/{id}/resume`, mêmes paramètres).
+        Adresse masquée, invalide ou absente, objet ou corps vide : 422.
+      parameters:
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tool, arguments]
+              properties:
+                tool: { type: string, enum: [send_email, create_draft] }
+                arguments: { type: object }
+                correlationId: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: "Décision et, pour CONFIRM, action suspendue."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decision, correlationId]
+                properties:
+                  decision: { type: string, enum: [BLOCK, CONFIRM] }
+                  correlationId: { type: string }
+                  pending: { type: [object, "null"] }
+                  explanation: { type: [object, "null"] }
+                  verdicts: { type: array, items: { type: object } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503":
+          description: "Politique de sécurité indisponible."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /internal/titles:
+    post:
+      tags: [agent]
+      operationId: generateTitle
+      summary: "Titre court de conversation généré par le LLM à partir d'un texte déjà filtré par le DLP"
+      description: |
+        Guard A avant l'appel (demande douteuse : aucun appel), aucun outil, texte transmis comme donnée, sortie nettoyée puis contrôlée
+        par le Guard D. `title` vaut null si le titre est refusé ou si le LLM est indisponible : l'appelant garde son titre déterministe.
+      parameters:
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4000 }
+                correlationId: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: "Titre (ou null)."
+          content:
+            application/json:
+              schema: { type: object, required: [title], properties: { title: { type: [string, "null"], maxLength: 50 } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /internal/documents/extract:
     post:
       tags: [documents]
