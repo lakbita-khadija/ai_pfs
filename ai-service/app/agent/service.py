@@ -263,8 +263,9 @@ class AgentService:
 
     # -- reprise d'une action approuvée (AS-S3-002) ------------------------------------------------------
     def revise(self, approval_id: str, tool: str, old: dict, new: dict, correlation_id: str | None = None) -> None:
-        from .tools import SendEmailParams
         from pydantic import ValidationError
+
+        from .tools import SendEmailParams
         if tool != "send_email" or set(old) != {"to", "subject", "body"} or set(new) != set(old) or old["to"] != new["to"]:
             raise ResumeConflict("seuls objet et contenu sont modifiables")
         try:

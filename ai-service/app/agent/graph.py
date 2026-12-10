@@ -19,8 +19,8 @@ rien d'exécuté) ; ``deny`` refuse et poursuit ; ``approve`` poursuit (SIMULATI
 """
 from __future__ import annotations
 
-import logging
 import json
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -263,8 +263,9 @@ def _explicit_gmail_action(text: str) -> tuple[str, dict[str, str]] | None:
     # Do not reinterpret ambiguous instructions as message content.
     if re.search(r"\b(?:sans (?:l['’])?envoyer|ne (?:l['’])?envoie pas|demande[- ]moi|avant l['’]envoi|annule)\b", args["body"], re.IGNORECASE):
         return None
-    from .tools import PARAMS
     from pydantic import ValidationError
+
+    from .tools import PARAMS
     try:
         return tool, PARAMS[tool](**args).model_dump()
     except ValidationError:
@@ -368,8 +369,9 @@ def build_graph(ctx: RunContext):
             target = _smart_gmail_target(state["user_text"]) if state["user_text"] == ctx.user_request else None
             if target is not None:
                 tool, recipient = target
-                from .tools import PARAMS
                 from pydantic import ValidationError
+
+                from .tools import PARAMS
                 try:
                     # The model writes content only; it cannot choose the recipient or tool.
                     request = state["user_text"].replace(recipient, "[destinataire]", 1)
