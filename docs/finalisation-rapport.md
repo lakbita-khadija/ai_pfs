@@ -121,14 +121,14 @@ Si vous n'utilisez pas `docker-compose.local-dev.yml`, ajoutez `ai-service` à l
 
 ```bash
 cd ai-service && python -m pytest -o addopts="" -q && ruff check . && python -m evaluation.dlp_person_eval
-cd ../backend && ./mvnw test        # Docker requis pour Testcontainers
+cd ../backend && mvn test          # Maven installé et Docker requis (Testcontainers)
 cd ../frontend && npm ci && npm test && npx tsc -b && npx eslint . && npm run build
 ```
 
 ## 9. Procédure de démo
 1. Ouvrir http://localhost:3000 et se connecter en `analyst` (mot de passe `DEV_SEED_PASSWORD`).
 2. Écrire « Rédige un e-mail à l'équipe pour annoncer la réunion de lundi ». Attendu : brouillon propre, sans en-tête interne, pas de [PERSONNE] sur « Rédige », champ À vide et bouton Envoyer désactivé.
-3. Saisir une adresse de test autorisée dans le champ À (elle doit figurer dans `AGENT_SEND_ALLOWLIST`). Envoyer → « En attente d'approbation ». Un second clic ne crée pas de seconde approbation.
+3. Saisir une adresse de test autorisée dans le champ À (renseignez-la dans `AGENT_SEND_ALLOWLIST` du `.env` pour restreindre l'envoi réel à cette adresse). Envoyer → « En attente d'approbation ». Un second clic ne crée pas de seconde approbation.
 4. Modifier le corps : l'approbation en attente est annulée, il faut renvoyer.
 5. Se connecter en `approver` dans une autre fenêtre : l'Approval Center affiche le demandeur, les arguments exacts et le statut d'exécution. Refuser une première demande : côté analyste, « Refusé ».
 6. Renvoyer puis approuver : « Exécution en cours » puis « Envoyé » seulement si Gmail a vraiment confirmé l'envoi ; sinon « Échec » ou « Bloqué » avec le motif.
