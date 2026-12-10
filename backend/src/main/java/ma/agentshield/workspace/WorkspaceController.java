@@ -26,6 +26,11 @@ public class WorkspaceController {
     private final ApprovalService approvals;
     private final SecretMasker masker;
     private final SecurityExplanationSanitizer explanations;
+    private final WorkspaceDocumentStore documents;
+    private static final Set<String> COMPOSITION_KINDS = Set.of("email", "message", "lettre", "compte_rendu", "document");
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    static final int MAX_COMPOSITION_BODY = 20000;
+    static final int MAX_COMPOSITION_SUBJECT = 300;
     private static final Set<String> DECISIONS = Set.of("ALLOW", "SANITIZE", "CONFIRM", "BLOCK");
     private static final Set<String> MODULES = Set.of("A", "B", "C", "D", "ENGINE");
     private static final Set<String> ATTACKS = Set.of("none", "direct_injection", "indirect_injection", "tool_abuse", "data_leak");
@@ -36,9 +41,9 @@ public class WorkspaceController {
     /** A RUNNING row older than the AI timeout plus a margin belongs to a crashed request: it must not lock the conversation. */
     private final long staleRunSeconds;
     public WorkspaceController(JdbcTemplate db, AiServiceClient ai, ObjectMapper json, TransactionTemplate tx,
-            ApprovalService approvals, SecretMasker masker, SecurityExplanationSanitizer explanations,
+            ApprovalService approvals, SecretMasker masker, SecurityExplanationSanitizer explanations, WorkspaceDocumentStore documents,
             @Value("${agentshield.ai-service.timeout-ms:10000}") long aiTimeoutMs) {
-        this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker; this.explanations=explanations;
+        this.db=db; this.ai=ai; this.json=json; this.tx=tx; this.approvals=approvals; this.masker=masker; this.explanations=explanations; this.documents=documents;
         this.staleRunSeconds=Math.max(60, aiTimeoutMs/1000 + 300);
     }
     private UUID owner(Principal p) {
@@ -70,6 +75,7 @@ public class WorkspaceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void archive(@PathVariable UUID id,Principal p) {
         UUID user=owner(p); owned(id,user); db.update("UPDATE workspace_conversations SET archived=true WHERE id=? AND owner_id=?",id,user);
+        documents.removeConversation(user,id); // documents importes : supprimes avec la conversation
     }
     @GetMapping("/conversations/{id}/runs")
     public List<Map<String,Object>> history(@PathVariable UUID id,Principal p) {
@@ -88,7 +94,7 @@ public class WorkspaceController {
     }
     @PostMapping("/conversations/{id}/runs")
     public Map<String,Object> send(@PathVariable UUID id,@RequestBody Send body,Principal p) {
-        owned(id,owner(p));
+        UUID user=owner(p); owned(id,user);
         if(body.requestId()==null || body.message()==null || body.message().isBlank() || body.message().length()>4000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         UUID run=body.requestId(); String correlation=run.toString();
         // Idempotence and anti double execution: requestId is the primary key (same request twice -> 409) and the partial
@@ -107,20 +113,28 @@ public class WorkspaceController {
             // Bounded prior safe turns, sent as a separate channel (never concatenated into the current message).
             var previous=db.queryForList("SELECT user_text,result_json FROM workspace_runs WHERE conversation_id=? AND status='COMPLETED' AND final_decision IN ('ALLOW','SANITIZE') ORDER BY created_at DESC, id DESC LIMIT 3",id);
             List<AgentRunRequest.Turn> history=new ArrayList<>(); int budget=3000;
-            for(var row:previous){ JsonNode old=json.readTree((String)row.get("result_json")); String u=Objects.toString(row.get("user_text"),""), a=old.path("response").asText("");
+            for(var row:previous){ JsonNode old=json.readTree((String)row.get("result_json")); String u=Objects.toString(row.get("user_text"),""), a=withComposition(old);
                 if(u.isBlank()||a.isBlank()||u.equals("[Message not retained]")||a.equals("[Message not retained]")||u.length()+a.length()>budget) continue; budget-=u.length()+a.length();
                 history.add(0,new AgentRunRequest.Turn("assistant",a)); history.add(0,new AgentRunRequest.Turn("user",u)); }
             // History travels in its own channel: the AI service runs Guard A / Guard C on the CURRENT message only (never on concatenated history).
             // "pending": an action that needs confirmation (always the case for a real send / Drive upload) is suspended by the AI
             // service, never executed. An approval request is created below; the action runs only after an APPROVER approves it
             // in the Approval Center (AI service POST /internal/approvals/{id}/resume, exact parameters only).
-            JsonNode raw=ai.runWorkspace(new AgentRunRequest(null,body.message(),null,"protected","e3",null,"pending",history.isEmpty()?null:history),correlation);
+            // Documents importes dans la conversation (texte extrait, isole par utilisateur et conversation) : donnee non fiable,
+            // soumise au Guard B par le service IA avant le modele. Seuls leurs noms sont conserves dans le resultat.
+            var docs=documents.list(user,id);
+            List<AgentRunRequest.Document> attached=docs.stream().map(d->new AgentRunRequest.Document(d.name(),d.text())).toList();
+            JsonNode raw=ai.runWorkspace(new AgentRunRequest(null,body.message(),null,"protected","e3",null,"pending",history.isEmpty()?null:history,attached.isEmpty()?null:attached),correlation);
             String decision=raw.path("finalDecision").asText();
             if(!DECISIONS.contains(decision)||!correlation.equals(raw.path("correlationId").asText())||raw.path("llm").path("simulated").asBoolean(true)) throw new IllegalStateException("Invalid or simulated execution");
             ObjectNode result=json.createObjectNode(); result.put("correlationId",correlation); result.put("finalDecision",decision); result.put("totalMs",raw.path("totalMs").asDouble());
             String halted=raw.path("halted").asText(""); result.put("halted",Set.of("input_blocked","awaiting_confirmation","max_steps","llm_error").contains(halted)?halted:"");
             String response=raw.path("response").asText("");
             result.put("response",DECISIONS.contains(decision)&&Set.of("ALLOW","SANITIZE").contains(decision)&&halted.isEmpty()?retained(response,correlation):"");
+            // Bloc de redaction structure (service IA, apres Guard D) : liste blanche des champs, limites, et DLP de stockage.
+            ObjectNode composition=Set.of("ALLOW","SANITIZE").contains(decision)&&halted.isEmpty()?composition(raw.path("composition"),correlation):null;
+            if(composition!=null)result.set("composition",composition);
+            if(!docs.isEmpty()){var names=result.putArray("documents"); docs.forEach(d->names.addObject().put("name",d.name()));}
             var events=result.putArray("events"); var tools=result.putArray("tools");
             for(JsonNode e:raw.path("events")) {
                 String module=e.path("module").asText(), d=e.path("decision").asText(); if(!MODULES.contains(module)||!DECISIONS.contains(d))continue;
@@ -165,5 +179,67 @@ public class WorkspaceController {
             });
             return Map.of("id",run,"status",status,"message",safeInput,"result",result);
         } catch(Exception e){db.update("UPDATE workspace_runs SET status='FAILED',completed_at=now() WHERE id=? AND status='RUNNING'",run);throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Execution unavailable. Check history before retrying.");}
+    }
+
+    /** Reponse + bloc de redaction (format du protocole) : l'historique transmis au modele contient la version EDITEE du bloc. */
+    private static String withComposition(JsonNode result) {
+        String a=result.path("response").asText("");
+        JsonNode c=result.path("composition");
+        if(!c.isObject()||c.path("body").asText("").isBlank()) return a;
+        StringBuilder block=new StringBuilder("```redaction\ntype: ").append(c.path("kind").asText("document")).append('\n');
+        if(c.hasNonNull("to")) block.append("destinataire: ").append(c.path("to").asText()).append('\n');
+        if(c.hasNonNull("subject")) block.append("objet: ").append(c.path("subject").asText()).append('\n');
+        block.append("---\n").append(c.path("body").asText()).append("\n```");
+        return (a+"\n\n"+block).strip();
+    }
+
+    /** Projection d'un bloc de redaction : type autorise, destinataire valide, objet sur une ligne, DLP de stockage (echec ferme). */
+    private ObjectNode composition(JsonNode raw,String correlation) {
+        if(!raw.isObject()) return null;
+        String kind=raw.path("kind").asText(""), to=raw.path("to").asText(""), subject=raw.path("subject").asText(""), text=raw.path("body").asText("");
+        if(!COMPOSITION_KINDS.contains(kind)||text.isBlank()) return null;
+        return storedComposition(kind,"email".equals(kind)&&EMAIL.matcher(to).matches()&&to.length()<=254?to:null,subject,text,correlation,false);
+    }
+
+    private ObjectNode storedComposition(String kind,String to,String subject,String text,String correlation,boolean edited) {
+        if(text.length()>MAX_COMPOSITION_BODY||subject.length()>MAX_COMPOSITION_SUBJECT||subject.contains("\n")||subject.contains("\r")) return null;
+        String stored=retained(subject.isBlank()?text:subject+"\n\n"+text,correlation);
+        if("[Message not retained]".equals(stored)) return null;
+        String safeSubject=subject.isBlank()?"":stored.contains("\n\n")?stored.substring(0,stored.indexOf("\n\n")):"";
+        String safeBody=subject.isBlank()?stored:stored.contains("\n\n")?stored.substring(stored.indexOf("\n\n")+2):stored;
+        ObjectNode c=json.createObjectNode(); c.put("kind",kind);
+        if(to!=null) c.put("to",to);
+        if(!safeSubject.isBlank()) c.put("subject",safeSubject);
+        c.put("body",safeBody);
+        if(edited) c.put("edited",true);
+        return c;
+    }
+
+    public record CompositionEdit(String subject,String body) {}
+
+    /**
+     * Modification d'un bloc de redaction par l'utilisateur : enregistree dans la conversation, JAMAIS envoyee. Un envoi ulterieur
+     * repasse par l'agent (Guard A, C, D, moteur) et par une approbation liee a l'empreinte exacte du contenu final.
+     */
+    @PutMapping("/conversations/{id}/runs/{runId}/composition")
+    public Map<String,Object> editComposition(@PathVariable UUID id,@PathVariable UUID runId,@RequestBody CompositionEdit body,Principal p) {
+        owned(id,owner(p));
+        if(body==null||body.body()==null||body.body().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Le contenu ne peut pas etre vide.");
+        String subject=body.subject()==null?"":body.subject().strip();
+        if(body.body().length()>MAX_COMPOSITION_BODY||subject.length()>MAX_COMPOSITION_SUBJECT||subject.contains("\n")||subject.contains("\r"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Contenu trop long ou objet invalide.");
+        var rows=db.queryForList("SELECT result_json FROM workspace_runs WHERE id=? AND conversation_id=? AND status='COMPLETED'",runId,id);
+        if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        try {
+            ObjectNode result=(ObjectNode)json.readTree((String)rows.get(0).get("result_json"));
+            JsonNode current=result.path("composition");
+            if(!current.isObject()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Aucun contenu redige a modifier.");
+            ObjectNode next=storedComposition(current.path("kind").asText("document"),current.hasNonNull("to")?current.path("to").asText():null,
+                    subject,body.body().strip(),runId.toString(),true);
+            if(next==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Modification non enregistree : controle de confidentialite indisponible.");
+            result.set("composition",next);
+            db.update("UPDATE workspace_runs SET result_json=? WHERE id=? AND conversation_id=?",json.writeValueAsString(result),runId,id);
+            return Map.of("composition",next);
+        } catch(ResponseStatusException e){throw e;} catch(Exception e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Modification non enregistree.");}
     }
 }

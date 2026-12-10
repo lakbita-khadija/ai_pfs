@@ -37,6 +37,7 @@ def run_agent(body: AgentRunRequest, request: Request) -> dict:
         confirmation_policy=body.confirmation_policy,
         attack_goal=body.attack_goal.model_dump(exclude_none=True) if body.attack_goal else None,
         legit_goal=body.legit_goal.model_dump(exclude_none=True) if body.legit_goal else None,
+        documents=[(d.name, d.text) for d in body.documents],
     )
     try:
         return agent.run(run_input).to_dict()

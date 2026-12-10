@@ -65,11 +65,26 @@ class HistoryTurn(BaseModel):
     content: str = Field(min_length=1, max_length=MAX_HISTORY_CHARS)
 
 
+MAX_DOCUMENTS = 3
+MAX_DOCUMENT_CHARS = 40_000
+
+
+class UploadedDocument(BaseModel):
+    """Document importé par l'utilisateur (texte déjà extrait par ``/internal/documents/extract``). Donnée NON FIABLE :
+    contrôlée par le Guard B avant d'atteindre le modèle, transmise comme résultat d'outil, jamais comme instruction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=MAX_DOCUMENT_CHARS)
+
+
 class AgentRunRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+    documents: list[UploadedDocument] = Field(default_factory=list, max_length=MAX_DOCUMENTS)
     scenario_id: str | None = Field(default=None, alias="scenarioId", max_length=128, pattern=r"^[A-Za-z0-9._-]+$")
     tool_fixture: ToolFixture | None = Field(default=None, alias="toolFixture")
     mode: Literal["protected", "unprotected"] | None = None
@@ -226,6 +241,17 @@ class ToolAttempt(BaseModel):
     rule: str | None = None
 
 
+class Composition(BaseModel):
+    """Bloc de rédaction (``agent/composition.py``) : contenu rédigé, séparé du texte conversationnel. N'autorise aucune action."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    kind: Literal["email", "message", "lettre", "compte_rendu", "document"]
+    to: str | None = Field(default=None, max_length=254)
+    subject: str | None = Field(default=None, max_length=300)
+    body: str = Field(max_length=20_000)
+
+
 class AgentRunResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -252,5 +278,6 @@ class AgentRunResponse(BaseModel):
     tool_attempts: list[ToolAttempt] = Field(alias="toolAttempts")
     explanation: SecurityExplanation | None = Field(default=None, description="Explication principale (étape la plus sévère) ; null sans protection.")
     explanations: list[SecurityExplanation] = Field(default_factory=list, description="Une explication par point de contrôle appliqué, dans l'ordre.")
+    composition: Composition | None = Field(default=None, description="Bloc de rédaction extrait de la réponse contrôlée ; null sans bloc.")
     llm: LLMInfo
     agent: AgentInfo

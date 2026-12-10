@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .errors import error_body
 
+DOCUMENT_BODY_LIMIT = 7_200_000  # 5 Mo encodés en base64 (+ enveloppe JSON) ; borne aussi validée par le schéma
 log = logging.getLogger("agentshield.api")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CORRELATION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -33,6 +34,8 @@ def install(app: FastAPI, *, stub: bool = False) -> None:
         correlation_id = correlation if _CORRELATION_ID.match(correlation) else None
         request.state.request_id, request.state.correlation_id = request_id, correlation_id
         limit = request.app.state.settings.max_body_bytes
+        if request.url.path == "/internal/documents/extract":  # document importé (5 Mo au plus, encodé en base64)
+            limit = max(limit, DOCUMENT_BODY_LIMIT)
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > limit:
             response: JSONResponse = JSONResponse(error_body(413, "Corps de requête trop volumineux", request_id), status_code=413)

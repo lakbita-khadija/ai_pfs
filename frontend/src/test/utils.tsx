@@ -21,7 +21,7 @@ export function mockApi(routes: Routes): ApiMock {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     const method = (init?.method ?? "GET").toUpperCase();
-    mock.calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: (init?.headers ?? {}) as Record<string, string> });
+    mock.calls.push({ method, url, body: init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined, headers: (init?.headers ?? {}) as Record<string, string> });
     const path = url.split("?")[0];
     const reply = routes[`${method} ${path}`];
     if (!reply) return new Response("not found", { status: 404 });
