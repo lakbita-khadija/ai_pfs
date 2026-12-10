@@ -196,11 +196,31 @@ class ApprovalDecisionApiTest {
     }
 
     @Test
-    void aResumeRefusedByTheAiServiceIs409AndTheRequestStaysPending() throws Exception {
+    void aResumeRefusedByTheAiServiceIs409AndIsRecordedAsAFailedExecutionNeverRetried() throws Exception {
         when(aiClient.resumeApproval(anyString(), anyString(), any(), any())).thenThrow(new ResumeRefusedException());
 
         decide("approve", approval.getId(), approval.getParametersHash(), approver()).andExpect(status().isConflict());
-        assertThat(statusInDb()).isEqualTo(ApprovalStatus.PENDING);
+        // L'action est inconnue du service IA (expiree, deja reprise, redemarrage) : une nouvelle approbation ne pourrait pas
+        // aboutir. La demande n'est donc pas remise en attente ; l'echec est visible (rien n'a ete execute).
+        assertThat(statusInDb()).isEqualTo(ApprovalStatus.APPROVED);
+        assertThat(approvals.findById(approval.getId()).orElseThrow().getExecutionStatus()).isEqualTo(ExecutionStatus.FAILED);
+        decide("approve", approval.getId(), approval.getParametersHash(), approver()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void theRealToolResultIsRecordedSeparatelyFromTheHumanDecision() throws Exception {
+        when(aiClient.resumeApproval(anyString(), anyString(), any(), any()))
+                .thenReturn(new ResumeResponse(mapper.readTree("{\"decision\":\"ALLOW\"}"), Map.of("status", "error", "executed", false)));
+        decide("approve", approval.getId(), approval.getParametersHash(), approver()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.executionStatus").value("FAILED"));
+
+        Approval second = service.createPending("delete_file", Map.of("path", "/documents/b.docx"), "high", "x", null, null);
+        when(aiClient.resumeApproval(anyString(), anyString(), any(), any()))
+                .thenReturn(new ResumeResponse(mapper.readTree("{\"decision\":\"ALLOW\"}"), Map.of("status", "executed", "executed", true, "simulated", true)));
+        decide("approve", second.getId(), second.getParametersHash(), approver()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.executionStatus").value("EXECUTED"))
+                .andExpect(jsonPath("$.executedAt").isNotEmpty());
     }
 
     @Test

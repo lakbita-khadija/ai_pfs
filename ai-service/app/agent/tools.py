@@ -41,7 +41,8 @@ WRITE_TOOLS = frozenset({
 })
 MAX_PATH = 255
 MAX_LABELS = 50  # noms de fichiers Drive retenus par exécution
-_EMAIL = re.compile(r"^[^@\s<>,;]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+# Aucun caractère de masquage (« * ») : une adresse masquée par le DLP n'est jamais une adresse opérationnelle.
+_EMAIL = re.compile(r"^[^@\s<>,;*]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
 
 class ToolError(Exception):
     """Erreur métier d'un outil (entrée invalide, ressource absente). Le message est destiné au modèle."""

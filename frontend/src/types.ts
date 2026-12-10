@@ -146,7 +146,9 @@ export interface SecurityEventQuery {
 }
 
 /** Statut d'une demande de validation humaine (contrat : ApprovalStatus). */
-export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
+export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+/** Résultat RÉEL de l'action après approbation (distinct de la décision humaine). */
+export type ExecutionStatus = "NOT_STARTED" | "EXECUTING" | "EXECUTED" | "FAILED" | "BLOCKED";
 
 /** Demande de validation (contrat : Approval). `parameters` est toujours masqué par le backend. */
 export interface Approval {
@@ -162,6 +164,10 @@ export interface Approval {
   expiresAt: string;
   decidedAt: string | null;
   decidedBy: string | null;
+  executionStatus?: ExecutionStatus;
+  executionDetail?: string | null;
+  executedAt?: string | null;
+  requestedBy?: string | null;
 }
 
 export interface ApprovalPage {

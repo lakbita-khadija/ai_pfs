@@ -506,3 +506,19 @@
   .ws-agent-id p, .ws-agent-id small, .ws-agent .ws-chips { display: none; }
   .ws-toggle-list span { display: none; }
 }
+
+/* Finalisation : destinataire saisi, état réel de l'envoi, brouillons Markdown */
+.ws-draft-to { width: 100%; max-width: 360px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); }
+.ws-draft-to:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.ws-draft-to[aria-invalid="true"], .ws-draft-input input[aria-invalid="true"] { border-color: var(--danger); }
+.ws-draft-state { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--ws-soft); color: var(--muted); }
+.ws-draft-state.is-pending { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); }
+.ws-draft-state.is-ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.ws-draft-state.is-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.ws-draft-note.is-danger { color: var(--danger); }
+.ws-draft-note.is-ok { color: var(--ok); }
+.ws-draft-body.is-markdown { white-space: normal; }
+.ws-draft-body.is-markdown .md > :first-child { margin-top: 0; }
+.ws-approval-exec { margin: 0; font-size: 13px; font-weight: 600; }
+.ws-approval-exec.is-executed { color: var(--ok); }
+.ws-approval-exec.is-failed, .ws-approval-exec.is-blocked { color: var(--danger); }

@@ -62,6 +62,25 @@ public class Approval {
     @Column(name = "decision_comment", length = 500)
     private String decisionComment;
 
+    @Column(name = "requested_by")
+    private UUID requestedBy;
+
+    @Column(name = "conversation_id")
+    private UUID conversationId;
+
+    @Column(name = "run_id")
+    private UUID runId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "execution_status", nullable = false, length = 12)
+    private ExecutionStatus executionStatus = ExecutionStatus.NOT_STARTED;
+
+    @Column(name = "execution_detail", length = 300)
+    private String executionDetail;
+
+    @Column(name = "executed_at")
+    private Instant executedAt;
+
     protected Approval() {
         // requis par JPA
     }
@@ -156,5 +175,41 @@ public class Approval {
 
     public void setDecisionComment(String decisionComment) {
         this.decisionComment = decisionComment;
+    }
+
+    public UUID getRequestedBy() {
+        return requestedBy;
+    }
+
+    public void setRequestedBy(UUID requestedBy) {
+        this.requestedBy = requestedBy;
+    }
+
+    public UUID getConversationId() {
+        return conversationId;
+    }
+
+    public void setConversationId(UUID conversationId) {
+        this.conversationId = conversationId;
+    }
+
+    public UUID getRunId() {
+        return runId;
+    }
+
+    public void setRunId(UUID runId) {
+        this.runId = runId;
+    }
+
+    public ExecutionStatus getExecutionStatus() {
+        return executionStatus;
+    }
+
+    public String getExecutionDetail() {
+        return executionDetail;
+    }
+
+    public Instant getExecutedAt() {
+        return executedAt;
     }
 }

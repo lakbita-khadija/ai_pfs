@@ -66,6 +66,8 @@ def create_app(settings: Settings | None = None, guards: dict | None = None, res
     app.include_router(metrics.router)
     app.include_router(agent.router)
     app.include_router(approvals.router)
+    app.include_router(approvals.actions)
+    app.include_router(approvals.titles)
     app.include_router(documents.router)
     app.include_router(health.protected)
     app.include_router(health.public)

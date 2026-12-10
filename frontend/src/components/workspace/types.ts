@@ -13,6 +13,8 @@ export interface Conversation {
   id: string;
   title: string;
   createdAt?: string | number | null;
+  /** Origine du titre : default, auto (premier message), ai (généré), manual (renommé). */
+  titleSource?: "default" | "auto" | "ai" | "manual" | string;
   /** Champ optionnel : non fourni par le backend actuel, utilisé s'il apparaît. */
   lastDecision?: Decision | null;
 }
@@ -81,7 +83,19 @@ export interface ToolAttempt {
  * Bloc de rédaction (e-mail, message, lettre, compte rendu, document) extrait par le service IA APRÈS le Guard D, puis filtré
  * par le backend (liste blanche, DLP de stockage). Absent pour les réponses sans bloc et les exécutions antérieures.
  */
-export type CompositionKind = "email" | "message" | "lettre" | "compte_rendu" | "document";
+export type CompositionKind = "email" | "message" | "lettre" | "compte_rendu" | "rapport" | "resume" | "document";
+/**
+ * État d'envoi RÉEL d'un brouillon, relu par le backend à partir de l'approbation à chaque chargement (jamais un état local) :
+ * PENDING_APPROVAL → (REJECTED | EXPIRED | CANCELLED) ou EXECUTING → (SENT | FAILED | BLOCKED). BLOCKED sans approbation :
+ * refus des contrôles de sécurité avant toute demande.
+ */
+export type SendStatus = "PENDING_APPROVAL" | "REJECTED" | "EXPIRED" | "CANCELLED" | "EXECUTING" | "SENT" | "FAILED" | "BLOCKED";
+export interface CompositionSend {
+  status: SendStatus | string;
+  approvalId?: string;
+  requestedAt?: string;
+  explanation?: SecurityExplanation | null;
+}
 export interface Composition {
   kind: CompositionKind | string;
   to?: string;
@@ -89,6 +103,9 @@ export interface Composition {
   body: string;
   /** Vrai si l'utilisateur a modifié le bloc (jamais envoyé automatiquement). */
   edited?: boolean;
+  /** Version du brouillon (incrémentée à chaque modification) : une approbation ne vaut que pour une version. */
+  version?: number;
+  send?: CompositionSend | null;
 }
 
 /** Document importé utilisé par une exécution (nom seulement : le texte extrait n'est jamais renvoyé au navigateur). */
@@ -133,6 +150,8 @@ export interface PendingAction {
   approvalId: string;
   tool: string;
   riskLevel?: "low" | "medium" | "high" | string;
+  /** État réel relu par le backend (même machine à états que l'envoi d'un brouillon). */
+  status?: SendStatus | string;
 }
 
 export interface Run {

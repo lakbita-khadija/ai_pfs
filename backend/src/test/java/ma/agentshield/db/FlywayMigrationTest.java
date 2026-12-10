@@ -32,7 +32,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(3);
+        assertThat(result.migrationsExecuted).isEqualTo(4);
     }
 
     private static Connection connect() throws SQLException {
