@@ -43,9 +43,10 @@ public class ApprovalReadService {
         var result = approvals.findAll(withStatus(status, now),
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))));
         Map<UUID, String> names = new HashMap<>();
-        users.findAllById(result.getContent().stream().map(Approval::getDecidedBy).filter(java.util.Objects::nonNull)
-                .distinct().toList()).forEach(u -> names.put(u.getId(), u.getUsername()));
-        List<ApprovalView> items = result.getContent().stream().map(a -> view(a, now, names.get(a.getDecidedBy()))).toList();
+        users.findAllById(result.getContent().stream().flatMap(a -> java.util.stream.Stream.of(a.getDecidedBy(), a.getRequestedBy()))
+                .filter(java.util.Objects::nonNull).distinct().toList()).forEach(u -> names.put(u.getId(), u.getUsername()));
+        List<ApprovalView> items = result.getContent().stream()
+                .map(a -> view(a, now, names.get(a.getDecidedBy()), names.get(a.getRequestedBy()))).toList();
         return new ApprovalPageView(items, page, size, result.getTotalElements());
     }
 
@@ -56,7 +57,14 @@ public class ApprovalReadService {
 
     ApprovalView view(Approval a) {
         String by = a.getDecidedBy() == null ? null : users.findById(a.getDecidedBy()).map(UserAccount::getUsername).orElse(null);
-        return view(a, clock.instant(), by);
+        String requester = a.getRequestedBy() == null ? null : users.findById(a.getRequestedBy()).map(UserAccount::getUsername).orElse(null);
+        return view(a, clock.instant(), by, requester);
+    }
+
+    /** Demande visible par son DEMANDEUR (Workspace) : jamais celle d'un autre utilisateur. */
+    @Transactional(readOnly = true)
+    public Optional<ApprovalView> findRequestedBy(UUID id, UUID requester) {
+        return approvals.findById(id).filter(a -> requester != null && requester.equals(a.getRequestedBy())).map(this::view);
     }
 
     /** Une demande en attente dont le delai est depasse est EXPIRED, meme si le planificateur n'est pas encore passe. */
@@ -64,11 +72,11 @@ public class ApprovalReadService {
         return a.getStatus() == ApprovalStatus.PENDING && !a.getExpiresAt().isAfter(now) ? ApprovalStatus.EXPIRED : a.getStatus();
     }
 
-    private ApprovalView view(Approval a, Instant now, String decidedBy) {
+    private ApprovalView view(Approval a, Instant now, String decidedBy, String requestedBy) {
         return new ApprovalView(a.getId().toString(), effectiveStatus(a, now), a.getToolName(), a.getRiskLevel(),
                 masker.mask(a.getReason()), a.getParametersHash(), maskedParameters(a),
                 a.getSimulationId() == null ? null : a.getSimulationId().toString(), a.getCreatedAt(), a.getExpiresAt(),
-                a.getDecidedAt(), decidedBy);
+                a.getDecidedAt(), decidedBy, a.getExecutionStatus(), masker.mask(a.getExecutionDetail()), a.getExecutedAt(), requestedBy);
     }
 
     private Map<String, Object> maskedParameters(Approval a) {

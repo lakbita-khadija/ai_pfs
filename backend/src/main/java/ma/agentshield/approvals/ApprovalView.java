@@ -9,5 +9,6 @@ import java.util.Map;
  */
 public record ApprovalView(String id, ApprovalStatus status, String toolName, String riskLevel, String reason,
         String parametersHash, Map<String, Object> parameters, String simulationId, Instant createdAt,
-        Instant expiresAt, Instant decidedAt, String decidedBy) {
+        Instant expiresAt, Instant decidedAt, String decidedBy, ExecutionStatus executionStatus, String executionDetail,
+        Instant executedAt, String requestedBy) {
 }
