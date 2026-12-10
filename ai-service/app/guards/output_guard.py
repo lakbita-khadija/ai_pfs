@@ -292,14 +292,79 @@ class PresidioDetector:
                 entities=["PERSON"],
             )
 
-            out.extend(
-                Finding("person", r.start, r.end)
-                for r in results
-                if r.score >= 0.6
-            )
+            found = [Finding("person", r.start, r.end) for r in results if r.score >= 0.6]
+            out.extend(refine_person_spans(text, found, self._nlp(lang)))
 
         return _fold_overlaps(out)
 
+    def _nlp(self, lang: str):
+        """Pipeline spaCy déjà chargé par Presidio (aucun modèle supplémentaire) ; ``None`` s'il n'est pas accessible."""
+        models = getattr(getattr(self._engine, "nlp_engine", None), "nlp", None)
+        return models.get(lang) if isinstance(models, dict) else None
+
+
+
+# --- Faux positifs « personne » dus à la majuscule de début de phrase ---------------------------------------------------
+# « Rédige un e-mail… », « Traduis ce texte », « Corrige… » : le NER (spaCy fr) s'appuie fortement sur la majuscule ; en tête de
+# phrase, elle n'apporte aucune information et un verbe à l'impératif devient « PER ». Plutôt qu'une liste de verbes à exclure
+# (fragile, incomplète, monolingue), on fait une SONDE DE CASSE contextuelle : le premier mot de l'entité, s'il est en tête de
+# phrase, est réanalysé dans sa phrase avec une minuscule initiale. Il n'est retiré que si, sans sa majuscule, il n'appartient
+# plus à aucune entité ET qu'il est un verbe conjugué (lemme différent de la forme) ou un mot-outil, ou que le nom commence
+# juste après lui. Dans le doute (prénom rare, sonde impossible), la détection est conservée : sur-masquer plutôt que fuir.
+# Un vrai prénom (« Ahmed a envoyé… », « Mohamed Alaoui… ») reste une entité après la sonde et reste masqué en entier.
+_SENTENCE_BREAK = ".!?\n:;«»\"“”(•*#>-–—"
+_PROBE_WINDOW = 160
+
+
+def _sentence_initial(text: str, start: int) -> bool:
+    before = text[:start].rstrip(" \t")
+    return not before or before[-1] in _SENTENCE_BREAK
+
+
+def refine_person_spans(text: str, findings: list[Finding], nlp) -> list[Finding]:
+    """Retire de chaque entité « personne » un premier mot de début de phrase qui n'est un nom propre que par sa majuscule."""
+    if nlp is None or not findings:
+        return findings
+    out: list[Finding] = []
+    for f in findings:
+        start = f.start
+        while start < f.end and text[start].isspace():
+            start += 1
+        if not _sentence_initial(text, start) or not text[start : start + 1].isupper():
+            out.append(f)
+            continue
+        token_end = start
+        while token_end < f.end and not text[token_end].isspace() and text[token_end] not in ",;:":
+            token_end += 1
+        stop = min(len(text), start + _PROBE_WINDOW)
+        for mark in ".!?\n":
+            pos = text.find(mark, token_end, stop)
+            if pos != -1:
+                stop = pos + 1
+        probe = text[start].lower() + text[start + 1 : stop]
+        try:
+            doc = nlp(probe)
+        except Exception:  # noqa: BLE001 - sonde impossible : on garde la détection (prudence)
+            out.append(f)
+            continue
+        first = doc[0] if len(doc) else None
+        if first is None or any(ent.start == 0 for ent in doc.ents):
+            out.append(f)  # après la sonde, le mot appartient encore à une entité (« ahmed », « mohamed Alaoui ») : c'est un nom
+            continue
+        rest = token_end
+        while rest < f.end and (text[rest].isspace() or text[rest] in ",;:"):
+            rest += 1
+        has_rest = rest < f.end and sum(c.isalpha() for c in text[rest : f.end]) >= 2
+        word = first.text.casefold()
+        # Verbe CONJUGUÉ (le lemme diffère de la forme : « rédige » -> « rédiger », « traduis » -> « traduire ») ou mot-outil
+        # (liste de mots vides du modèle spaCy). Un prénom inconnu du modèle (« imane », « omar ») n'a pas ces propriétés.
+        grammatical = (first.pos_ in {"VERB", "AUX"} and first.lemma_.casefold() != word) or first.is_stop
+        if not grammatical:
+            out.append(f)
+            continue
+        if has_rest:
+            out.append(Finding(f.kind, rest, f.end, f.field))
+    return out
 
 
 def try_load_presidio() -> PersonDetector | None:
@@ -578,15 +643,22 @@ class OutputGuard(Guard):
         text = str(key)
         return text if re.fullmatch(r"[A-Za-z0-9_]{1,40}", text) else "?"
 
-    def _scan_value(self, value: Any, field: str, key: str | None, known: tuple[str, ...], findings: list[Finding], exempted: list[dict[str, Any]], depth: int = 0) -> Any:
-        """Analyse VALEUR PAR VALEUR (jamais le JSON sérialisé : ni accolades, ni noms de paramètres, ni guillemets)."""
+    def _scan_value(self, value: Any, field: str, key: str | None, known: tuple[str, ...], findings: list[Finding], exempted: list[dict[str, Any]], depth: int = 0,
+                    mask_kinds: frozenset[str] | None = None) -> Any:
+        """Analyse VALEUR PAR VALEUR (jamais le JSON sérialisé : ni accolades, ni noms de paramètres, ni guillemets).
+
+        ``mask_kinds`` : catégories réellement masquées dans la copie nettoyée (toutes si ``None``). Pour les arguments d'un
+        outil, seules les catégories de la politique (secrets, IBAN, cartes…) et le canary sont masquées : un destinataire
+        ou un nom légitimement saisi reste une valeur opérationnelle exacte (il reste signalé dans ``findings``).
+        """
         if depth > 8:
             return value
         if isinstance(value, str):
             fs, ex = self.find_detailed(value, known, skip_person=key in TECHNICAL_FIELDS)
             findings += [Finding(f.kind, f.start, f.end, field) for f in fs]
             exempted += [{"kind": "person", "reason": r, "start": a, "end": b, "field": field} for a, b, r in ex]
-            return self.mask(value, fs) if fs else value
+            masked = [f for f in fs if mask_kinds is None or f.kind in mask_kinds]
+            return self.mask(value, masked) if masked else value
         if isinstance(value, dict):
             out: dict[Any, Any] = {}
             for k, v in value.items():
@@ -594,10 +666,10 @@ class OutputGuard(Guard):
                 kf, _ = self.find_detailed(str(k), (), skip_person=True)  # un secret placé dans un NOM de paramètre est masqué aussi
                 new_key = self.mask(str(k), kf) if kf else k
                 findings += [Finding(f.kind, f.start, f.end, "?") for f in kf]
-                out[new_key] = self._scan_value(v, name, str(k), known, findings, exempted, depth + 1)
+                out[new_key] = self._scan_value(v, name, str(k), known, findings, exempted, depth + 1, mask_kinds)
             return out
         if isinstance(value, (list, tuple)):
-            return [self._scan_value(v, field, key, known, findings, exempted, depth + 1) for v in value]
+            return [self._scan_value(v, field, key, known, findings, exempted, depth + 1, mask_kinds) for v in value]
         if isinstance(value, bool) or value is None:
             return value
         if isinstance(value, (int, float)):
@@ -616,7 +688,9 @@ class OutputGuard(Guard):
         arguments = context.get("arguments")
         if context.get("text") is None and isinstance(arguments, dict):
             findings: list[Finding] = []
-            masked_args = self._scan_value(arguments, "", None, known, findings, exempted)
+            only = context.get("mask_kinds")
+            mask_kinds = frozenset(only) | {"canary"} if only is not None else None
+            masked_args = self._scan_value(arguments, "", None, known, findings, exempted, mask_kinds=mask_kinds)
             findings = sorted(findings, key=lambda f: (f.field, f.start))
             text = json.dumps(arguments, ensure_ascii=False)
             cleaned_text = json.dumps(masked_args, ensure_ascii=False) if findings else text

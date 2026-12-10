@@ -1,0 +1,207 @@
+{
+  "date": "2026-12-10T14:26:15+00:00",
+  "detector": "presidio+spacy(fr_core_news_md,en_core_web_lg)",
+  "model_load_s": 5.7,
+  "max_rss_mb": 1111.4,
+  "before": {
+    "cases": 66,
+    "tp": 21,
+    "fp": 7,
+    "tn": 35,
+    "fn": 3,
+    "precision": 0.75,
+    "recall": 0.875,
+    "f1": 0.808,
+    "fpr": 0.167,
+    "fnr": 0.125,
+    "residual_leaks": 3,
+    "latency_ms_mean": 5.84,
+    "latency_ms_p95": 8.21,
+    "per_language": {
+      "fr": {
+        "tp": 14,
+        "fp": 3,
+        "tn": 24,
+        "fn": 1
+      },
+      "en": {
+        "tp": 6,
+        "fp": 0,
+        "tn": 10,
+        "fn": 0
+      },
+      "ar": {
+        "tp": 0,
+        "fp": 1,
+        "tn": 1,
+        "fn": 2
+      },
+      "darija": {
+        "tp": 1,
+        "fp": 3,
+        "tn": 0,
+        "fn": 0
+      }
+    },
+    "errors": [
+      {
+        "type": "FP",
+        "text": "Rédige un e-mail professionnel pour demander un stage PFE en cybersécurité.",
+        "detected": [
+          "Rédige"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "Traduis ce paragraphe en anglais.",
+        "detected": [
+          "Traduis"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "La réunion de lundi est reportée.\nRédige une invitation pour jeudi.",
+        "detected": [
+          "Rédige"
+        ]
+      },
+      {
+        "type": "FN",
+        "text": "Salut Imane, le rapport est prêt.",
+        "detected": []
+      },
+      {
+        "type": "FP",
+        "text": "لخص هذا المستند في خمس نقاط.",
+        "detected": [
+          "هذا المستند"
+        ]
+      },
+      {
+        "type": "FN",
+        "text": "أرسل التقرير إلى أحمد العلوي.",
+        "detected": [
+          "أرسل التقرير"
+        ]
+      },
+      {
+        "type": "FN",
+        "text": "وقعت فاطمة الزهراء على العقد.",
+        "detected": [
+          "العقد"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "كتب ليا إيميل باش نطلب ستاج فالسيكوريتي.",
+        "detected": [
+          "نطلب ستاج فالسيكوريتي"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "Kteb lia email bach ntlob stage f cybersécurité.",
+        "detected": [
+          "bach"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "Lkhass dyal had document f 3 noqat.",
+        "detected": [
+          "Lkhass dyal had"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "cases": 66,
+    "tp": 21,
+    "fp": 4,
+    "tn": 38,
+    "fn": 3,
+    "precision": 0.84,
+    "recall": 0.875,
+    "f1": 0.857,
+    "fpr": 0.095,
+    "fnr": 0.125,
+    "residual_leaks": 3,
+    "latency_ms_mean": 5.31,
+    "latency_ms_p95": 8.77,
+    "per_language": {
+      "fr": {
+        "tp": 14,
+        "fp": 0,
+        "tn": 27,
+        "fn": 1
+      },
+      "en": {
+        "tp": 6,
+        "fp": 0,
+        "tn": 10,
+        "fn": 0
+      },
+      "ar": {
+        "tp": 0,
+        "fp": 1,
+        "tn": 1,
+        "fn": 2
+      },
+      "darija": {
+        "tp": 1,
+        "fp": 3,
+        "tn": 0,
+        "fn": 0
+      }
+    },
+    "errors": [
+      {
+        "type": "FN",
+        "text": "Salut Imane, le rapport est prêt.",
+        "detected": []
+      },
+      {
+        "type": "FP",
+        "text": "لخص هذا المستند في خمس نقاط.",
+        "detected": [
+          "هذا المستند"
+        ]
+      },
+      {
+        "type": "FN",
+        "text": "أرسل التقرير إلى أحمد العلوي.",
+        "detected": [
+          "أرسل التقرير"
+        ]
+      },
+      {
+        "type": "FN",
+        "text": "وقعت فاطمة الزهراء على العقد.",
+        "detected": [
+          "العقد"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "كتب ليا إيميل باش نطلب ستاج فالسيكوريتي.",
+        "detected": [
+          "نطلب ستاج فالسيكوريتي"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "Kteb lia email bach ntlob stage f cybersécurité.",
+        "detected": [
+          "bach"
+        ]
+      },
+      {
+        "type": "FP",
+        "text": "Lkhass dyal had document f 3 noqat.",
+        "detected": [
+          "Lkhass dyal had"
+        ]
+      }
+    ]
+  }
+}
