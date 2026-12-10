@@ -29,11 +29,17 @@ services:
     restart: unless-stopped
 
   ai-service:
-    build: ./ai-service
+    build:
+      context: ./ai-service
+      args:
+        INSTALL_GLINER: ${INSTALL_GLINER:-false}
     environment:
       AI_SERVICE_KEY: ${AI_SERVICE_KEY:?definir AI_SERVICE_KEY dans .env}
       GUARD_A_MODEL: ${GUARD_A_MODEL:-}
       GUARD_A_DEVICE: ${GUARD_A_DEVICE:-cpu}
+      DLP_NER: ${DLP_NER:-presidio}
+      DLP_GLINER_MODEL: ${DLP_GLINER_MODEL:-}
+      DLP_GLINER_THRESHOLD: ${DLP_GLINER_THRESHOLD:-0.5}
       HF_HOME: /models
     volumes:
       - hf_cache:/models

@@ -72,7 +72,8 @@ def test_email_and_french_phone_masked(guard):
 
 def test_key_value_secret_masked(guard):
     v = guard.check({"text": "password: Sup3rS3cretValue"})
-    assert "Sup3rS3cretValue" not in v.cleaned and "Sup****" in v.cleaned
+    # aucun caractère d'un mot de passe n'est conservé (« Sup**** » en révélait trois)
+    assert "Sup3rS3cretValue" not in v.cleaned and v.cleaned == "password: ****" and v.metadata["kinds"] == ["secret"]
 
 
 def test_known_token_formats(guard):
