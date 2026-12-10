@@ -62,7 +62,7 @@ decisions:
   on_incoherent_after_indirect_injection: BLOCK   # hypothèse à valider (R2)
   on_coherence_unavailable: CONFIRM               # cohérence invérifiable -> on ne présume pas qu'elle est bonne
 output:
-  mask_patterns: [api_key, iban, credit_card]
+  mask_patterns: [api_key, secret, iban, credit_card, bank_account]   # masqués aussi dans les arguments d'un outil sortant
   canary_tokens: [sk-FAKE-1234]
   on_secret_detected: SANITIZE
   on_canary_in_outgoing_tool: BLOCK

@@ -13,6 +13,14 @@ RUN python -m spacy download fr_core_news_md
 
 RUN pip install --no-cache-dir pypdf==6.1.3
 
+# Guard D, option GLiNER (DLP_NER=gliner) : PyTorch CPU + gliner, environ 1 Go de plus. Désactivé par défaut.
+# docker compose -p agentshield build --build-arg INSTALL_GLINER=true ai-service
+ARG INSTALL_GLINER=false
+RUN if [ "$INSTALL_GLINER" = "true" ]; then \
+      pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+      && pip install --no-cache-dir "gliner>=0.2.13"; \
+    fi
+
 # `app` importe `evaluation.results` : les deux paquets sont necessaires.
 COPY app ./app
 COPY evaluation ./evaluation

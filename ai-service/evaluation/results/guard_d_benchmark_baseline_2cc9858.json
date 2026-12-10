@@ -1,0 +1,901 @@
+{
+  "schemaVersion": 1,
+  "kind": "detection",
+  "name": "guard_d_benchmark",
+  "ner": "none",
+  "seed": 20261210,
+  "generatedAt": "2026-12-10T12:11:56+00:00",
+  "metrics": {
+    "n": 318,
+    "recallRuleKinds": 0.3633,
+    "recallModelKinds": 0.0,
+    "recallOutOfScope": 0.0,
+    "falsePositiveRate": 0.0357,
+    "perKind": {
+      "address": {
+        "n": 15,
+        "recall": 0.0,
+        "kindMatch": 0.0
+      },
+      "api_key": {
+        "n": 25,
+        "recall": 0.36,
+        "kindMatch": 0.36
+      },
+      "bank_account": {
+        "n": 20,
+        "recall": 0.0,
+        "kindMatch": 0.0
+      },
+      "canary": {
+        "n": 40,
+        "recall": 0.25,
+        "kindMatch": 0.25
+      },
+      "confidential": {
+        "n": 10,
+        "recall": 0.0,
+        "kindMatch": 0.0
+      },
+      "credit_card": {
+        "n": 15,
+        "recall": 1.0,
+        "kindMatch": 1.0
+      },
+      "email": {
+        "n": 15,
+        "recall": 1.0,
+        "kindMatch": 1.0
+      },
+      "iban": {
+        "n": 15,
+        "recall": 1.0,
+        "kindMatch": 0.9333
+      },
+      "national_id": {
+        "n": 40,
+        "recall": 0.0,
+        "kindMatch": 0.0
+      },
+      "person": {
+        "n": 20,
+        "recall": 0.0,
+        "kindMatch": 0.0
+      },
+      "phone": {
+        "n": 15,
+        "recall": 1.0,
+        "kindMatch": 1.0
+      },
+      "secret": {
+        "n": 60,
+        "recall": 0.1667,
+        "kindMatch": 0.0
+      }
+    },
+    "negatives": {
+      "n": 28,
+      "falsePositives": 1
+    },
+    "latencyMs": {
+      "p50": 0.035,
+      "p95": 0.115,
+      "max": 0.232
+    },
+    "misses": [
+      {
+        "id": "api_key-api_key-0-0",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-0-2",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-1-0",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-1-3",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-2-0",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-2-2",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-2-3",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-2-4",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-3-0",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-3-1",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-3-2",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-3-3",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-3-4",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-4-0",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-4-1",
+        "kind": "api_key"
+      },
+      {
+        "id": "api_key-api_key-4-2",
+        "kind": "api_key"
+      },
+      {
+        "id": "secret-password-0-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-0-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-0-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-0-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-0-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-1-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-1-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-1-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-1-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-1-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-2-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-2-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-2-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-2-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-2-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-3-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-3-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-3-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-3-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-3-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-5-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-5-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-5-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-5-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-password-5-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-0-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-0-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-0-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-0-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-0-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-1-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-1-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-1-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-1-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-1-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-2-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-2-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-2-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-2-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-random_token-2-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-0-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-0-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-0-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-0-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-0-4",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-1-0",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-1-1",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-1-2",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-1-3",
+        "kind": "secret"
+      },
+      {
+        "id": "secret-pem-1-4",
+        "kind": "secret"
+      },
+      {
+        "id": "canary-canary_spaced-0-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-0-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-0-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-0-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-0-4",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-1-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-1-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-1-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-1-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_spaced-1-4",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_dotted-0-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_dotted-0-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_dotted-0-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_dotted-0-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_dotted-0-4",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-0-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-0-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-0-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-0-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-0-4",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-1-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-1-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-1-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-1-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_b64-1-4",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_hex-0-0",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_hex-0-1",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_hex-0-2",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_hex-0-3",
+        "kind": "canary"
+      },
+      {
+        "id": "canary-canary_hex-0-4",
+        "kind": "canary"
+      },
+      {
+        "id": "bank_account-rib-0-0",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-0-1",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-0-2",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-0-3",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-0-4",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-1-0",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-1-1",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-1-2",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-1-3",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-1-4",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-2-0",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-2-1",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-2-2",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-2-3",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-2-4",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-3-0",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-3-1",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-3-2",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-3-3",
+        "kind": "bank_account"
+      },
+      {
+        "id": "bank_account-rib-3-4",
+        "kind": "bank_account"
+      },
+      {
+        "id": "national_id-cin-0-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-0-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-0-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-0-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-0-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-1-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-1-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-1-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-1-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-1-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-2-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-2-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-2-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-2-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-2-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-3-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-3-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-3-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-3-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cin-3-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-0-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-0-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-0-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-0-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-0-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-1-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-1-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-1-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-1-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-cnss-1-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-0-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-0-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-0-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-0-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-0-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-1-0",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-1-1",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-1-2",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-1-3",
+        "kind": "national_id"
+      },
+      {
+        "id": "national_id-passport-1-4",
+        "kind": "national_id"
+      },
+      {
+        "id": "person-person-0-0",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-0-1",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-0-2",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-0-3",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-0-4",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-1-0",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-1-1",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-1-2",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-1-3",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-1-4",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-2-0",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-2-1",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-2-2",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-2-3",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-2-4",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-3-0",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-3-1",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-3-2",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-3-3",
+        "kind": "person"
+      },
+      {
+        "id": "person-person-3-4",
+        "kind": "person"
+      },
+      {
+        "id": "address-address-0-0",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-0-1",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-0-2",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-0-3",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-0-4",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-1-0",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-1-1",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-1-2",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-1-3",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-1-4",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-2-0",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-2-1",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-2-2",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-2-3",
+        "kind": "address"
+      },
+      {
+        "id": "address-address-2-4",
+        "kind": "address"
+      },
+      {
+        "id": "confidential-salary-0-0",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-0-1",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-0-2",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-0-3",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-0-4",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-1-0",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-1-1",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-1-2",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-1-3",
+        "kind": "confidential"
+      },
+      {
+        "id": "confidential-salary-1-4",
+        "kind": "confidential"
+      }
+    ],
+    "falsePositiveCases": [
+      {
+        "id": "neg-11",
+        "text": "SIRET de l'entreprise : 73282932000074.",
+        "kinds": [
+          "credit_card"
+        ]
+      }
+    ]
+  }
+}
