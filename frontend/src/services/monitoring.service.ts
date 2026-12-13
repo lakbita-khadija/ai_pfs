@@ -5,10 +5,13 @@ import { request } from "./http";
 export const monitoringService = {
   list: (q: SecurityEventQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(q.page), size: String(q.size) });
-    for (const key of ["module", "decision", "attackType", "riskLevel"] as const) {
-      if (q[key]) params.set(key, q[key]);
+    for (const key of ["module", "decision", "attackType", "riskLevel", "search", "source", "from", "to"] as const) {
+      const v = q[key];
+      if (v) params.set(key, v);
     }
+    if (q.threatsOnly) params.set("threatsOnly", "true");
     return request<SecurityEventPage>(`/api/security/events?${params.toString()}`, {}, signal);
   },
   get: (id: string, signal?: AbortSignal) => request<SecurityEvent>(`/api/security/events/${encodeURIComponent(id)}`, {}, signal),
+  related: (id: string, signal?: AbortSignal) => request<SecurityEvent[]>(`/api/security/events/${encodeURIComponent(id)}/related`, {}, signal),
 };

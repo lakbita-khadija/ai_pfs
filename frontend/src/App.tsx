@@ -1,17 +1,16 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import LiveSecurityMonitor from "./pages/LiveSecurityMonitor";
-import ThreatMonitoring from "./pages/ThreatMonitoring";
-import ApprovalCenter from "./pages/ApprovalCenter";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
+import { NotFound, RequirePermission } from "./auth/RequirePermission";
 import { MainLayout } from "./components/layout/MainLayout";
-import LiveWorkspace from "./pages/LiveWorkspace";
-import AttackSimulation from "./pages/AttackSimulation";
+import ApprovalCenter from "./pages/ApprovalCenter";
 import AuditTrail from "./pages/AuditTrail";
 import DetectionAnalytics from "./pages/DetectionAnalytics";
+import LiveSecurityMonitor from "./pages/LiveSecurityMonitor";
+import LiveWorkspace from "./pages/LiveWorkspace";
 import Login from "./pages/Login";
 import Overview from "./pages/Overview";
 import Settings from "./pages/Settings";
-
+import ThreatMonitoring from "./pages/ThreatMonitoring";
 
 export default function App() {
   return (
@@ -19,19 +18,19 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
-          <Route index element={<Overview />} />
-          <Route path="lab" element={<AttackSimulation />} />
-          <Route path="monitor" element={<LiveSecurityMonitor />} />
-          <Route path="threats" element={<ThreatMonitoring />} />
-          <Route path="approvals" element={<ApprovalCenter />} />
-          <Route path="audit" element={<AuditTrail />} />
-          <Route path="analytics" element={<DetectionAnalytics />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="workspace" element={<LiveWorkspace />} />
-          {/* L'ancienne page d'aperçu « Security Inspector » (données factices) est retirée : le vrai Security Inspector est dans le Workspace. */}
+          <Route index element={<RequirePermission permission="overview:view"><Overview /></RequirePermission>} />
+          <Route path="overview" element={<Navigate to="/" replace />} />
+          <Route path="workspace" element={<RequirePermission permission="workspace:use"><LiveWorkspace /></RequirePermission>} />
+          <Route path="monitor" element={<RequirePermission permission="events:view"><LiveSecurityMonitor /></RequirePermission>} />
+          <Route path="threats" element={<RequirePermission permission="incidents:view"><ThreatMonitoring /></RequirePermission>} />
+          <Route path="approvals" element={<RequirePermission permission="approvals:view"><ApprovalCenter /></RequirePermission>} />
+          <Route path="audit" element={<RequirePermission permission="audit:view"><AuditTrail /></RequirePermission>} />
+          <Route path="analytics" element={<RequirePermission permission="analytics:view"><DetectionAnalytics /></RequirePermission>} />
+          <Route path="settings" element={<RequirePermission permission="settings:view"><Settings /></RequirePermission>} />
+          {/* Redirections d'anciennes adresses. Le laboratoire de simulation est retiré : /lab affiche « Page introuvable ». */}
           <Route path="inspector" element={<Navigate to="/workspace" replace />} />
-          <Route path="incidents" element={<Navigate to="/threats" replace />} />
-          <Route path="*" element={<p>Page introuvable.</p>} />
+          <Route path="incidents" element={<Navigate to="/threats?tab=incidents" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
     </Routes>

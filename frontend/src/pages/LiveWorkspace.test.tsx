@@ -149,7 +149,7 @@ describe("AI Agent Workspace", () => {
     await user.type(screen.getByRole("searchbox", { name: "Rechercher une conversation" }), "page");
     expect(screen.queryByRole("button", { name: "Résumé des mails" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Test d'une page web" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Archiver Test d'une page web" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer Test d'une page web" }));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE" && c.url.endsWith("/c2"))).toBe(true));
   });
@@ -157,7 +157,7 @@ describe("AI Agent Workspace", () => {
   it("le composer reste hors du fil défilant et le Workspace occupe le cadre", async () => {
     const { container } = renderApp("/workspace", base());
     await screen.findByRole("textbox", { name: "Message" });
-    expect(container.querySelector(".as-shell")).toHaveClass("as-full");
+    expect(container.querySelector(".ds-shell")).toHaveClass("as-full");
     expect(container.querySelector(".ws-messages")?.contains(container.querySelector(".ws-composer"))).toBe(false);
   });
 

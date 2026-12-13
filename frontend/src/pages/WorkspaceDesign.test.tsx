@@ -85,7 +85,7 @@ describe("Nouvelle interface du chat", () => {
   it("analyste : la carte d'approbation s'affiche mais sans boutons de décision", async () => {
     renderApp("/workspace", routes([SEND_RUN]));
     const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un email" });
-    expect(within(card).getByText("Soumise à un approbateur")).toBeInTheDocument();
+    expect(within(card).getByText("En attente d'approbation")).toBeInTheDocument(); // état réel, lu via l'API du demandeur
     expect(within(card).queryByRole("button", { name: /Approuver/ })).not.toBeInTheDocument();
     expect(within(card).getByText(/rôle APPROVER ou ADMIN/)).toBeInTheDocument();
   });

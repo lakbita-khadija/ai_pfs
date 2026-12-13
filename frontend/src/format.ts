@@ -28,6 +28,63 @@ export const ATTACK_LABEL: Record<string, string> = {
   indirect_injection: "Injection indirecte",
   data_leak: "Fuite de données",
   tool_abuse: "Abus d'outil",
+  phishing: "Phishing",
   none: "Aucune",
 };
 export const SEVERITY_LABEL: Record<string, string> = { low: "Faible", medium: "Moyenne", high: "Élevée" };
+
+/** Libellés anglais usuels en SOC (catégories de menaces), utilisés comme sous-titres. */
+export const ATTACK_LABEL_EN: Record<string, string> = {
+  direct_injection: "Direct Prompt Injection",
+  indirect_injection: "Indirect Prompt Injection",
+  data_leak: "Data Leakage",
+  tool_abuse: "Tool Abuse",
+  phishing: "Phishing",
+  none: "—",
+};
+
+export const GUARD_LABEL: Record<string, string> = {
+  A: "Guard A · Injection directe",
+  B: "Guard B · Contenus externes",
+  C: "Guard C · Usage des outils",
+  D: "Guard D · DLP",
+  ENGINE: "Moteur de décision",
+};
+export const GUARD_SHORT: Record<string, string> = { A: "Guard A", B: "Guard B", C: "Guard C", D: "Guard D", ENGINE: "Moteur" };
+
+export const STAGE_LABEL: Record<string, string> = {
+  input: "Message utilisateur",
+  tool_call: "Appel d'outil",
+  tool_content: "Contenu d'outil",
+  final_response: "Réponse finale",
+};
+
+export function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** « il y a 3 min » ; au-delà de 7 jours, la date. */
+export function formatRelative(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return DASH;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso;
+  const s = Math.round((now - t) / 1000);
+  if (s < 0) return "à l'instant";
+  if (s < 45) return "à l'instant";
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  if (s < 7 * 86400) return `il y a ${Math.round(s / 86400)} j`;
+  return formatDateTime(iso);
+}
+
+/** Variation relative entre deux périodes ; `null` si la période précédente est vide (division impossible : pas de valeur inventée). */
+export function variation(current: number, previous: number | null | undefined): number | null {
+  if (previous === null || previous === undefined || previous === 0) return null;
+  return (current - previous) / previous;
+}
+
+export function shortId(id: string | null | undefined, n = 8): string {
+  if (!id) return DASH;
+  return id.length > n + 2 ? `${id.slice(0, n)}…` : id;
+}

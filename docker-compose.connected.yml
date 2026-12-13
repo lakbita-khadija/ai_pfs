@@ -11,7 +11,7 @@ services:
       AGENT_SEND_ALLOWLIST: ${AGENT_SEND_ALLOWLIST:-}             # adresses/domaines autorisés en envoi réel (vide = tous, après approbation)
       AGENT_PHISHING_GUARD: ${AGENT_PHISHING_GUARD:-on}
       AGENT_WEB_HOSTS: ${AGENT_WEB_HOSTS:-}
-      APPROVAL_TTL_S: ${APPROVAL_TTL_S:-1800}
+      APPROVAL_TTL_S: ${APPROVAL_TTL_S:-1920}            # > APPROVAL_TTL du backend (30 min) : le backend expire toujours en premier
       GOOGLE_TOKEN_FILE: /run/agentshield/google/token.json
     volumes:
       # Produit par scripts/google_oauth_setup.py ; dossier ignoré par Git, monté en lecture seule.

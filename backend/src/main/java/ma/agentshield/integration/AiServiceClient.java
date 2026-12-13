@@ -116,6 +116,32 @@ public class AiServiceClient {
         }
     }
 
+    /**
+     * Controle (Guard C + D + moteur) d'une action structuree issue d'un bloc de redaction, SANS execution. Reponse :
+     * {@code decision} BLOCK ou CONFIRM et, pour CONFIRM, l'action suspendue {@code pending} (parametres exacts).
+     * @throws ActionRejectedException parametres refuses (422)
+     * @throws AiServiceException toute autre erreur
+     */
+    public com.fasterxml.jackson.databind.JsonNode prepareAction(String tool, java.util.Map<String, Object> arguments, String correlationId) {
+        try {
+            return post("/internal/actions/prepare", java.util.Map.of("tool", tool, "arguments", arguments, "correlationId", correlationId),
+                    com.fasterxml.jackson.databind.JsonNode.class, correlationId);
+        } catch (AiServiceException e) {
+            if (e.getCause() instanceof org.springframework.web.client.HttpClientErrorException.UnprocessableEntity) {
+                throw new ActionRejectedException("Destinataire, objet ou contenu invalide.");
+            }
+            throw e;
+        }
+    }
+
+    /** Titre court genere par le LLM a partir d'un texte DEJA filtre par le DLP ; {@code null} si refuse ou indisponible. */
+    public String generateTitle(String safeText, String correlationId) {
+        var node = post("/internal/titles", java.util.Map.of("text", safeText, "correlationId", correlationId),
+                com.fasterxml.jackson.databind.JsonNode.class, correlationId);
+        String title = node.path("title").isTextual() ? node.path("title").asText().strip() : "";
+        return title.isEmpty() || title.length() > 60 ? null : title;
+    }
+
     /** Full internal response; callers must project safe fields before exposing it. */
     public com.fasterxml.jackson.databind.JsonNode runWorkspace(AgentRunRequest request, String correlationId) {
         return post("/internal/agent/run", request, com.fasterxml.jackson.databind.JsonNode.class, correlationId);

@@ -1,6 +1,8 @@
 package ma.agentshield.approvals;
 
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,9 +32,21 @@ public class ApprovalController {
     @GetMapping
     @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
     public ApprovalPageView list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status, @RequestParam(required = false) String search,
+            @RequestParam(required = false) String tool, @RequestParam(required = false) String execution) {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagination invalide.");
+        }
+        if ((search != null && search.length() > 100) || (tool != null && !tool.isEmpty() && !tool.matches("[a-z_]{1,60}"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtres invalides.");
+        }
+        ExecutionStatus executionFilter = null;
+        if (execution != null && !execution.isEmpty()) {
+            try {
+                executionFilter = ExecutionStatus.valueOf(execution);
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut d'execution invalide.");
+            }
         }
         ApprovalStatus wanted = null;
         if (status != null && !status.isEmpty()) {
@@ -42,7 +56,23 @@ public class ApprovalController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut invalide.");
             }
         }
-        return reads.list(wanted, page, size);
+        return reads.list(wanted, page, size, search, tool, executionFilter);
+    }
+
+    /** Compteurs de l'Approval Center : statut EFFECTIF (une demande en attente expiree compte comme EXPIRED) et execution reelle. */
+    @GetMapping("/stats")
+    @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
+    public Map<String, Object> stats() {
+        return reads.stats();
+    }
+
+    /** Historique d'une demande : creation, decision, execution (journal d'audit et horodatages de la demande). */
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
+    public List<Map<String, Object>> history(@PathVariable String id) {
+        UUID uuid = parse(id);
+        reads.find(uuid).orElseThrow(ApprovalController::notFound);
+        return reads.history(uuid);
     }
 
     @GetMapping("/{id}")

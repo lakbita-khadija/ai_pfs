@@ -1,23 +1,105 @@
-import { LogOut } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { ChevronDown, ChevronRight, LogOut, Menu, Settings, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { NAV_ITEMS } from "./navigation";
+import { ROLE_LABEL, can } from "../../permissions";
+import { servicesService } from "../../services/api";
+import type { ServicesHealth } from "../../types";
+import { currentItem } from "./navigation";
 
-/** En-tête : section courante, identité (venant de /api/auth/me) et déconnexion. */
-export function Header() {
+type Health = { state: "up" | "degraded" | "down" | "unknown"; label: string };
+
+/** État global réel (GET /api/system/services, rafraîchi toutes les 60 s). En cas d'échec : « inconnu », jamais « opérationnel ». */
+function useHealth(): Health {
+  const [health, setHealth] = useState<Health>({ state: "unknown", label: "Vérification des services…" });
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () =>
+      servicesService.get(controller.signal).then(
+        (h: ServicesHealth) => {
+          const states = (h.services ?? []).map((s) => s.status);
+          if (states.length === 0) return setHealth({ state: "unknown", label: "État des services inconnu" });
+          if (states.includes("DOWN")) return setHealth({ state: "down", label: "Service indisponible" });
+          if (states.includes("DEGRADED") || h.ai?.simulated) return setHealth({ state: "degraded", label: h.ai?.simulated ? "Mode simulé" : "Service dégradé" });
+          setHealth({ state: "up", label: "Services opérationnels" });
+        },
+        () => !controller.signal.aborted && setHealth({ state: "unknown", label: "État des services inconnu" }),
+      );
+    void load();
+    const t = window.setInterval(load, 60000);
+    return () => {
+      controller.abort();
+      window.clearInterval(t);
+    };
+  }, []);
+  return health;
+}
+
+export function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const current = NAV_ITEMS.find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to)));
+  const item = currentItem(pathname);
+  const health = useHealth();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const role = String(user?.role ?? "").toUpperCase();
   return (
-    <header className="as-header flex h-14 items-center justify-between gap-4 border-b border-line bg-surface px-4">
-      <p className="m-0 text-sm text-muted">{current?.label ?? "AgentShield AI"}</p>
-      <div className="flex items-center gap-3 text-sm">
-        <span aria-hidden="true" title={user?.username} style={{background:"var(--ws-avatar-bg, #e2d5ee)",color:"var(--primary)",borderRadius:"50%",width:30,height:30,display:"grid",placeItems:"center",fontWeight:700}}>{user?.username.slice(0,2).toUpperCase()}</span>
-        <button type="button" onClick={() => void logout()} className="inline-flex items-center gap-1">
-          <LogOut aria-hidden="true" size={14} />
-          Déconnexion
-        </button>
+    <header className="ds-topbar">
+      <button type="button" className="ds-btn ghost icon ds-menu-btn" onClick={onOpenNav} aria-label="Ouvrir le menu" aria-controls="ds-sidebar">
+        <Menu size={18} aria-hidden="true" />
+      </button>
+      <div className="ds-crumbs">
+        <span>{item ? item.group.charAt(0) + item.group.slice(1).toLowerCase() : "AgentShield AI"}</span>
+        {item && <ChevronRight size={13} aria-hidden="true" />}
+        {item && <strong aria-current="page">{item.label}</strong>}
       </div>
+      <div className="ds-topbar-spacer" />
+      <Link to="/settings?tab=ai" className="ds-health-pill" title={health.label} aria-label={`État de la plateforme : ${health.label}`}>
+        <span className={`ds-state ${health.state}`}><span className="ds-dot" aria-hidden="true" /></span>
+        <span className="txt">{health.label}</span>
+      </Link>
+      {user && (
+        <div className="ds-user" ref={menuRef}>
+          <button type="button" className="ds-user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`Menu utilisateur ${user.username}`}>
+            <span className="ds-avatar" aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</span>
+            <span className="ds-user-meta">
+              <strong>{user.username}</strong>
+              <small>{ROLE_LABEL[role] ?? user.role}</small>
+            </span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          {open && (
+            <div className="ds-menu" role="menu" aria-label="Compte">
+              <div className="ds-menu-head">
+                <strong>{user.username}</strong>
+                <small>{ROLE_LABEL[role] ?? user.role}{user.email ? ` · ${user.email}` : ""}</small>
+              </div>
+              {can(user, "settings:view") && (
+                <>
+                  <Link role="menuitem" to="/settings?tab=profile" onClick={() => setOpen(false)}><UserRound size={15} aria-hidden="true" />Mon profil</Link>
+                  <Link role="menuitem" to="/settings?tab=integrations" onClick={() => setOpen(false)}><Settings size={15} aria-hidden="true" />Intégrations et préférences</Link>
+                </>
+              )}
+              <button type="button" role="menuitem" className="danger" onClick={() => { setOpen(false); void logout(); }}>
+                <LogOut size={15} aria-hidden="true" />Déconnexion
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

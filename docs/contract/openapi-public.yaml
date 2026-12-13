@@ -124,10 +124,13 @@ paths:
         - { $ref: "#/components/parameters/Size" }
         - { name: module, in: query, schema: { $ref: "#/components/schemas/GuardModule" } }
         - { name: decision, in: query, schema: { $ref: "#/components/schemas/Decision" } }
-        - { name: attackType, in: query, schema: { $ref: "#/components/schemas/AttackType" } }
+        - { name: attackType, in: query, schema: { $ref: "#/components/schemas/EventCategory" } }
         - { name: riskLevel, in: query, schema: { $ref: "#/components/schemas/RiskLevel" } }
         - { name: from, in: query, description: Borne basse (incluse), schema: { type: string, format: date-time } }
         - { name: to, in: query, description: Borne haute (exclue), schema: { type: string, format: date-time } }
+        - { name: search, in: query, description: "Recherche (identifiant, correlation, outil, code de raison, categorie)", schema: { type: string, maxLength: 200 } }
+        - { name: source, in: query, schema: { enum: [live, simulation, all] } }
+        - { name: threatsOnly, in: query, description: "true : categorie d'attaque renseignee uniquement", schema: { type: boolean } }
       responses:
         "200":
           description: Page d'evenements, du plus recent au plus ancien.
@@ -403,6 +406,299 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/dashboard/summary:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSummary
+      summary: Agregations du centre de pilotage (periode, KPI, series, repartitions)
+      description: |
+        Calcule EN BASE sur les verdicts persistes. Requete analysee = identifiant de correlation distinct ; decision finale = la plus
+        severe de ses verdicts. Evenements du banc de simulation exclus par defaut. `previous` : meme duree juste avant la periode
+        (`available: false` si aucune donnee n'existe avant). `definitions` explique chaque KPI.
+      x-roles: [ANALYST, APPROVER, ADMIN]
+      parameters:
+        - { name: range, in: query, schema: { enum: [24h, 7d, 30d, custom], default: 7d } }
+        - { name: from, in: query, description: "Requis si range=custom", schema: { type: string, format: date-time } }
+        - { name: to, in: query, description: "Requis si range=custom (366 jours au plus)", schema: { type: string, format: date-time } }
+        - { name: tz, in: query, description: "Fuseau IANA des intervalles (defaut UTC)", schema: { type: string } }
+        - { name: includeSimulations, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Agregations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/security/events/{id}/related:
+    get:
+      tags: [security]
+      operationId: getRelatedSecurityEvents
+      summary: Verdicts de la meme requete (meme identifiant de correlation)
+      x-roles: [ANALYST, APPROVER, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Verdicts associes, ordre chronologique (sans extrait).
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SecurityEvent" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/incidents:
+    get:
+      tags: [incidents]
+      operationId: listIncidents
+      summary: Incidents (une detection n'est pas un incident)
+      x-roles: [ANALYST, APPROVER, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/IncidentStatus" } }
+      responses:
+        "200":
+          description: Page d'incidents et compteurs par statut.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncidentPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [incidents]
+      operationId: openIncident
+      summary: Ouvrir un incident a partir d'un evenement de securite
+      x-roles: [ANALYST, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId]
+              properties:
+                eventId: { type: string, format: uuid }
+                title: { type: string, maxLength: 200 }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        "201":
+          description: Incident cree.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/incidents/{id}:
+    get:
+      tags: [incidents]
+      operationId: getIncident
+      summary: Detail d'un incident et sa chronologie
+      x-roles: [ANALYST, APPROVER, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Incident.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/incidents/{id}/status:
+    post:
+      tags: [incidents]
+      operationId: changeIncidentStatus
+      summary: Changer le statut (OPEN, INVESTIGATING, RESOLVED, CLOSED)
+      description: "Transitions autorisees : voir IncidentController.TRANSITIONS ; 409 sinon. Jamais de suppression."
+      x-roles: [ANALYST, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: "#/components/schemas/IncidentStatus" }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        "200":
+          description: Incident mis a jour.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/incidents/{id}/notes:
+    post:
+      tags: [incidents]
+      operationId: addIncidentNote
+      summary: Ajouter une note (masquee, rendue comme texte)
+      x-roles: [ANALYST, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Incident mis a jour.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/approvals/stats:
+    get:
+      tags: [approvals]
+      operationId: getApprovalStats
+      summary: Compteurs par statut effectif et par resultat d'execution
+      x-roles: [APPROVER, ADMIN]
+      responses:
+        "200":
+          description: Compteurs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalStats" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/approvals/{id}/history:
+    get:
+      tags: [approvals]
+      operationId: getApprovalHistory
+      summary: Chronologie d'une demande (creation, decision, execution reelle)
+      x-roles: [APPROVER, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Etapes, ordre chronologique.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    timestamp: { type: string, format: date-time }
+                    action: { type: string }
+                    actor: { type: [string, "null"] }
+                    outcome: { enum: [SUCCESS, FAILURE, DENIED] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/audit/log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      summary: Journal d'audit des actions (lecture seule, pagination serveur)
+      description: Table en ajout seul (declencheur en base) ; aucun endpoint de modification ou de suppression.
+      x-roles: [ANALYST, ADMIN]
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: actor, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: action, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: outcome, in: query, schema: { enum: [SUCCESS, FAILURE, DENIED] } }
+        - { name: decision, in: query, schema: { $ref: "#/components/schemas/Decision" } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Page d'entrees du journal et valeurs de filtres disponibles.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditLogPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/audit/log/export:
+    get:
+      tags: [audit]
+      operationId: exportAuditLog
+      summary: Export CSV du journal d'audit (ADMIN, masque, 10 000 lignes au plus)
+      description: L'export lui-meme est trace dans le journal (AUDIT_EXPORTED).
+      x-roles: [ADMIN]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: actor, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: action, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: outcome, in: query, schema: { enum: [SUCCESS, FAILURE, DENIED] } }
+        - { name: decision, in: query, schema: { $ref: "#/components/schemas/Decision" } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Fichier CSV.
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/system/integrations:
+    get:
+      tags: [system]
+      operationId: getIntegrations
+      summary: Etat des integrations Google (sans appel a Google, sans secret)
+      description: "NOT_VERIFIED tant qu'aucune verification n'a reussi : un service n'est jamais annonce connecte sur sa seule configuration."
+      x-roles: [ANALYST, APPROVER, ADMIN]
+      responses:
+        "200":
+          description: Etat des integrations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Integrations" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/system/integrations/check:
+    post:
+      tags: [system]
+      operationId: checkIntegrations
+      summary: Verifier reellement la connexion (un appel Google en lecture par service active)
+      x-roles: [ANALYST, ADMIN]
+      responses:
+        "200":
+          description: Resultat de la verification.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Integrations" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { description: Service IA indisponible. }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -497,6 +793,14 @@ components:
         username: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         email: { type: [string, "null"] }
+        permissions:
+          type: array
+          description: |
+            Pages et actions autorisees pour ce role (source unique : `ma.agentshield.auth.Permissions`). Confort d'affichage :
+            chaque endpoint controle lui-meme le role (`x-roles`).
+          items:
+            enum: ["overview:view", "workspace:use", "events:view", "incidents:view", "incidents:manage", "approvals:view",
+                   "approvals:decide", "audit:view", "audit:export", "analytics:view", "settings:view", "integrations:check"]
 
     Decision:
       type: string
@@ -505,6 +809,11 @@ components:
     AttackType:
       type: string
       enum: [direct_injection, indirect_injection, data_leak, tool_abuse, none]
+
+    EventCategory:
+      type: string
+      description: "Catégorie d'un événement ou d'un incident : les valeurs de `AttackType` (contrat Verdict v1.0, inchangé) plus `phishing`, émis par le détecteur de phishing du Guard B."
+      enum: [direct_injection, indirect_injection, data_leak, tool_abuse, phishing, none]
 
     RiskLevel:
       type: string
@@ -563,7 +872,7 @@ components:
           additionalProperties: { type: integer, minimum: 0 }
         byCategory:
           type: object
-          propertyNames: { $ref: "#/components/schemas/AttackType" }
+          propertyNames: { $ref: "#/components/schemas/EventCategory" }
           additionalProperties: { type: integer, minimum: 0 }
         bySeverity:
           type: object
@@ -582,7 +891,7 @@ components:
         timestamp: { type: string, format: date-time }
         module: { type: string }
         decision: { $ref: "#/components/schemas/Decision" }
-        attackType: { $ref: "#/components/schemas/AttackType" }
+        attackType: { $ref: "#/components/schemas/EventCategory" }
         summary: { type: string }
 
     SecurityEvent:
@@ -592,7 +901,7 @@ components:
         id: { type: string }
         timestamp: { type: string, format: date-time }
         module: { $ref: "#/components/schemas/GuardModule" }
-        attackType: { $ref: "#/components/schemas/AttackType" }
+        attackType: { $ref: "#/components/schemas/EventCategory" }
         score: { type: number, minimum: 0, maximum: 1 }
         riskLevel: { $ref: "#/components/schemas/RiskLevel" }
         decision: { $ref: "#/components/schemas/Decision" }
@@ -603,6 +912,10 @@ components:
         excerpt:
           type: [string, "null"]
           description: Extrait du contenu analyse, **toujours masque** (NF01). Absent de la liste, present dans le detail.
+        stage: { type: [string, "null"], enum: [input, tool_call, tool_content, final_response, null] }
+        latencyMs: { type: [number, "null"], description: "Latence MESUREE par le guard ; null si non mesuree (jamais estimee)." }
+        reasonCode: { type: [string, "null"], description: "Code de raison stable de l'explication (ex. B_PHISHING_WARNING)." }
+        source: { enum: [live, simulation], description: "live : usage reel ; simulation : banc de test interne." }
 
     SecurityEventPage:
       allOf:
@@ -822,3 +1135,148 @@ components:
               name: { type: string }
               status: { $ref: "#/components/schemas/ServiceState" }
               detail: { type: [string, "null"] }
+
+    DashboardSummary:
+      type: object
+      required: [period, kpis, previous, timeline, decisions, byGuard, byCategory, byRisk, recent, approvals, definitions]
+      properties:
+        period:
+          type: object
+          properties:
+            range: { type: string }
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            bucket: { enum: [hour, day] }
+            timezone: { type: string }
+            includeSimulations: { type: boolean }
+        generatedAt: { type: string, format: date-time }
+        kpis:
+          type: object
+          properties:
+            analyzedRequests: { type: integer }
+            threats: { type: integer }
+            blocked: { type: integer }
+            sanitized: { type: integer }
+            confirm: { type: integer }
+            allowed: { type: integer }
+            suspiciousEmails: { type: integer }
+            pendingApprovals: { type: integer }
+            openIncidents: { type: integer }
+        previous: { type: object, additionalProperties: true }
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              bucket: { type: string, format: date-time }
+              requests: { type: integer }
+              threats: { type: integer }
+              blocked: { type: integer }
+              sanitized: { type: integer }
+        decisions: { type: object, additionalProperties: { type: integer } }
+        byGuard: { type: object, additionalProperties: { type: object, additionalProperties: { type: integer } } }
+        byCategory: { type: object, additionalProperties: { type: integer } }
+        byRisk: { type: object, additionalProperties: { type: integer } }
+        latency: { type: object, additionalProperties: { type: object } }
+        reasonCodes: { type: object, additionalProperties: { type: array, items: { type: object } } }
+        recent: { type: array, items: { type: object } }
+        approvals: { type: object }
+        definitions: { type: object, additionalProperties: { type: string } }
+
+    IncidentStatus:
+      type: string
+      enum: [OPEN, INVESTIGATING, RESOLVED, CLOSED]
+
+    Incident:
+      type: object
+      required: [id, title, severity, status, category, createdAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        severity: { $ref: "#/components/schemas/RiskLevel" }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        category: { $ref: "#/components/schemas/EventCategory" }
+        eventId: { type: [string, "null"] }
+        correlationId: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
+        createdBy: { type: [string, "null"] }
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { enum: [NOTE, STATUS] }
+              fromStatus: { type: [string, "null"] }
+              toStatus: { type: [string, "null"] }
+              body: { type: [string, "null"] }
+              author: { type: [string, "null"] }
+              timestamp: { type: string, format: date-time }
+
+    IncidentPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          required: [items, counts]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+            counts: { type: object, additionalProperties: { type: integer } }
+
+    ApprovalStats:
+      type: object
+      properties:
+        byStatus: { type: object, additionalProperties: { type: integer } }
+        byExecution: { type: object, additionalProperties: { type: integer } }
+        total: { type: integer }
+
+    AuditLogEntry:
+      type: object
+      required: [id, timestamp, actor, action, outcome]
+      properties:
+        id: { type: string }
+        timestamp: { type: string, format: date-time }
+        actor: { type: string }
+        role: { type: [string, "null"] }
+        action: { type: string }
+        resourceType: { type: [string, "null"] }
+        resourceId: { type: [string, "null"] }
+        outcome: { enum: [SUCCESS, FAILURE, DENIED] }
+        decision: { type: [string, "null"] }
+        module: { type: [string, "null"] }
+        correlationId: { type: [string, "null"] }
+        details: { type: [object, "null"], description: "Valeurs simples masquees (jamais de contenu de message ni de secret)." }
+
+    AuditLogPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/AuditLogEntry" } }
+            facets:
+              type: object
+              properties:
+                actions: { type: array, items: { type: string } }
+                actors: { type: array, items: { type: string } }
+
+    Integrations:
+      type: object
+      required: [realTools, items, restrictions]
+      properties:
+        realTools: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { enum: [gmail, drive, calendar] }
+              label: { type: string }
+              enabled: { type: boolean }
+              status: { enum: [CONNECTED, NOT_VERIFIED, NOT_CONFIGURED, ERROR] }
+              credentials: { enum: [present, missing, invalid, null] }
+              scopes: { type: array, items: { type: string } }
+              detail: { type: [string, "null"] }
+              checkedAt: { type: [string, "null"] }
+              latencyMs: { type: [number, "null"] }
+        restrictions: { type: object, additionalProperties: true }

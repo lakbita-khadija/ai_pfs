@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatMessage } from "./ChatMessage";
-import { DraftBlock, sendRequest } from "./DraftBlock";
+import { DraftBlock } from "./DraftBlock";
 import { actionsSummary } from "./RunDetails";
 import type { Composition, RunResult } from "./types";
 
@@ -42,7 +42,7 @@ describe("Bloc de rédaction", () => {
     await user.clear(screen.getByRole("textbox", { name: "Contenu" }));
     await user.type(screen.getByRole("textbox", { name: "Contenu" }), "Disponible en janvier.");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith("Candidature PFE", "Disponible en janvier."));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("Candidature PFE", "Disponible en janvier.", "rh@entreprise.ma"));
     expect(onRequestSend).not.toHaveBeenCalled(); // une modification ne déclenche aucun envoi
   });
 
@@ -65,18 +65,44 @@ describe("Bloc de rédaction", () => {
     expect(await screen.findByText("Copié")).toBeInTheDocument();
   });
 
-  it("Envoyer n'apparaît que pour un e-mail au destinataire connu et passe par l'agent (Guards + approbation)", async () => {
+  it("Envoyer : seulement pour un e-mail, désactivé tant que le destinataire est absent ou invalide, jamais un destinataire inventé", async () => {
     const user = userEvent.setup();
-    const onRequestSend = vi.fn();
-    const { rerender } = render(<DraftBlock composition={{ ...EMAIL, to: undefined }} onRequestSend={onRequestSend} />);
+    const onRequestSend = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(<DraftBlock composition={{ kind: "compte_rendu", subject: "Réunion", body: "Points" }} onRequestSend={onRequestSend} />);
     expect(screen.queryByRole("button", { name: /Envoyer/ })).not.toBeInTheDocument();
-    rerender(<DraftBlock composition={{ kind: "compte_rendu", subject: "Réunion", body: "Points" }} onRequestSend={onRequestSend} />);
-    expect(screen.queryByRole("button", { name: /Envoyer/ })).not.toBeInTheDocument();
-    rerender(<DraftBlock composition={EMAIL} onRequestSend={onRequestSend} />);
+    rerender(<DraftBlock composition={{ ...EMAIL, to: undefined }} onRequestSend={onRequestSend} />);
+    const to = screen.getByPlaceholderText("Saisissez l'adresse du destinataire");
+    expect(to).toHaveValue(""); // aucun destinataire proposé par l'IA
+    expect(screen.getByRole("button", { name: /Envoyer/ })).toBeDisabled();
+    await user.type(to, "s***@example.com");
+    expect(screen.getByRole("button", { name: /Envoyer/ })).toBeDisabled(); // adresse masquée : jamais utilisable
+    expect(screen.getByText("Adresse e-mail invalide.")).toBeInTheDocument();
+    await user.clear(to);
+    await user.type(to, "rh@entreprise.ma");
     await user.click(screen.getByRole("button", { name: /Envoyer/ }));
-    expect(onRequestSend).toHaveBeenCalledWith(sendRequest(EMAIL));
-    expect(sendRequest(EMAIL)).toMatch(/^Envoie un e-mail à rh@entreprise\.ma avec pour objet Candidature PFE et pour contenu Bonjour,/);
-    expect(screen.getByRole("button", { name: /Envoi demandé/ })).toBeDisabled(); // pas de double demande
+    expect(onRequestSend).toHaveBeenCalledWith("rh@entreprise.ma"); // paramètres structurés, jamais une phrase réinterprétée
+  });
+
+  it("le statut affiché est l'état réel du backend : en attente, refusé, envoyé, bloqué", () => {
+    const { rerender } = render(<DraftBlock composition={{ ...EMAIL, send: { status: "PENDING_APPROVAL", approvalId: "a1" } }} onRequestSend={vi.fn()} />);
+    expect(screen.getAllByText("En attente d'approbation")[0]).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Envoyer/ })).not.toBeInTheDocument(); // pas de double demande
+    rerender(<DraftBlock composition={{ ...EMAIL, send: { status: "REJECTED", approvalId: "a1" } }} onRequestSend={vi.fn()} />);
+    expect(screen.getByText("Refusé")).toBeInTheDocument();
+    expect(screen.queryByText(/En attente/)).not.toBeInTheDocument(); // « Envoi demandé » ne reste jamais affiché après un refus
+    rerender(<DraftBlock composition={{ ...EMAIL, send: { status: "SENT", approvalId: "a1" } }} onSave={vi.fn()} onRequestSend={vi.fn()} />);
+    expect(screen.getByText("Envoyé")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Modifier le contenu rédigé" })).not.toBeInTheDocument();
+    rerender(<DraftBlock composition={{ ...EMAIL, send: { status: "BLOCKED" } }} onRequestSend={vi.fn()} />);
+    expect(screen.getByText("Bloqué par la sécurité")).toBeInTheDocument();
+  });
+
+  it("un compte rendu est rendu en Markdown (gras, listes) et un e-mail reste en texte brut", () => {
+    const { container, rerender } = render(<DraftBlock composition={{ kind: "compte_rendu", body: "**Problème constaté**\n\n- Point A\n- Point B" }} />);
+    expect(container.querySelector("strong")?.textContent).toBe("Problème constaté");
+    expect(container.textContent).not.toContain("**");
+    rerender(<DraftBlock composition={{ ...EMAIL, body: "**pas de gras**" }} />);
+    expect(container.textContent).toContain("**pas de gras**");
   });
 
   it("le contenu rédigé est rendu comme texte brut", () => {

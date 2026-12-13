@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-DEFAULT_TTL_S = 1800
+DEFAULT_TTL_S = 1920  # 30 min côté backend (APPROVAL_TTL) + 2 min de marge : le backend expire toujours en premier
 MAX_PENDING = 500
 
 

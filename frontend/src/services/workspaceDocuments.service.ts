@@ -32,6 +32,11 @@ export const workspaceDocuments = {
     return upload<WorkspaceDocument>(`${BASE}/${conversation}/documents`, form);
   },
   remove: (conversation: string, id: string) => request<void>(`${BASE}/${conversation}/documents/${id}`, { method: "DELETE" }),
-  editComposition: (conversation: string, run: string, subject: string, body: string) =>
-    request<{ composition: Composition }>(`${BASE}/${conversation}/runs/${run}/composition`, { method: "PUT", json: { subject, body } }),
+  editComposition: (conversation: string, run: string, subject: string, body: string, to?: string, version?: number) =>
+    request<{ composition: Composition }>(`${BASE}/${conversation}/runs/${run}/composition`, { method: "PUT", json: { subject, body, to, version } }),
+  /** Demande d'envoi : contrôles de sécurité sur les paramètres exacts, puis approbation humaine (jamais un envoi direct). */
+  sendComposition: (conversation: string, run: string, to: string, version?: number) =>
+    request<{ composition: Composition }>(`${BASE}/${conversation}/runs/${run}/composition/send`, { method: "POST", json: { to, version } }),
+  /** État réel d'une demande d'approbation pour son demandeur (tous rôles). */
+  approval: (id: string, signal?: AbortSignal) => request<import("../types").Approval>(`/api/workspace/approvals/${id}`, {}, signal),
 };

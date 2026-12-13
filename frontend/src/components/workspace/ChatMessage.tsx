@@ -30,9 +30,9 @@ interface Props {
   /** Place la demande dans la zone de saisie pour la modifier avant de la renvoyer. */
   onEditMessage?: (message: string) => void;
   /** Enregistre la modification d'un bloc de rédaction (aucun envoi). */
-  onSaveComposition?: (runId: string, subject: string, body: string) => Promise<Composition>;
-  /** Prépare l'envoi d'un e-mail rédigé via l'agent (Guards puis approbation). */
-  onSend?: (text: string) => void;
+  onSaveComposition?: (runId: string, subject: string, body: string, to?: string) => Promise<Composition>;
+  /** Demande d'envoi d'un e-mail rédigé : paramètres exacts contrôlés par les Guards, puis approbation humaine. */
+  onSendComposition?: (runId: string, to: string) => Promise<Composition>;
   busy?: boolean;
 }
 
@@ -41,7 +41,7 @@ interface Props {
  *  1. réponse de l'agent ; 2. bloc de rédaction ; 3. carte d'approbation (si une action attend) ;
  *  4. justification de sécurité (BLOCK uniquement ; SANITIZE : une ligne discrète) ; 5. actions et contrôles, repliés.
  */
-export function ChatMessage({ run, selected, onInspect, onRegenerate, onEditMessage, onSaveComposition, onSend, busy = false }: Props) {
+export function ChatMessage({ run, selected, onInspect, onRegenerate, onEditMessage, onSaveComposition, onSendComposition, busy = false }: Props) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const result = run.result;
@@ -98,8 +98,8 @@ export function ChatMessage({ run, selected, onInspect, onRegenerate, onEditMess
             {composition && (
               <DraftBlock
                 composition={composition}
-                onSave={onSaveComposition ? (s, b) => onSaveComposition(run.id, s, b) : undefined}
-                onRequestSend={onSend} sendDisabled={busy}
+                onSave={onSaveComposition ? (s, b, to) => onSaveComposition(run.id, s, b, to) : undefined}
+                onRequestSend={onSendComposition ? (to) => onSendComposition(run.id, to) : undefined} sendDisabled={busy}
               />
             )}
             {pendingApproval && result.pendingAction && <ApprovalCard action={result.pendingAction} />}

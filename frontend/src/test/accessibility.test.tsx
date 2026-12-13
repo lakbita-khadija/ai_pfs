@@ -1,13 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { TableScroll } from "../components/ui/TableScroll";
+import { TableWrap } from "../components/ds";
 import { render } from "@testing-library/react";
 import { renderApp } from "./utils";
 
 describe("Accessibilité et responsive (AS-S4-026)", () => {
-  it("TableScroll expose une région nommée, focusable au clavier, qui contient la table", () => {
+  it("TableWrap expose une région nommée, focusable au clavier, qui contient la table", () => {
     render(
-      <TableScroll label="Exemple">
+      <TableWrap label="Exemple">
         <table>
           <tbody>
             <tr>
@@ -15,7 +15,7 @@ describe("Accessibilité et responsive (AS-S4-026)", () => {
             </tr>
           </tbody>
         </table>
-      </TableScroll>,
+      </TableWrap>,
     );
     const region = screen.getByRole("region", { name: "Exemple" });
     expect(region).toHaveAttribute("tabindex", "0");

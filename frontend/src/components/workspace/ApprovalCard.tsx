@@ -1,11 +1,12 @@
 import { CalendarPlus, Check, ExternalLink, FileUp, Forward, Mail, PenLine, ShieldCheck, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { APPROVAL_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, canApprove, decisionErrorMessage, useApprovalsVersion } from "../../approvals/approvalsStore";
+import { APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, canApprove, decisionErrorMessage, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
 import { SEVERITY_LABEL, formatDateTime } from "../../format";
 import { useAsync } from "../../hooks";
 import { approvalsService } from "../../services/approvals.service";
+import { workspaceDocuments } from "../../services/workspaceDocuments.service";
 import type { Approval } from "../../types";
 import type { PendingAction } from "./types";
 
@@ -32,17 +33,20 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
   const user = useOptionalUser();
   const approver = canApprove(user);
   const version = useApprovalsVersion();
+  // Approbateur : vue de l'Approval Center. Demandeur (tous rôles) : sa propre demande, en lecture seule. Même source de vérité.
   const { state, reload } = useAsync(
-    (signal) => (approver ? approvalsService.get(action.approvalId, signal) : Promise.resolve(null)),
+    (signal) => (approver ? approvalsService.get(action.approvalId, signal) : workspaceDocuments.approval(action.approvalId, signal)),
     [action.approvalId, approver, version],
   );
-  useEffect(() => {
-    if (!approver) return;
-    const timer = window.setInterval(reload, 15000);
-    return () => window.clearInterval(timer);
-  }, [approver, reload]);
   const approval: Approval | null = state.status === "ready" ? state.data : null;
   const status = approval?.status ?? "PENDING";
+  const execution = approval?.executionStatus;
+  const live = status === "PENDING" || (status === "APPROVED" && (execution === "NOT_STARTED" || execution === "EXECUTING"));
+  useEffect(() => {
+    if (!live) return; // état final : plus de relecture
+    const timer = window.setInterval(reload, 5000);
+    return () => window.clearInterval(timer);
+  }, [live, reload]);
   const Icon = ICON[action.tool] ?? ShieldCheck;
   const label = TOOL_ACTION_LABEL[action.tool] ?? action.tool;
   const app = TOOL_APP[action.tool];
@@ -56,7 +60,7 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
           <strong>{status === "PENDING" ? "Action à approuver" : "Décision enregistrée"} : {label}</strong>
           <small>Action sensible{app ? ` · ${app}` : ""}{action.riskLevel ? ` · risque ${(SEVERITY_LABEL[action.riskLevel] ?? action.riskLevel).toLowerCase()}` : ""}</small>
         </div>
-        <span className={`ws-pill ws-pill-${status.toLowerCase()}`}>{approver ? APPROVAL_STATUS_LABEL[status] ?? status : "Soumise à un approbateur"}</span>
+        <span className={`ws-pill ws-pill-${status.toLowerCase()}`}>{APPROVAL_STATUS_LABEL[status] ?? status}</span>
       </header>
 
       {approval?.parameters && Object.keys(approval.parameters).length > 0 && (
@@ -85,7 +89,12 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
         <p className="ws-approval-note">Seul un approbateur (rôle APPROVER ou ADMIN) peut approuver ou refuser cette action. Elle reste suspendue d'ici là.</p>
       ) : null}
 
-      {status === "APPROVED" && <p className="ws-approval-note">Approbation enregistrée. Ce statut ne confirme pas le succès de l’exécution.</p>}
+      {status === "APPROVED" && execution && (
+        <p className={`ws-approval-exec is-${execution.toLowerCase()}`} role="status">
+          {EXECUTION_STATUS_LABEL[execution] ?? execution}{approval?.executedAt ? ` · ${formatDateTime(approval.executedAt)}` : ""}
+        </p>
+      )}
+      {status === "APPROVED" && !execution && <p className="ws-approval-note">Approbation enregistrée. Ce statut ne confirme pas le succès de l’exécution.</p>}
       {approval?.decidedBy && (
         <p className="ws-muted ws-approval-note">Décidée par {approval.decidedBy}{approval.decidedAt ? ` le ${formatDateTime(approval.decidedAt)}` : ""}.</p>
       )}

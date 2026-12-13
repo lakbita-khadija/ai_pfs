@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import ma.agentshield.auditlog.AuditLogService;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
@@ -33,19 +35,28 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final UserAccountRepository users;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+    private final AuditLogService audit;
 
     public AuthController(AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository, UserAccountRepository users) {
+            SecurityContextRepository securityContextRepository, UserAccountRepository users, AuditLogService audit) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.users = users;
+        this.audit = audit;
     }
 
     @PostMapping("/login")
     public SessionUser login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
             HttpServletResponse response) {
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
+        } catch (AuthenticationException e) {
+            // Echec : le compte vise n'est journalise que s'il existe (jamais la saisie brute, qui peut etre un mot de passe).
+            audit.record(AuditLogService.Entry.of(body.username(), "AUTH_LOGIN", "FAILURE").resource("session", null));
+            throw e;
+        }
 
         // Nouvelle session apres authentification : empeche la fixation de session.
         HttpSession previous = request.getSession(false);
@@ -58,12 +69,16 @@ public class AuthController {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+        audit.record(AuditLogService.Entry.of(authentication.getName(), "AUTH_LOGIN", "SUCCESS").resource("session", null));
         return toSessionUser(authentication.getName());
     }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+        if (authentication != null) {
+            audit.record(AuditLogService.Entry.of(authentication.getName(), "AUTH_LOGOUT", "SUCCESS").resource("session", null));
+        }
         logoutHandler.logout(request, response, authentication);
     }
 

@@ -8,6 +8,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces";
 import "./styles.css";
 import "./theme.css";
+import "./styles/ds.css";
 
 
 applyTheme(loadTheme());

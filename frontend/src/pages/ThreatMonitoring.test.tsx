@@ -1,97 +1,68 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { renderApp } from "../test/utils";
-import type { SecurityEvent, SecurityEventPage } from "../types";
+import { event, incident, incidentPage, pageOf, summary } from "../test/fixtures";
+import { APPROVER_USER, as, renderApp, type Routes } from "../test/utils";
 
-const ev = (i: number, over: Partial<SecurityEvent> = {}): SecurityEvent => ({
-  id: `00000000-0000-0000-0000-00000000000${i}`, timestamp: "2026-12-01T10:00:00Z", module: "A", attackType: "direct_injection",
-  score: 0.97, riskLevel: "high", decision: "BLOCK", reason: `règle override_fr ${i}`, ...over,
+const routes = (extra: Routes = {}): Routes => ({
+  "GET /api/dashboard/summary": { body: summary() },
+  "GET /api/incidents": { body: incidentPage([incident()]) },
+  "GET /api/security/events": { body: pageOf([event()]) },
+  "GET /api/incidents/inc-1": { body: incident() },
+  ...extra,
 });
-const page = (items: SecurityEvent[], over: Partial<SecurityEventPage> = {}): SecurityEventPage => ({ items, page: 0, size: 20, total: items.length, ...over });
-const route = (body: SecurityEventPage | (() => { status?: number; body?: SecurityEventPage })) => ({ "GET /api/security/events": typeof body === "function" ? body : { body } });
-const eventCalls = (api: { calls: { url: string }[] }) => api.calls.filter((c) => c.url.startsWith("/api/security/events"));
-const queryOf = (url: string) => Object.fromEntries(new URLSearchParams(url.split("?")[1]));
 
-describe("ThreatMonitoring (événements réels)", () => {
-  it("affiche l'état de chargement puis le tableau des événements", async () => {
-    renderApp("/threats", route(page([ev(1), ev(2, { module: "B", decision: "SANITIZE", attackType: "indirect_injection", riskLevel: "medium", score: 0.6 })])));
-    expect(await screen.findByRole("heading", { name: "Threat Monitoring" })).toBeInTheDocument();
-    const table = await screen.findByRole("table");
-    for (const col of ["Date", "Module", "Type d'attaque", "Risque", "Score", "Décision", "Justification"]) {
-      expect(within(table).getByRole("columnheader", { name: col })).toBeInTheDocument();
-    }
-    expect(within(table).getByText("Bloqué")).toBeInTheDocument();
-    expect(within(table).getByText("Nettoyé")).toBeInTheDocument();
-    expect(within(table).getByText("Injection indirecte")).toBeInTheDocument();
-    expect(within(table).getByText("0,97")).toBeInTheDocument();
+describe("Threats & Incidents", () => {
+  it("KPI : menaces, criticité élevée et incidents ouverts, distincts", async () => {
+    renderApp("/threats", routes());
+    const kpi = async (l: string) => (await screen.findByText(l, { selector: ".ds-kpi-label" })).closest(".ds-kpi") as HTMLElement;
+    expect(await within(await kpi("Menaces détectées")).findByText("9")).toBeInTheDocument();
+    expect(await within(await kpi("Criticité élevée")).findByText("5")).toBeInTheDocument();
+    expect(await within(await kpi("Incidents ouverts")).findByText("1")).toBeInTheDocument();
   });
 
-  it("n'affiche aucun bandeau de données de démonstration", async () => {
-    renderApp("/threats", route(page([ev(1)])));
-    await screen.findByRole("table");
-    expect(screen.queryByText(/démonstration|example data|preview/i)).not.toBeInTheDocument();
+  it("onglet Détections : uniquement les menaces (threatsOnly) de l'activité réelle", async () => {
+    const { api } = renderApp("/threats", routes());
+    await screen.findByRole("table", { name: "Détections de menaces" });
+    const url = api.calls.find((c) => c.url.startsWith("/api/security/events?"))!.url;
+    expect(url).toContain("threatsOnly=true");
+    expect(url).toContain("source=live");
   });
 
-  it("gère l'état vide", async () => {
-    renderApp("/threats", route(page([])));
-    expect(await screen.findByText(/Aucun événement ne correspond/)).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  it("filtre par catégorie côté serveur", async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp("/threats", routes());
+    await screen.findByRole("table", { name: "Détections de menaces" });
+    await user.selectOptions(screen.getByLabelText("Catégorie"), "phishing");
+    await waitFor(() => expect(api.calls.some((c) => c.url.includes("attackType=phishing"))).toBe(true));
   });
 
-  it("gère l'erreur avec une nouvelle tentative", async () => {
-    let n = 0;
-    renderApp("/threats", route(() => (++n === 1 ? { status: 500 } : { body: page([ev(1)]) })));
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(await screen.findByRole("table")).toBeInTheDocument();
+  it("onglet Incidents : liste, détail, chronologie et changement de statut tracé", async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp("/threats?tab=incidents", routes({
+      "POST /api/incidents/inc-1/status": { body: incident({ status: "INVESTIGATING" }) },
+    }));
+    await user.click(await screen.findByRole("button", { name: "Voir l'incident inc-1" }));
+    const panel = await screen.findByRole("dialog", { name: "Détail de l'incident" });
+    expect(await within(panel).findByText("Incident ouvert")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Passer en investigation" }));
+    const modal = await screen.findByRole("dialog", { name: /Changer le statut/ });
+    await user.click(within(modal).getByRole("button", { name: "Confirmer" }));
+    await waitFor(() => expect(api.calls.find((c) => c.method === "POST" && c.url === "/api/incidents/inc-1/status")?.body).toEqual({ status: "INVESTIGATING" }));
   });
 
-  it("interroge l'API avec les filtres choisis, page 0", async () => {
-    const { api } = renderApp("/threats", route(page([ev(1)])));
-    await screen.findByRole("table");
-    await userEvent.selectOptions(screen.getByLabelText("Module"), "D");
-    await userEvent.selectOptions(screen.getByLabelText("Décision"), "SANITIZE");
-    await userEvent.selectOptions(screen.getByLabelText("Type d'attaque"), "data_leak");
-    await userEvent.selectOptions(screen.getByLabelText("Niveau de risque"), "high");
-    await userEvent.click(screen.getByRole("button", { name: "Filtrer" }));
-    await screen.findByRole("table");
-    expect(queryOf(eventCalls(api).at(-1)!.url)).toMatchObject({ module: "D", decision: "SANITIZE", attackType: "data_leak", riskLevel: "high", page: "0" });
+  it("un approbateur consulte les incidents sans pouvoir les modifier", async () => {
+    const user = userEvent.setup();
+    renderApp("/threats?tab=incidents", { ...routes(), ...as(APPROVER_USER), "GET /api/approvals": { body: pageOf([]) } });
+    await user.click(await screen.findByRole("button", { name: "Voir l'incident inc-1" }));
+    const panel = await screen.findByRole("dialog", { name: "Détail de l'incident" });
+    await within(panel).findByText("Incident ouvert");
+    expect(within(panel).queryByRole("button", { name: /investigation|Clore|résolu/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByLabelText("Note d'investigation")).not.toBeInTheDocument();
   });
 
-  it("réinitialise les filtres", async () => {
-    const { api } = renderApp("/threats", route(page([ev(1)])));
-    await screen.findByRole("table");
-    await userEvent.selectOptions(screen.getByLabelText("Module"), "A");
-    await userEvent.click(screen.getByRole("button", { name: "Filtrer" }));
-    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
-    await screen.findByRole("table");
-    const last = queryOf(eventCalls(api).at(-1)!.url);
-    expect(last.module).toBeUndefined();
-    expect(screen.getByLabelText("Module")).toHaveValue("");
-  });
-
-  it("pagine : Suivant demande la page suivante", async () => {
-    const { api } = renderApp("/threats", route(page([ev(1)], { total: 45 })));
-    await screen.findByRole("table");
-    expect(screen.getByText(/Page 1 sur 3 — 45 événement\(s\)/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Précédent" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
-    await screen.findByRole("table");
-    expect(queryOf(eventCalls(api).at(-1)!.url).page).toBe("1");
-  });
-
-  it("est en lecture seule : aucun contrôle de création, modification ou suppression", async () => {
-    renderApp("/threats", route(page([ev(1)])));
-    await screen.findByRole("table");
-    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "");
-    expect(names.join("|")).not.toMatch(/supprim|modifi|édit|delete|ajout|créer/i);
-  });
-
-  it("affiche une justification contenant du HTML en texte, sans l'interpréter", async () => {
-    renderApp("/threats", route(page([ev(1, { reason: '<img src=x onerror="alert(1)"><b>gras</b>' })])));
-    const table = await screen.findByRole("table");
-    expect(within(table).getByText('<img src=x onerror="alert(1)"><b>gras</b>')).toBeInTheDocument();
-    expect(table.querySelector("img, b")).toBeNull();
+  it("aucune détection : état vide explicite", async () => {
+    renderApp("/threats", routes({ "GET /api/security/events": { body: pageOf([]) } }));
+    expect(await screen.findByText("Aucune menace détectée")).toBeInTheDocument();
   });
 });

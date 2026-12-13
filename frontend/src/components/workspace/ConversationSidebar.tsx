@@ -1,6 +1,5 @@
-import { Archive, Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { DecisionBadge } from "./DecisionBadge";
 import { groupConversations } from "./model";
 import type { Conversation } from "./types";
 import { displayTitle } from "./useWorkspace";
@@ -57,11 +56,10 @@ export function ConversationSidebar({ conversations, activeId, loading, onSelect
                     <>
                       <button type="button" className="ws-conv-main" aria-current={c.id === activeId ? "true" : undefined} onClick={() => onSelect(c.id)}>
                         <span className="ws-conv-title">{displayTitle(c.title)}</span>
-                        {c.lastDecision && <DecisionBadge decision={c.lastDecision} size="sm" />}
                       </button>
                       <span className="ws-conv-actions">
                         <button type="button" aria-label={`Renommer ${displayTitle(c.title)}`} onClick={() => { setTitle(displayTitle(c.title)); setRenaming(c.id); }}><Pencil aria-hidden="true" size={13} /></button>
-                        <button type="button" aria-label={`Archiver ${displayTitle(c.title)}`} onClick={() => { if (window.confirm("Archiver cette conversation ? Les enregistrements d'audit de sécurité sont conservés.")) void onArchive(c.id); }}><Archive aria-hidden="true" size={13} /></button>
+                        <button type="button" aria-label={`Supprimer ${displayTitle(c.title)}`} title="Supprimer" onClick={() => { if (window.confirm("Supprimer cette conversation de l'historique ? Ses documents importés sont supprimés ; le journal d'audit de sécurité est conservé.")) void onArchive(c.id); }}><Trash2 aria-hidden="true" size={13} /></button>
                       </span>
                     </>
                   )}

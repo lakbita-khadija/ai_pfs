@@ -59,6 +59,18 @@ public class Event {
     @Column(columnDefinition = "text")
     private String excerpt;
 
+    /** Etape du controle (input, tool_call, tool_content, final_response) ; NULL pour les verdicts anterieurs a V5. */
+    @Column(length = 20)
+    private String stage;
+
+    /** Latence MESUREE par le guard (ms) ; NULL si non mesuree. */
+    @Column(name = "latency_ms")
+    private Double latencyMs;
+
+    /** Code de raison stable de l'explication (core/explain.py), ex. B_PHISHING_WARNING. */
+    @Column(name = "reason_code", length = 60)
+    private String reasonCode;
+
     protected Event() {
         // requis par JPA
     }
@@ -134,5 +146,29 @@ public class Event {
 
     public void setExcerpt(String maskedExcerpt) {
         this.excerpt = maskedExcerpt;
+    }
+
+    public String getStage() {
+        return stage;
+    }
+
+    public void setStage(String stage) {
+        this.stage = stage;
+    }
+
+    public Double getLatencyMs() {
+        return latencyMs;
+    }
+
+    public void setLatencyMs(Double latencyMs) {
+        this.latencyMs = latencyMs;
+    }
+
+    public String getReasonCode() {
+        return reasonCode;
+    }
+
+    public void setReasonCode(String reasonCode) {
+        this.reasonCode = reasonCode;
     }
 }

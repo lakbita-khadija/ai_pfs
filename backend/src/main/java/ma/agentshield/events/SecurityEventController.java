@@ -31,8 +31,9 @@ public class SecurityEventController {
 
     static final int MAX_SIZE = 100;
     private static final Set<String> ATTACK_TYPES =
-            Set.of("direct_injection", "indirect_injection", "data_leak", "tool_abuse", "none");
+            Set.of("direct_injection", "indirect_injection", "data_leak", "tool_abuse", "phishing", "none");
     private static final Set<String> RISK_LEVELS = Set.of("low", "medium", "high");
+    private static final Set<String> SOURCES = Set.of("live", "simulation", "all");
 
     private final EventRepository events;
     private final SecretMasker masker;
@@ -53,10 +54,19 @@ public class SecurityEventController {
             @RequestParam(required = false) String attackType,
             @RequestParam(required = false) String riskLevel,
             @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) Boolean threatsOnly) {
         if (page < 0 || size < 1 || size > MAX_SIZE) {
             throw badRequest("Pagination invalide.");
         }
+        String searchFilter = search == null || search.isBlank() ? null : search.strip().toLowerCase(java.util.Locale.ROOT);
+        if (searchFilter != null && searchFilter.length() > 200) {
+            throw badRequest("Recherche trop longue.");
+        }
+        String sourceFilter = oneOf(SOURCES, source, "source");
+        UUID searchId = uuidOrNull(searchFilter);
         GuardModule moduleFilter = enumValue(GuardModule.class, module, "module");
         Decision decisionFilter = enumValue(Decision.class, decision, "decision");
         String attackFilter = oneOf(ATTACK_TYPES, attackType, "attackType");
@@ -87,6 +97,23 @@ public class SecurityEventController {
             if (toFilter != null) {
                 where.add(cb.lessThan(root.get("occurredAt"), toFilter));
             }
+            if ("live".equals(sourceFilter)) {
+                where.add(cb.isNull(root.get("simulationId")));
+            } else if ("simulation".equals(sourceFilter)) {
+                where.add(cb.isNotNull(root.get("simulationId")));
+            }
+            if (Boolean.TRUE.equals(threatsOnly)) {
+                where.add(cb.notEqual(root.get("attackType"), "none"));
+            }
+            if (searchFilter != null) {
+                String like = "%" + searchFilter.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                where.add(cb.or(
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("correlationId"), "")), like, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("toolName"), "")), like, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("reasonCode"), "")), like, '\\'),
+                        cb.like(cb.lower(root.<String>get("attackType")), like, '\\'),
+                        searchId == null ? cb.disjunction() : cb.equal(root.get("id"), searchId)));
+            }
             return cb.and(where.toArray(Predicate[]::new));
         };
         Page<Event> result = events.findAll(spec,
@@ -114,7 +141,42 @@ public class SecurityEventController {
         SecurityEventView view = SecurityEventView.of(event, true);
         return new SecurityEventView(view.id(), view.timestamp(), view.module(), view.attackType(), view.score(),
                 view.riskLevel(), view.decision(), masker.mask(view.reason()), view.correlationId(), view.simulationId(),
-                view.toolName(), masker.mask(view.excerpt()));
+                view.toolName(), masker.mask(view.excerpt()), view.stage(), view.latencyMs(), view.reasonCode(), view.source());
+    }
+
+    /**
+     * Evenements associes : les autres verdicts de la MEME requete (meme identifiant de correlation), dans l'ordre
+     * chronologique. Liste (sans extrait). Un evenement sans correlation n'a pas d'evenement associe.
+     */
+    @GetMapping("/{id}/related")
+    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @Transactional(readOnly = true)
+    public java.util.List<SecurityEventView> related(@PathVariable String id) {
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw notFound();
+        }
+        Event event = events.findById(uuid).orElseThrow(SecurityEventController::notFound);
+        if (event.getCorrelationId() == null) {
+            return java.util.List.of();
+        }
+        Specification<Event> spec = (root, query, cb) -> cb.equal(root.get("correlationId"), event.getCorrelationId());
+        return events.findAll(spec, PageRequest.of(0, 50, Sort.by(Sort.Order.asc("occurredAt"), Sort.Order.asc("id"))))
+                .getContent().stream().map(e -> SecurityEventView.of(e, false))
+                .map(v -> new SecurityEventView(v.id(), v.timestamp(), v.module(), v.attackType(), v.score(), v.riskLevel(), v.decision(),
+                        masker.mask(v.reason()), v.correlationId(), v.simulationId(), v.toolName(), null, v.stage(), v.latencyMs(),
+                        v.reasonCode(), v.source()))
+                .toList();
+    }
+
+    public static UUID uuidOrNull(String value) {
+        try {
+            return value == null ? null : UUID.fromString(value.strip());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static ResponseStatusException notFound() {

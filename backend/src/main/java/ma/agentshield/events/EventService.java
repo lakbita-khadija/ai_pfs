@@ -21,8 +21,9 @@ public class EventService {
     static final int MAX_REASON = 1000;
     static final int MAX_EXCERPT = 500;
     private static final Set<String> ATTACK_TYPES =
-            Set.of("direct_injection", "indirect_injection", "data_leak", "tool_abuse", "none");
+            Set.of("direct_injection", "indirect_injection", "data_leak", "tool_abuse", "phishing", "none");
     private static final Set<String> RISK_LEVELS = Set.of("low", "medium", "high");
+    public static final Set<String> STAGES = Set.of("input", "tool_call", "tool_content", "final_response");
 
     private final EventRepository events;
     private final SecretMasker masker;
@@ -53,6 +54,12 @@ public class EventService {
         Event row = new Event(module, attackType, decision, riskLevel, score, reason);
         row.setSimulationId(simulationId);
         row.setCorrelationId(correlationId);
+        if (event.stage() != null && STAGES.contains(event.stage())) {
+            row.setStage(event.stage());
+        }
+        if (event.latencyMs() != null && Double.isFinite(event.latencyMs()) && event.latencyMs() >= 0) {
+            row.setLatencyMs(event.latencyMs());
+        }
         // Jamais le contenu brut : l'extrait ne reprend que la raison masquee du guard.
         row.setExcerpt(truncate(masker.mask(v != null && v.reason() != null ? v.reason() : event.reason()), MAX_EXCERPT));
         return Optional.of(events.save(row));

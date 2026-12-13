@@ -42,3 +42,7 @@ export function renderApp(path: string, routes: Routes, { loggedIn = true }: { l
   );
   return { api, ...utils };
 }
+
+export const APPROVER_USER: SessionUser = { username: "valideur", role: "APPROVER", email: "valideur@exemple.test" };
+export const ADMIN_USER: SessionUser = { username: "admin", role: "ADMIN", email: "admin@exemple.test" };
+export const as = (u: SessionUser) => ({ "GET /api/auth/me": { body: u } });

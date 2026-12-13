@@ -1,13 +1,18 @@
-import type { Approval, ApprovalPage, ApprovalStatus } from "../types";
+import type { Approval, ApprovalHistoryEntry, ApprovalPage, ApprovalStats, ApprovalStatus } from "../types";
 import { request } from "./http";
 
 /** Approval Center : validation humaine des actions CONFIRM (contrat : /api/approvals). Réservé aux rôles APPROVER et ADMIN. */
 export const approvalsService = {
-  list: (q: { status: ApprovalStatus | ""; page: number; size: number }, signal?: AbortSignal) => {
+  list: (q: { status: ApprovalStatus | ""; page: number; size: number; search?: string; tool?: string; execution?: string }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(q.page), size: String(q.size) });
     if (q.status) params.set("status", q.status);
+    if (q.search) params.set("search", q.search);
+    if (q.tool) params.set("tool", q.tool);
+    if (q.execution) params.set("execution", q.execution);
     return request<ApprovalPage>(`/api/approvals?${params.toString()}`, {}, signal);
   },
+  stats: (signal?: AbortSignal) => request<ApprovalStats>("/api/approvals/stats", {}, signal),
+  history: (id: string, signal?: AbortSignal) => request<ApprovalHistoryEntry[]>(`/api/approvals/${encodeURIComponent(id)}/history`, {}, signal),
   get: (id: string, signal?: AbortSignal) => request<Approval>(`/api/approvals/${encodeURIComponent(id)}`, {}, signal),
   revise: (id: string, parametersHash: string, subject: string, body: string) =>
     request<Approval>(`/api/approvals/${encodeURIComponent(id)}/revise`, { method: "POST", json: { parametersHash, subject, body } }),

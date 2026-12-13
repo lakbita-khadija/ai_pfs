@@ -41,7 +41,7 @@ export const RISK_LABEL: Record<string, string> = { low: "faible", medium: "moye
 /** Statut d'exécution réel d'une action CONFIRM : suspendue, puis exécutée seulement après approbation (Approval Center). */
 export const HALT_REASON: Record<string, string> = {
   input_blocked: "La demande a été interrompue par le Guard A avant tout appel au modèle ou aux outils.",
-  awaiting_confirmation: "L'action exige une confirmation et n'a pas pu être suspendue pour validation : elle n'a pas été exécutée.",
+  awaiting_confirmation: "L'action exigeait une validation humaine qui n'a pas pu être demandée : elle n'a pas été exécutée et rien n'attend.",
   max_steps: "L'agent a atteint son nombre maximal d'étapes.",
   llm_error: "Le modèle de langage n'a pas répondu correctement.",
 };
@@ -160,7 +160,7 @@ export function securityNotices(result: RunResult): Notice[] {
   if (result.pendingAction?.approvalId) {
     notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: `Validation humaine requise : ${result.pendingAction.tool}`, detail: AWAITING_APPROVAL });
   } else if (result.halted === "awaiting_confirmation" || (result.finalDecision === "CONFIRM" && result.halted !== "input_blocked")) {
-    notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: "Action refusée : confirmation requise", detail: "Cette action ne pouvait pas être mise en attente de validation (lecture douteuse ou demande refusée). Elle n'a pas été exécutée et aucune approbation n'est en attente." });
+    notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: "Action refusée : confirmation requise", detail: "L'action n'a pas été exécutée et aucune approbation n'est en attente : la cible était manquante ou la lecture a été jugée douteuse. Précisez la cible (destinataire complet, fichier, date) ; pour un e-mail rédigé, utilisez le bouton Envoyer du brouillon." });
   }
   return notices;
 }

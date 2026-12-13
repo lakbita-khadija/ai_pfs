@@ -57,7 +57,7 @@ export default function LiveWorkspace() {
         )}
         <ChatPanel
           runs={ws.runs} selectedId={ws.selectedId} hasConversation={!!ws.activeId} onSuggest={(t) => fill(t)}
-          onSend={(t) => void ws.send(t)} sending={ws.sending} onSaveComposition={ws.editComposition}
+          onSend={(t) => void ws.send(t)} sending={ws.sending} onSaveComposition={ws.editComposition} onSendComposition={ws.sendComposition}
           onInspect={(id) => { ws.setSelectedId(id); setInspectorOpen(true); setListOpen(false); }}
         />
         <ChatComposer

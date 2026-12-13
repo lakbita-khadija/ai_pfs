@@ -1,0 +1,30 @@
+import type { SessionUser } from "./types";
+
+/**
+ * Permissions d'interface. Source de vérité : `SessionUser.permissions` renvoyé par le backend (ma.agentshield.auth.Permissions).
+ * La table ci-dessous n'est qu'un repli pour une session ancienne qui ne les fournirait pas ; elle reproduit exactement la règle
+ * du backend. Masquer une page ou un bouton est un confort : chaque endpoint contrôle lui-même le rôle.
+ */
+export type Permission =
+  | "overview:view" | "workspace:use" | "events:view" | "incidents:view" | "incidents:manage" | "approvals:view"
+  | "approvals:decide" | "audit:view" | "audit:export" | "analytics:view" | "settings:view" | "integrations:check";
+
+const COMMON: Permission[] = ["overview:view", "workspace:use", "events:view", "incidents:view", "analytics:view", "settings:view"];
+export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
+  ANALYST: [...COMMON, "incidents:manage", "audit:view", "integrations:check"],
+  APPROVER: [...COMMON, "approvals:view", "approvals:decide"],
+  ADMIN: [...COMMON, "incidents:manage", "approvals:view", "approvals:decide", "audit:view", "audit:export", "integrations:check"],
+};
+
+export function permissionsOf(user: SessionUser | null | undefined): Set<Permission> {
+  if (!user) return new Set();
+  if (Array.isArray(user.permissions)) return new Set(user.permissions as Permission[]);
+  const role = String(user.role ?? "").toUpperCase().replace(/^ROLE_/, "");
+  return new Set(ROLE_PERMISSIONS[role] ?? []);
+}
+
+export function can(user: SessionUser | null | undefined, permission: Permission): boolean {
+  return permissionsOf(user).has(permission);
+}
+
+export const ROLE_LABEL: Record<string, string> = { ANALYST: "Analyste sécurité", APPROVER: "Approbateur", ADMIN: "Administrateur" };

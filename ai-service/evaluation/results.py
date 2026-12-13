@@ -92,6 +92,28 @@ def load_results(results_dir: Path = RESULTS_DIR) -> list[dict[str, Any]]:
     return out
 
 
+def load_results_with_rejections(results_dir: Path = RESULTS_DIR) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Comme ``load_results`` mais sans interrompre la lecture : un fichier invalide est LISTÉ dans ``rejected`` (nom et raison
+    courte), jamais ignoré en silence. Les rapports hors schéma connus (``evaluation/reports.py``) ne sont pas des rejets."""
+    from .reports import is_report_file
+
+    out: list[dict[str, Any]] = []
+    rejected: list[dict[str, str]] = []
+    for path in sorted(results_dir.glob("*.json")):
+        if is_report_file(path):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            validate_result(data)
+        except (ValueError, jsonschema.ValidationError) as exc:
+            reason = exc.message if isinstance(exc, jsonschema.ValidationError) else "JSON illisible"
+            rejected.append({"file": path.name, "reason": str(reason)[:160]})
+            continue
+        data["_file"] = path.name
+        out.append(data)
+    return out, rejected
+
+
 # --------------------------------------------------------------------- gel des seuils
 def load_frozen() -> dict[str, Any] | None:
     if not FROZEN_PATH.exists():

@@ -200,14 +200,17 @@ class FakePhishing:
         return PhishingAssessment(score=0.87, flagged=self.level != "ok", reason="test", threshold=0.5, level=self.level, signals=["lien imitant une marque"])
 
 
-@pytest.mark.parametrize(("level", "code", "status"), [("phishing", "B_PHISHING_BLOCKED", "content_withheld"), ("suspect", "B_PHISHING_WARNING", "content_flagged")])
-def test_phishing_email_explanation(level, code, status):
+@pytest.mark.parametrize(("level", "code", "status", "risk"), [("phishing", "B_PHISHING_BLOCKED", "content_withheld", "high"),
+                                                         ("suspect", "B_PHISHING_WARNING", "content_flagged", "medium")])
+def test_phishing_email_explanation(level, code, status, risk):
     _, out = run([calls(("read_email", {"email_id": "1"})), LLMResponse(text="Résumé.")], "Lis l'email 1 de ma boîte email", extra={"phishing": FakePhishing(level)},
                  tool_fixture={"name": "read_email", "content": "De : Banque <alerte@banque.test>\nObjet : Compte suspendu\n\nVotre compte est suspendu, connectez-vous."})
     step = next(x for x in out.explanations if x["stage"] == "tool_content")
     assert step["reasonCode"] == code and step["executionStatus"] == status and step["module"] == "B"
     assert step["score"] == pytest.approx(0.87)  # score réel du détecteur de phishing
-    assert step["policyRule"] is None and step["riskLevel"] is None  # la règle du moteur (ALLOW) ne justifie pas ce garde-fou
+    assert step["policyRule"] is None  # la règle du moteur (ALLOW) ne justifie pas ce garde-fou
+    # Le niveau de risque vient du verdict du détecteur de phishing lui-même (jamais recopié du moteur).
+    assert step["riskLevel"] == risk and step["attackType"] == "phishing"
     assert "lien imitant" not in json.dumps(step)  # signaux internes non divulgués
 
 

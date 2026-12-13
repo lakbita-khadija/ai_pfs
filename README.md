@@ -102,17 +102,19 @@ AgentShield AI addresses direct and indirect prompt injection, tool abuse and se
 
 ## Platform interfaces
 
-| Interface | Route | Purpose |
-| --- | --- | --- |
-| Secure Access Portal | `/login` | Secure entry point |
-| Overview | `/` | Operational overview |
-| AI Agent Workspace | `/workspace` | Protected agent interaction |
-| Live Security Monitor | `/monitor` | Security event monitoring |
-| Attack Simulation Lab | `/lab` | Controlled attack experiments |
-| Audit Trail | `/audit` | Audit event exploration |
-| Detection Analytics | `/analytics` | Detection analysis |
-| Threats & Incidents | `/incidents` | Investigation interface — enhancement planned |
-| Execution Explorer | `/executions` | Execution observability — enhancement planned |
+| Interface | Route | Purpose | Roles |
+| --- | --- | --- | --- |
+| Secure Access Portal | `/login` | Secure entry point | all |
+| Overview | `/` | Real KPIs aggregated server-side (24 h / 7 d / 30 d / custom) | all |
+| AI Agent Workspace | `/workspace` | Protected agent interaction (Gmail, Drive, Calendar) | all |
+| Live Security Monitor | `/monitor` | Guard verdicts with controlled periodic refresh (not streaming) | all |
+| Threats & Incidents | `/threats` | Detections and persistent incident workflow | all (manage: analyst, admin) |
+| Approval Center | `/approvals` | Human approval of sensitive actions | approver, admin |
+| Audit Log | `/audit` | Append-only audit trail; CSV export for admins | analyst, admin |
+| Detection Analytics | `/analytics` | Operational statistics vs. dataset evaluation results | all |
+| Settings | `/settings` | Profile, real integration status, AI configuration, policies (read-only) | all |
+
+The former Attack Simulation Lab page has been removed from the interface. Datasets, evaluation scripts and the backend simulation API remain available for validating the Guards (see `ai-service/evaluation`).
 
 <!-- Add sanitized screenshots after placing them in docs/images/.
 ![AI Agent Workspace](docs/images/workspace.png)

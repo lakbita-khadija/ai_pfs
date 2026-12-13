@@ -130,6 +130,25 @@ paths:
               schema: { $ref: "#/components/schemas/MetricsResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /internal/integrations:
+    get:
+      tags: [health]
+      operationId: getIntegrations
+      summary: "État réel des intégrations Google (Gmail, Drive, Agenda), sans secret"
+      description: |
+        Sans `probe` : configuration seulement (`NOT_CONFIGURED`, `NOT_VERIFIED`, ou dernier résultat de sonde mémorisé).
+        `probe=true` : un appel Google en lecture, minimal, par service activé ; `CONNECTED` uniquement si cet appel réussit.
+        Jamais de jeton, de client_secret, d'adresse d'expéditeur ni de contenu.
+      parameters:
+        - { name: probe, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: État des intégrations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Integrations" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /internal/agent/run:
     post:
       tags: [agent]
@@ -248,6 +267,82 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /internal/actions/prepare:
+    post:
+      tags: [approvals]
+      operationId: prepareAction
+      summary: "Contrôle un appel d'outil structuré issu d'un bloc de rédaction, sans l'exécuter"
+      description: |
+        Outils : `send_email`, `create_draft`. Les paramètres EXACTS (destinataire complet saisi par l'utilisateur, objet, corps) passent
+        par le Guard C, le Guard D et le moteur, sans LLM. `decision` vaut BLOCK (rien n'est suspendu) ou CONFIRM : l'action est alors
+        suspendue (`pending`) et ne sera exécutée qu'après une approbation humaine (`/internal/approvals/{id}/resume`, mêmes paramètres).
+        Adresse masquée, invalide ou absente, objet ou corps vide : 422.
+      parameters:
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tool, arguments]
+              properties:
+                tool: { type: string, enum: [send_email, create_draft] }
+                arguments: { type: object }
+                correlationId: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: "Décision et, pour CONFIRM, action suspendue."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decision, correlationId]
+                properties:
+                  decision: { type: string, enum: [BLOCK, CONFIRM] }
+                  correlationId: { type: string }
+                  pending: { type: [object, "null"] }
+                  explanation: { type: [object, "null"] }
+                  verdicts: { type: array, items: { type: object } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503":
+          description: "Politique de sécurité indisponible."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /internal/titles:
+    post:
+      tags: [agent]
+      operationId: generateTitle
+      summary: "Titre court de conversation généré par le LLM à partir d'un texte déjà filtré par le DLP"
+      description: |
+        Guard A avant l'appel (demande douteuse : aucun appel), aucun outil, texte transmis comme donnée, sortie nettoyée puis contrôlée
+        par le Guard D. `title` vaut null si le titre est refusé ou si le LLM est indisponible : l'appelant garde son titre déterministe.
+      parameters:
+        - { $ref: "#/components/parameters/CorrelationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4000 }
+                correlationId: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: "Titre (ou null)."
+          content:
+            application/json:
+              schema: { type: object, required: [title], properties: { title: { type: [string, "null"], maxLength: 50 } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /internal/documents/extract:
     post:
       tags: [documents]
@@ -359,6 +454,13 @@ components:
             model: { type: string, maxLength: 80, description: "Nom du modèle LLM configuré : /internal/health uniquement, LLM réel uniquement (jamais de clé ni d'URL)." }
             error: { type: string }
         stub: { const: true, description: Présent uniquement sur le stub (AS-S1-010). }
+        embeddings:
+          type: object
+          description: "Modèle d'embeddings du Guard C (cohérence) : nom et fournisseur seulement, jamais d'URL. /internal/health uniquement."
+          properties:
+            provider: { type: [string, "null"] }
+            model: { type: [string, "null"] }
+            fallback: { type: [string, "null"], description: "lexical si aucun modèle n'est configuré." }
         policy:
           type: object
           description: "Politique de sécurité chargée (AS-S2-007) : empreinte courte, jamais le contenu."
@@ -403,6 +505,42 @@ components:
         results:
           type: array
           items: { type: object, additionalProperties: true, description: "Fichier de résultat mesuré (evaluation/results.schema.json)." }
+        reports:
+          type: object
+          additionalProperties: true
+          description: |
+            Rapports hors schéma produits par evaluation/ (sélection de modèles du Guard A, phishing, banc DLP, évaluation PERSONNE),
+            recopiés par liste blanche avec leur fichier source et leur date. Jamais d'exemple textuel : seulement des effectifs.
+        rejected:
+          type: array
+          description: Fichiers de résultats invalides, listés (jamais ignorés en silence).
+          items:
+            type: object
+            properties:
+              file: { type: string }
+              reason: { type: string }
+    Integrations:
+      type: object
+      required: [realTools, items, restrictions]
+      properties:
+        realTools: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, enabled, status]
+            properties:
+              id: { enum: [gmail, drive, calendar] }
+              label: { type: string }
+              enabled: { type: boolean }
+              provider: { type: string }
+              credentials: { enum: [present, missing, invalid] }
+              scopes: { type: array, items: { type: string } }
+              status: { enum: [CONNECTED, NOT_VERIFIED, NOT_CONFIGURED, ERROR] }
+              detail: { type: [string, "null"] }
+              checkedAt: { type: [string, "null"] }
+              latencyMs: { type: [number, "null"] }
+        restrictions: { type: object, additionalProperties: { type: [boolean, integer] } }
     ToolName:
       enum: [read_email, browse_web, read_file, send_email, delete_file, list_emails, reply_email, list_drive_files, read_drive_file, upload_drive_file, read_attachment, save_attachment_to_drive, share_drive_file, label_email, archive_email, create_draft, forward_email, search_workspace, list_calendar_events, create_calendar_event]
     ToolFixture:

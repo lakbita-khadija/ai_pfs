@@ -2,7 +2,7 @@ package ma.agentshield.events;
 
 import java.time.Instant;
 
-/** Schema SecurityEvent du contrat public. {@code excerpt} est deja masque en base ; la liste ne le renvoie pas. */
+/** Schema SecurityEvent du contrat public. {@code source} : live (usage reel) ou simulation (banc de test interne). {@code excerpt} est deja masque en base ; la liste ne le renvoie pas. */
 public record SecurityEventView(
         String id,
         Instant timestamp,
@@ -15,7 +15,11 @@ public record SecurityEventView(
         String correlationId,
         String simulationId,
         String toolName,
-        String excerpt) {
+        String excerpt,
+        String stage,
+        Double latencyMs,
+        String reasonCode,
+        String source) {
 
     static SecurityEventView of(Event e, boolean withExcerpt) {
         return new SecurityEventView(
@@ -30,6 +34,10 @@ public record SecurityEventView(
                 e.getCorrelationId(),
                 e.getSimulationId() == null ? null : e.getSimulationId().toString(),
                 e.getToolName(),
-                withExcerpt ? e.getExcerpt() : null);
+                withExcerpt ? e.getExcerpt() : null,
+                e.getStage(),
+                e.getLatencyMs(),
+                e.getReasonCode(),
+                e.getSimulationId() == null ? "live" : "simulation");
     }
 }

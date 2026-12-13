@@ -45,6 +45,16 @@ public class ApprovalService {
     @Transactional
     public Approval createPending(String toolName, Map<String, Object> parameters, String riskLevel, String reason,
             UUID simulationId, UUID eventId) {
+        return createPending(toolName, parameters, riskLevel, reason, simulationId, eventId, null, null, null);
+    }
+
+    /**
+     * Variante Workspace : la demande est liee a son demandeur, a sa conversation et au tour d'origine. Un tour n'a jamais deux
+     * demandes en attente (index unique partiel) : un second appel concurrent echoue avec {@link DuplicateApprovalException}.
+     */
+    @Transactional
+    public Approval createPending(String toolName, Map<String, Object> parameters, String riskLevel, String reason,
+            UUID simulationId, UUID eventId, UUID requestedBy, UUID conversationId, UUID runId) {
         if (eventId != null && approvals.existsByEventId(eventId)) {
             throw new DuplicateApprovalException("Une approbation existe deja pour cet evenement.");
         }
@@ -53,11 +63,20 @@ public class ApprovalService {
         approval.setParametersJson(masker.mask(json));
         approval.setSimulationId(simulationId);
         approval.setEventId(eventId);
+        approval.setRequestedBy(requestedBy);
+        approval.setConversationId(conversationId);
+        approval.setRunId(runId);
         try {
             return approvals.saveAndFlush(approval);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateApprovalException("Une approbation existe deja pour cet evenement.");
         }
+    }
+
+    /** Annule les demandes encore en attente d'un brouillon modifie (l'approbation ne vaut que pour le contenu exact). */
+    @Transactional
+    public int cancelPendingForRun(UUID runId) {
+        return approvals.cancelPendingForRun(runId, clock.instant(), ApprovalStatus.PENDING, ApprovalStatus.CANCELLED);
     }
 
     /** JSON canonique : cles triees a tous les niveaux, sans espaces. {@code null} equivaut a un objet vide. */

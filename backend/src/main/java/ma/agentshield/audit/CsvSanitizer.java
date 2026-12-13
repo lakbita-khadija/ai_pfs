@@ -5,7 +5,7 @@ package ma.agentshield.audit;
  * interpretee comme une formule par un tableur ; elle est neutralisee par un prefixe {@code '}. Les separateurs, guillemets
  * et sauts de ligne sont echappes (RFC 4180).
  */
-final class CsvSanitizer {
+public final class CsvSanitizer {
 
     private CsvSanitizer() {
     }
@@ -21,7 +21,7 @@ final class CsvSanitizer {
         return v;
     }
 
-    static String row(String... cells) {
+    public static String row(String... cells) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < cells.length; i++) {
             if (i > 0) {

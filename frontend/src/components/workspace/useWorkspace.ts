@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "../../services/http";
 import { ApiError } from "../../services/http";
+import { invalidate } from "../../lib/dataVersion";
+import { approvalsStore } from "../../approvals/approvalsStore";
 import { localDocumentError, uploadErrorMessage, workspaceDocuments } from "../../services/workspaceDocuments.service";
 import { lastDecisionOf, mergeRuns, visibleRuns } from "./model";
 import type { Composition, Conversation, Decision, Run, WorkspaceDocument } from "./types";
@@ -45,11 +47,17 @@ export function useWorkspace() {
   const [documents, setDocuments] = useState<WorkspaceDocument[]>([]);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const activeRef = useRef("");
+  const runsRef = useRef<Run[]>([]);
+  useEffect(() => {
+    runsRef.current = runs;
+  }, [runs]);
   const documentsRef = useRef<WorkspaceDocument[]>([]);
   const inFlight = useRef(false);
   const titles = useRef<Record<string, string>>({});
+  const titleSources = useRef<Record<string, string | undefined>>({});
   useEffect(() => {
     titles.current = Object.fromEntries(conversations.map((c) => [c.id, c.title]));
+    titleSources.current = Object.fromEntries(conversations.map((c) => [c.id, c.titleSource]));
   }, [conversations]); // verrou synchrone : l'état `sending` n'est visible qu'au rendu suivant
   useEffect(() => {
     activeRef.current = activeId;
@@ -160,10 +168,20 @@ export function useWorkspace() {
   const dismissUpload = useCallback((key: string) => setUploads((u) => u.filter((x) => x.key !== key)), []);
 
   /** Enregistre la modification d'un bloc de rédaction (jamais envoyé). Renvoie le bloc tel que conservé par le serveur. */
-  const editComposition = useCallback(async (runId: string, subject: string, body: string): Promise<Composition> => {
+  const versionOf = (runId: string) => runsRef.current.find((r) => r.id === runId)?.result?.composition?.version;
+  const editComposition = useCallback(async (runId: string, subject: string, body: string, to?: string): Promise<Composition> => {
     const id = activeRef.current;
-    const { composition } = await workspaceDocuments.editComposition(id, runId, subject, body);
+    const { composition } = await workspaceDocuments.editComposition(id, runId, subject, body, to, versionOf(runId));
     setRuns((old) => old.map((r) => (r.id === runId && r.result ? { ...r, result: { ...r.result, composition } } : r)));
+    return composition;
+  }, []);
+
+  /** Demande d'envoi d'un e-mail rédigé : l'état affiché est celui renvoyé par le serveur (jamais un succès supposé). */
+  const sendComposition = useCallback(async (runId: string, to: string): Promise<Composition> => {
+    const id = activeRef.current;
+    const { composition } = await workspaceDocuments.sendComposition(id, runId, to, versionOf(runId));
+    setRuns((old) => old.map((r) => (r.id === runId && r.result ? { ...r, result: { ...r.result, composition } } : r)));
+    approvalsStore.changed(); // compteur de l'Approval Center
     return composition;
   }, []);
 
@@ -194,6 +212,8 @@ export function useWorkspace() {
     setPending({ id: requestId, status: "RUNNING", message: text, result: null, pending: true, attachments: documentsRef.current.map((d) => ({ name: d.name })) });
     try {
       const run = await request<Run>(`${BASE}/${id}/runs`, { method: "POST", json: { requestId, message: text } });
+      invalidate("events"); // nouveaux verdicts : tableaux de bord et moniteur se rechargent
+      if (run.result && "pendingAction" in run.result && run.result.pendingAction) approvalsStore.changed();
       if (activeRef.current !== id) return true; // l'utilisateur a changé de conversation : l'historique sera rechargé à son retour
       setRuns((old) => [...old.filter((r) => r.id !== run.id), run]);
       setSelectedId(run.id);
@@ -211,7 +231,11 @@ export function useWorkspace() {
       return false;
     } finally {
       window.clearTimeout(titleTimer);
-      if (untitled) void refreshList().catch(() => undefined);
+      if (untitled || titleSources.current[id] === "auto") {
+        void refreshList().catch(() => undefined);
+        // Titre généré par l'IA en arrière-plan (quelques secondes après la réponse) : deux relectures légères, sans boucle.
+        for (const delay of [4000, 12000]) window.setTimeout(() => { if (activeRef.current === id) void refreshList().catch(() => undefined); }, delay);
+      }
       inFlight.current = false;
       setSending(false);
       setPending(null);
@@ -255,6 +279,6 @@ export function useWorkspace() {
   return {
     conversations: withDecisions, activeId, runs: shownRuns, selectedId, setSelectedId, sending, loading, error,
     clearError: () => setError(""), switchTo, create, send, rename, archive,
-    documents, uploads, attach, detach, dismissUpload, editComposition,
+    documents, uploads, attach, detach, dismissUpload, editComposition, sendComposition,
   };
 }

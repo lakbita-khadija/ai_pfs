@@ -1,25 +1,33 @@
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { loadSidebarCollapsed, saveSidebarCollapsed } from "../../preferences";
+import { ToastProvider } from "../ds";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 
 export function MainLayout() {
-  const [collapsed, setCollapsed] = useState(false);
-  // Le Workspace occupe toute la hauteur : pas de défilement global, chaque panneau défile séparément.
+  // Préférence d'affichage uniquement (aucune donnée sensible) : la barre réduite est mémorisée localement.
+  const [collapsed, setCollapsed] = useState(loadSidebarCollapsed);
+  const [navOpen, setNavOpen] = useState(false);
   const { pathname } = useLocation();
-  const full = pathname.startsWith("/workspace") || pathname.startsWith("/monitor");
+  // Le Workspace occupe toute la hauteur : pas de défilement global, chaque panneau défile séparément.
+  const full = pathname.startsWith("/workspace");
+
   return (
-    <div className={full ? "as-shell as-full flex min-h-screen" : "as-shell flex min-h-screen"}>
-      <a className="skip" href="#main">
-        Aller au contenu
-      </a>
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <Header />
-        <main id="main" tabIndex={-1} className="w-full min-h-0 flex-1">
-          <Outlet />
-        </main>
+    <ToastProvider>
+      <div className={["ds-shell", full && "as-full", navOpen && "nav-open"].filter(Boolean).join(" ")}>
+        <a className="skip" href="#main">
+          Aller au contenu
+        </a>
+        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => { saveSidebarCollapsed(!c); return !c; })} onNavigate={() => setNavOpen(false)} />
+        <div className="ds-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
+        <div className="ds-main-col">
+          <Header onOpenNav={() => setNavOpen(true)} />
+          <main id="main" tabIndex={-1}>
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }

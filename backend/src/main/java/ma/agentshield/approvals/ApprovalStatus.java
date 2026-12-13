@@ -4,5 +4,7 @@ public enum ApprovalStatus {
     PENDING,
     APPROVED,
     REJECTED,
-    EXPIRED
+    EXPIRED,
+    /** Le contenu soumis a ete modifie (brouillon edite) : la demande ne vaut plus pour ce contenu. */
+    CANCELLED
 }

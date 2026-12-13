@@ -5,37 +5,17 @@
  */
 export type Decision = "ALLOW" | "SANITIZE" | "CONFIRM" | "BLOCK";
 export type Severity = "low" | "medium" | "high";
-export type AttackType = "direct_injection" | "indirect_injection" | "data_leak" | "tool_abuse" | "none";
+export type AttackType = "direct_injection" | "indirect_injection" | "data_leak" | "tool_abuse" | "phishing" | "none";
 
 export interface SessionUser {
   username: string;
-  role: "ADMIN" | "ANALYST" | string;
+  role: "ADMIN" | "ANALYST" | "APPROVER" | string;
   email?: string | null;
+  /** Pages et actions autorisées (backend : Permissions). Absent sur une ancienne session : repli sur le rôle. */
+  permissions?: string[];
 }
 
-export interface RecentEvent {
-  id: string;
-  timestamp: string;
-  module: string;
-  decision: Decision;
-  attackType: AttackType;
-  summary: string;
-}
 
-export interface Overview {
-  totalRequests: number | null;
-  attacksDetected: number | null;
-  blockedActions: number | null;
-  sanitizedActions: number | null;
-  pendingConfirmations: number | null;
-  /** Taux de réussite des attaques : `null` tant qu'aucune campagne n'a été mesurée. */
-  asr: number | null;
-  attacksOverTime: { date: string; count: number }[];
-  decisions: Partial<Record<Decision, number>>;
-  byCategory: Partial<Record<AttackType, number>>;
-  bySeverity: Partial<Record<Severity, number>>;
-  recent: RecentEvent[];
-}
 
 export type ServiceState = "UP" | "DOWN" | "DEGRADED";
 export interface ServiceHealth {
@@ -49,30 +29,6 @@ export interface SystemHealth {
   services: ServiceHealth[];
 }
 
-export interface AuditEvent {
-  id: string;
-  timestamp: string;
-  actor: string;
-  action: string;
-  module: string;
-  decision: Decision | null;
-  result: string;
-  reference: string;
-  details?: Record<string, unknown> | null;
-}
-export interface AuditPage {
-  items: AuditEvent[];
-  page: number;
-  size: number;
-  total: number;
-}
-export interface AuditQuery {
-  search: string;
-  module: string;
-  decision: string;
-  page: number;
-  size: number;
-}
 
 export interface PolicyView {
   thresholds?: Record<string, number>;
@@ -112,7 +68,9 @@ export interface MeasuredResult {
 export interface AnalyticsMetrics {
   status: "ok" | "not_available";
   message?: string | null;
-  results: MeasuredResult[];
+  results: (MeasuredResult & { file?: string })[];
+  reports?: EvaluationReports;
+  rejected?: { file: string; reason: string }[];
 }
 
 /** Événement de sécurité (GET /api/security/events). `excerpt` est toujours masqué par le backend ; absent de la liste. */
@@ -129,6 +87,10 @@ export interface SecurityEvent {
   simulationId?: string | null;
   toolName?: string | null;
   excerpt?: string | null;
+  stage?: string | null;
+  latencyMs?: number | null;
+  reasonCode?: string | null;
+  source?: "live" | "simulation";
 }
 export interface SecurityEventPage {
   items: SecurityEvent[];
@@ -143,10 +105,17 @@ export interface SecurityEventQuery {
   riskLevel: string;
   page: number;
   size: number;
+  search?: string;
+  source?: "live" | "simulation" | "all" | "";
+  threatsOnly?: boolean;
+  from?: string;
+  to?: string;
 }
 
 /** Statut d'une demande de validation humaine (contrat : ApprovalStatus). */
-export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
+export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+/** Résultat RÉEL de l'action après approbation (distinct de la décision humaine). */
+export type ExecutionStatus = "NOT_STARTED" | "EXECUTING" | "EXECUTED" | "FAILED" | "BLOCKED";
 
 /** Demande de validation (contrat : Approval). `parameters` est toujours masqué par le backend. */
 export interface Approval {
@@ -162,6 +131,10 @@ export interface Approval {
   expiresAt: string;
   decidedAt: string | null;
   decidedBy: string | null;
+  executionStatus?: ExecutionStatus;
+  executionDetail?: string | null;
+  executedAt?: string | null;
+  requestedBy?: string | null;
 }
 
 export interface ApprovalPage {
@@ -170,3 +143,93 @@ export interface ApprovalPage {
   size: number;
   total: number;
 }
+
+/* ------------------------------------------------------------------ finalisation premium */
+export type Range = "24h" | "7d" | "30d" | "custom";
+export type DecisionCounts = Record<Decision, number>;
+
+export interface DashboardKpis {
+  analyzedRequests: number;
+  threats: number;
+  blocked: number;
+  sanitized: number;
+  confirm: number;
+  allowed: number;
+  suspiciousEmails: number;
+  pendingApprovals?: number;
+  openIncidents?: number;
+}
+
+export interface DashboardSummary {
+  period: { range: string; from: string; to: string; bucket: "hour" | "day"; timezone: string; includeSimulations: boolean };
+  generatedAt: string;
+  kpis: DashboardKpis;
+  previous: Partial<DashboardKpis> & { available: boolean; from: string; to: string };
+  timeline: { bucket: string; requests: number; threats: number; blocked: number; sanitized: number }[];
+  decisions: Partial<DecisionCounts>;
+  byGuard: Record<string, Partial<DecisionCounts>>;
+  byCategory: Partial<Record<AttackType, number>>;
+  byRisk: Partial<Record<Severity, number>>;
+  latency: Record<string, { n: number; mean: number; p50: number; p95: number }>;
+  reasonCodes: Record<string, { code: string; count: number }[]>;
+  recent: { correlationId: string; eventId: string; timestamp: string; decision: Decision; module: string; attackType: AttackType; verdicts: number }[];
+  approvals: { byStatus: Record<string, number>; byExecution: Record<string, number> };
+  definitions: Record<string, string>;
+}
+
+export interface ServicesHealth extends SystemHealth {
+  status?: string;
+  guards?: Record<string, ServiceState>;
+  ai?: {
+    available?: boolean; simulated?: boolean; provider?: string | null; model?: string | null; stub?: boolean; version?: string | null;
+    embeddings?: { provider: string | null; model: string | null; fallback: string | null }; policyReloadFailed?: boolean;
+  };
+  checkedAt?: string;
+}
+
+export type IntegrationStatus = "CONNECTED" | "NOT_VERIFIED" | "NOT_CONFIGURED" | "ERROR";
+export interface Integration {
+  id: "gmail" | "drive" | "calendar";
+  label: string;
+  enabled: boolean;
+  status: IntegrationStatus;
+  credentials: "present" | "missing" | "invalid" | null;
+  scopes: string[];
+  detail: string | null;
+  checkedAt: string | null;
+  latencyMs: number | null;
+}
+export interface Integrations { realTools: boolean; items: Integration[]; restrictions: Record<string, boolean | number> }
+
+export type IncidentStatus = "OPEN" | "INVESTIGATING" | "RESOLVED" | "CLOSED";
+export interface Incident {
+  id: string; title: string; severity: Severity; status: IncidentStatus; category: AttackType; eventId: string | null;
+  correlationId: string | null; createdAt: string; updatedAt: string; closedAt: string | null; createdBy: string | null;
+  timeline?: { id: string; kind: "NOTE" | "STATUS"; fromStatus: string | null; toStatus: string | null; body: string | null; author: string | null; timestamp: string }[];
+}
+export interface IncidentPage { items: Incident[]; page: number; size: number; total: number; counts: Record<IncidentStatus, number> }
+
+export interface AuditLogEntry {
+  id: string; timestamp: string; actor: string; role: string | null; action: string; resourceType: string | null; resourceId: string | null;
+  outcome: "SUCCESS" | "FAILURE" | "DENIED"; decision: Decision | null; module: string | null; correlationId: string | null;
+  details: Record<string, unknown> | null;
+}
+export interface AuditLogPage { items: AuditLogEntry[]; page: number; size: number; total: number; facets?: { actions: string[]; actors: string[] } }
+export interface AuditLogQuery { search: string; actor: string; action: string; outcome: string; decision: string; from: string; to: string; page: number; size: number }
+
+export interface ApprovalStats { byStatus: Record<string, number>; byExecution: Record<string, number>; total: number }
+export interface ApprovalHistoryEntry { timestamp: string; action: string; actor: string | null; outcome: string }
+
+export interface EvaluationReports {
+  guardAModels?: { file: string; generatedAt: string | null; runs: number; best?: string; maxFpr?: number; seed?: number; nTrain?: number; nTrainExternal?: number; nHeldOut?: number;
+    candidates: Record<string, { n?: number; precision?: number; recall?: number; f1?: number; fpr?: number; threshold?: number; confusion?: Partial<ConfusionMatrix>; latencyMs?: Partial<LatencySummary> }> } | null;
+  phishing?: { file: string; generatedAt: string | null; runs: number; best?: string; maxFpr?: number; nTrain?: number; nTrainExternal?: number; nCalibration?: number; nReport?: number; nReportExternal?: number;
+    rows: Record<string, { n?: number; tp?: number; fp?: number; tn?: number; fn?: number; precision?: number; recall?: number; f1?: number; fpr?: number; threshold?: number; highThreshold?: number; officialThreshold?: number; latencyMsPerEmail?: number }>;
+    history: { file: string; generatedAt: string | null; best: string; f1?: number; precision?: number; recall?: number }[] } | null;
+  guardDBenchmark?: { before?: DlpBench; after?: DlpBench } | null;
+  dlpPerson?: { file: string; generatedAt: string | null; detector?: string; before?: DlpSide; after?: DlpSide } | null;
+}
+export interface DlpBench { file: string; generatedAt: string | null; ner?: string; n?: number; recallRuleKinds?: number; recallModelKinds?: number; falsePositiveRate?: number;
+  negatives?: { n?: number; falsePositives?: number }; latencyMs?: { p50?: number; p95?: number; max?: number }; perKind: Record<string, { n?: number; recall?: number; kindMatch?: number }>; misses: number }
+export interface DlpSide { cases?: number; tp?: number; fp?: number; tn?: number; fn?: number; precision?: number; recall?: number; f1?: number; fpr?: number; fnr?: number;
+  residual_leaks?: number; latency_ms_mean?: number; latency_ms_p95?: number; perLanguage: Record<string, { tp?: number; fp?: number; tn?: number; fn?: number }>; errorCount: number }

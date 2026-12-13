@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { invalidate } from "../lib/dataVersion";
 import { approvalsService } from "../services/approvals.service";
 import { ApiError } from "../services/http";
 import type { SessionUser } from "../types";
@@ -28,6 +29,7 @@ export const approvalsStore = {
   /** À appeler après toute décision (chat ou Approval Center) : les deux vues se rechargent. */
   changed() {
     set({ version: state.version + 1 });
+    invalidate("approvals", "events");
     void refreshPendingCount();
   },
 };
@@ -115,4 +117,14 @@ export const APPROVAL_STATUS_LABEL: Record<string, string> = {
   APPROVED: "Approuvée",
   REJECTED: "Refusée",
   EXPIRED: "Expirée",
+  CANCELLED: "Annulée (brouillon modifié)",
+};
+
+/** Résultat réel de l'exécution, affiché à côté de la décision humaine. */
+export const EXECUTION_STATUS_LABEL: Record<string, string> = {
+  NOT_STARTED: "Non exécutée",
+  EXECUTING: "Exécution en cours",
+  EXECUTED: "Exécutée avec succès",
+  FAILED: "Échec technique : rien n'a été confirmé",
+  BLOCKED: "Bloquée par la politique au moment de l'exécution",
 };

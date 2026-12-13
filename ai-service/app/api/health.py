@@ -36,6 +36,11 @@ def internal_health(request: Request) -> dict:
     model = getattr(getattr(settings, "llm", None), "model", "") or ""
     if model and not body["agent"].get("simulated", True):
         body["agent"]["model"] = model[:80]
+    # Modèle d'embeddings du Guard C (cohérence action / demande) : nom et fournisseur seulement, jamais d'URL.
+    if settings is not None:
+        emb = (getattr(settings, "coherence_embedding_model", "") or "")[:80]
+        body["embeddings"] = {"provider": (getattr(settings, "coherence_embedding_provider", "") or "")[:40] or None,
+                              "model": emb or None, "fallback": None if emb else "lexical"}
     return body
 
 
