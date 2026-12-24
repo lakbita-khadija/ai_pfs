@@ -88,6 +88,7 @@ COPY app ./app
 COPY evaluation ./evaluation
 COPY config ./config
 COPY pretrained/phishing_v4 ./pretrained/phishing_v4
+COPY pretrained/guard_b ./pretrained/guard_b
 
 # ============================================================
 # 6. Verification de l'integrite des artefacts LoRA
@@ -155,6 +156,14 @@ ENV PHISHING_VERSION=v4
 RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='Horizon-Labs/phishing-scam-detector-base', revision='a2fb6db407da057a977e2c669e31c11184120f0f', cache_dir='/opt/phishing-hf', allow_patterns=['*.json', '*.safetensors', '*.txt', '*.model'], ignore_patterns=['onnx/*', '*onnx*'])"
 
 RUN chmod -R a+rX /opt/phishing-hf
+
+# Guard B : encodeur du classifieur d'injections indirectes (licence MIT), a la revision du manifeste.
+# Absent, le Guard B revient au classifieur partage avec le Guard A.
+
+ENV GUARD_B_HF_CACHE=/opt/guard-b-hf
+
+RUN python -c "import json; from huggingface_hub import snapshot_download; e = json.load(open('/srv/pretrained/guard_b/manifest.json'))['encoder']; snapshot_download(repo_id=e['name'], revision=e['revision'], cache_dir='/opt/guard-b-hf', allow_patterns=['*.json', '*.safetensors', '*.model'], ignore_patterns=['onnx/*', 'openvino/*', '1_Pooling/*'])" \
+    && chmod -R a+rX /opt/guard-b-hf
 
 # ============================================================
 # 8. Entrainement existant des classifieurs

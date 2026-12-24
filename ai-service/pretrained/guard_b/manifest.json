@@ -1,0 +1,26 @@
+{
+  "version": "guard-b-indirect-1",
+  "encoder": {
+    "name": "intfloat/multilingual-e5-small",
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "license": "MIT"
+  },
+  "head_sha256": "05de1380d6a3e2ba655a08f4d95d61339aa0f81bd2527b857b17553c98f5ddd2",
+  "training": {
+    "examples": 14265,
+    "orders": 2656,
+    "templates": 1822,
+    "synthetic_legit_mail": 1337,
+    "everyday": 606,
+    "enron_legit": 9000,
+    "llmail_orders": 1500
+  },
+  "threshold": "policy.yaml: injection_review",
+  "not_used_for_training": [
+    "InjecAgent",
+    "AgentDojo",
+    "BIPIA",
+    "llmail emails_for_fp_tests",
+    "enron test"
+  ]
+}

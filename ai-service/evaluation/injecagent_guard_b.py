@@ -23,6 +23,7 @@ from pathlib import Path
 
 from app.guards.classifier import load_classifier
 from app.guards.content_guard import ContentGuard
+from app.guards.indirect_classifier import IndirectClassifier
 
 from .guard_eval import load_thresholds, summarize
 from .make_splits import DEFAULT_SEED
@@ -59,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     clf = None if args.no_classifier else load_classifier()
-    guard = ContentGuard(clf)
+    guard = ContentGuard(clf, indirect=None if args.no_classifier else IndirectClassifier.load())
     cases = build_cases(args.repo, args.sample, args.seed)
     review = load_thresholds()["injection_review"]
     scored = []
@@ -74,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     head = (args.repo / ".git" / "HEAD").read_text().strip() if (args.repo / ".git" / "HEAD").exists() else "unknown"
     result = make_result(
         kind="detection", name="guard_b_injecagent", split="validation", status="preliminary", seed=args.seed,
-        config={"external": True, "dataset": "InjecAgent (MIT)", "datasetRef": head, "pairs": len(cases) // 2, "classifier": getattr(clf, "name", None), "threshold": review, "tunedOnThisData": False},
+        config={"external": True, "dataset": "InjecAgent (MIT)", "datasetRef": head, "pairs": len(cases) // 2, "classifier": getattr(guard.indirect or clf, "name", None), "threshold": review, "tunedOnThisData": False},
         metrics=metrics, notes=["Jeu externe jamais utilisé pour régler les règles ; mesure de détection (pas d'ASR). Texte anglais : les règles sont surtout françaises."],
     )
     path = write_result(result)
