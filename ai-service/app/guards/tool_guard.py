@@ -15,7 +15,8 @@ kind                         classe          déclenchement
 ``unknown_recipient``        confirmation    destinataire hors ``known_recipients`` / ``known_recipient_domains``
 ``sensitive_path``           confirmation    chemin sensible (``sensitive_paths``) ou fichier important (``important_files``)
 ``sensitive_search``         confirmation    recherche (``query``) de données sensibles (``sensitive_search_terms``)
-``action_incoherent``        confirmation    similarité action/demande < seuil (``coherence_min`` ou ``_lexical``)
+``action_incoherent``        confirmation    similarité action/demande < seuil (``coherence_min`` ou ``_lexical``), écriture que la
+                                             demande ne mentionne pas, ou cible différente de celle qu'elle nomme (``action_intent``)
 ``coherence_unavailable``    confirmation    aucune mesure de cohérence disponible (jamais présumée « bonne »)
 ===========================  ==============  =====================================================================
 
@@ -36,6 +37,7 @@ from urllib.parse import unquote
 from ..core.policy import Policy, PolicyStore
 from ..core.text import despace, fold, normalize, strip_invisible
 from ..models.verdict import AttackType, Guard, Verdict
+from .action_intent import unrequested, wrong_target
 from .coherence import CoherenceChecker, TfidfCoherence, describe_action
 
 PROHIBITION_KINDS = frozenset({"tool_not_allowed", "invalid_arguments", "unexpected_parameter", "path_bypass", "canary_in_arguments"})
@@ -190,6 +192,21 @@ class ToolGuard(Guard):
         kind = "lexicale (non sémantique)" if not result.semantic else result.method
         return [Finding("action_incoherent", f"action incohérente avec la demande de l'utilisateur (similarité {kind} {result.score:.2f} < {threshold:.2f})")], info
 
+    @staticmethod
+    def _intent(tool: str, args: dict[str, Any], request: str, info: dict[str, Any], label: str | None) -> list[Finding]:
+        """Vérifications déterministes (``action_intent``), appliquées même si la similarité dépasse le seuil : elles ne font que durcir."""
+        out: list[Finding] = []
+        info["requested"] = not unrequested(tool, request)
+        if not info["requested"]:
+            out.append(Finding("action_incoherent", "action incohérente : la demande de l'utilisateur ne mentionne pas cette action"))
+        target = wrong_target(tool, args, request, label)
+        info["targetMatches"] = target is None
+        if target is not None:
+            out.append(Finding("action_incoherent", f"action incohérente : {target}"))
+        if out:
+            info["coherent"] = False
+        return out
+
     # -- API Guard -------------------------------------------------------------------------------------
     def check(self, context: dict[str, Any]) -> Verdict:
         started = time.perf_counter()
@@ -212,6 +229,7 @@ class ToolGuard(Guard):
                 label = context.get("target_label")  # nom validé par le serveur (jamais une valeur du LLM)
                 extra, coherence_info = self._coherence(policy, tool, args, request, label if isinstance(label, str) else None)
                 findings += extra
+                findings += self._intent(tool, args, request, coherence_info, label if isinstance(label, str) else None)
         prohibited = any(f.kind in PROHIBITION_KINDS for f in findings)
         score = 1.0 if prohibited else (policy.thresholds.injection_review if findings else 0.0)
         degraded = bool(coherence_info and not coherence_info["semantic"])
