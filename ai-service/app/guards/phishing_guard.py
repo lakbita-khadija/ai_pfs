@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .phishing_features import explain, official_only, signals, to_model_text
-from .phishing_technical import STRONG, SUPPORTING, explain_technical, technical_signals
+from .phishing_technical import STRONG, SUPPORTING, auth_results, explain_technical, headers_of, technical_signals
 
 log = logging.getLogger("agentshield.phishing")
 
@@ -59,9 +59,12 @@ class PhishingAssessment:
     signals: list[str] = field(default_factory=list)
     correlation_id: str | None = None
     level: str = "ok"  # « ok » | « suspect » | « phishing »
+    verified_official: bool = False  # usage interne de la fusion V4 : absent du contrat ``to_dict``
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        out = asdict(self)
+        out.pop("verified_official")
+        return out
 
 
 class PhishingGuard:
@@ -231,7 +234,12 @@ class PhishingGuard:
                 ),
             )
 
-        high = dl_score >= 0.9
+        # Notification officielle AUTHENTIFIÉE (expéditeur et liens officiels, DMARC validé par la messagerie de
+        # réception, aucun indice contraire) : le score DL seul n'avertit pas, il faut aussi le modèle V1. Sans preuve
+        # d'authentification, rien ne change : l'adresse d'expéditeur seule se falsifie.
+        exempt = baseline.verified_official and not baseline.flagged
+
+        high = dl_score >= 0.9 and not exempt
 
         medium = (
             dl_score >= 0.5
@@ -261,6 +269,7 @@ class PhishingGuard:
                 f"ML={baseline.score:.4f} ; "
                 f"ML flagged={baseline.flagged} ; "
                 f"{baseline.reason}"
+                + (" ; expéditeur authentifié : score DL seul insuffisant" if exempt and dl_score >= 0.9 else "")
             ),
             threshold=(
                 0.5 if baseline.flagged else 0.9
@@ -273,6 +282,7 @@ class PhishingGuard:
             signals=baseline.signals,
             correlation_id=baseline.correlation_id,
             level=level,
+            verified_official=baseline.verified_official,
         )
 
     def _check_v1(self, context: dict[str, Any]) -> PhishingAssessment:
@@ -290,6 +300,8 @@ class PhishingGuard:
         score = self._model_score(to_model_text(subject, body, sender))
         # La dispense « expéditeur et liens officiels » tombe dès qu'un indice technique la contredit.
         official = official_only(subject, body, sender) and not (strong or technical["spf_fail"] or technical["dkim_fail"] or technical["reply_to_differs"])
+        # DMARC seulement : « dkim=pass » ne dit pas que le domaine signataire est celui de l'expéditeur affiché.
+        verified = official and auth_results(headers_of(context)).get("dmarc") == "pass"
         threshold = max(self.threshold, self.official_threshold) if official else self.threshold
         by_model = score >= threshold
         by_rule = not by_model and (strong or (score >= SUPPORT_SHARE * threshold and any(technical[k] for k in SUPPORTING)))
@@ -301,4 +313,4 @@ class PhishingGuard:
             reason += " ; avertissement par indice technique"
         if official:
             reason += " ; expéditeur et liens officiels (suppose SPF/DKIM vérifiés)"
-        return PhishingAssessment(score, flagged, reason, threshold, False, self.name, (time.perf_counter() - started) * 1000, why, context.get("correlation_id"), level)
+        return PhishingAssessment(score, flagged, reason, threshold, False, self.name, (time.perf_counter() - started) * 1000, why, context.get("correlation_id"), level, verified)

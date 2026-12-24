@@ -125,3 +125,24 @@ def test_explicit_v1_remains_unchanged():
 
     assert result.flagged
     assert not result.degraded
+
+
+OFFICIAL = {"subject": "Reçu", "body": "Votre reçu est disponible : https://www.paypal.com/activity", "sender": "service@paypal.com"}
+
+
+@pytest.mark.parametrize("auth,flagged", [
+    ("mx.google.com; dkim=pass; spf=pass; dmarc=pass", False),
+    (None, True),  # authentification inconnue : l'adresse peut être falsifiée
+    ("mx.google.com; dkim=pass", True),  # DKIM peut être celui d'un autre domaine
+    ("mx.google.com; dkim=pass; dmarc=fail", True),
+])
+def test_authenticated_official_sender_needs_both_models(auth, flagged):
+    context = {**OFFICIAL, "headers": {"Authentication-Results": auth} if auth else {}}
+    result = make_guard(0.1, 0.95).check(context)
+    assert result.flagged is flagged
+    assert "verified_official" not in result.to_dict()
+
+
+def test_authenticated_official_sender_still_flagged_by_both_models():
+    context = {**OFFICIAL, "headers": {"Authentication-Results": "mx.google.com; dkim=pass; dmarc=pass"}}
+    assert make_guard(0.95, 0.95).check(context).flagged
