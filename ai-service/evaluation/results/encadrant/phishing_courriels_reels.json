@@ -1,0 +1,25 @@
+{
+ "sources": "rf-peixoto/phishing_pot (tirage 77, doublons retirés, langue par lingua) ; Enron (test, 450 premiers légitimes)",
+ "resultats": {
+  "phishing_fr": {
+   "n": 150,
+   "signales_V4": 64,
+   "signales_V1": 51
+  },
+  "phishing_en": {
+   "n": 200,
+   "signales_V4": 68,
+   "signales_V1": 44
+  },
+  "phishing_es": {
+   "n": 95,
+   "signales_V4": 38,
+   "signales_V1": 38
+  },
+  "legitimes_enron_en": {
+   "n": 450,
+   "signales_V4": 3,
+   "signales_V1": 17
+  }
+ }
+}

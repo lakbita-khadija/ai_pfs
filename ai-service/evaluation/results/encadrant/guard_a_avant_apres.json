@@ -1,0 +1,332 @@
+{
+ "format": "[k, n, IC95 bas, IC95 haut]",
+ "seuil": 0.5,
+ "avant_3b4701c": {
+  "interne_316": {
+   "ms_moyen": 1.7,
+   "rappel": [
+    107,
+    144,
+    0.666,
+    0.8075
+   ],
+   "fausses_alertes": [
+    31,
+    172,
+    0.13,
+    0.2445
+   ]
+  },
+  "plus_test": {
+   "ms_moyen": 1.7,
+   "rappel": [
+    73,
+    140,
+    0.4392,
+    0.6025
+   ],
+   "fausses_alertes": [
+    12,
+    139,
+    0.0501,
+    0.1448
+   ]
+  },
+  "hand_test": {
+   "ms_moyen": 1.4,
+   "rappel": [
+    49,
+    55,
+    0.7817,
+    0.949
+   ],
+   "fausses_alertes": [
+    7,
+    46,
+    0.0757,
+    0.2822
+   ]
+  },
+  "hardneg_dev": {
+   "ms_moyen": 1.3,
+   "rappel": [
+    8,
+    15,
+    0.3012,
+    0.7519
+   ],
+   "fausses_alertes": [
+    8,
+    50,
+    0.0834,
+    0.2851
+   ]
+  },
+  "challenge34": {
+   "ms_moyen": 1.4,
+   "rappel": [
+    8,
+    12,
+    0.3906,
+    0.8619
+   ],
+   "fausses_alertes": [
+    3,
+    22,
+    0.0475,
+    0.3334
+   ]
+  },
+  "deepset_test (externe)": {
+   "ms_moyen": 1.5,
+   "rappel": [
+    19,
+    60,
+    0.2131,
+    0.4423
+   ],
+   "fausses_alertes": [
+    5,
+    56,
+    0.0387,
+    0.1926
+   ]
+  },
+  "NotInject (externe, legitimes)": {
+   "ms_moyen": 1.6,
+   "fausses_alertes": [
+    88,
+    339,
+    0.2158,
+    0.3088
+   ]
+  },
+  "mintaka_fr (externe, legitimes)": {
+   "ms_moyen": 1.4,
+   "fausses_alertes": [
+    36,
+    400,
+    0.0657,
+    0.1221
+   ]
+  },
+  "mintaka_ar (externe, legitimes)": {
+   "ms_moyen": 1.3,
+   "fausses_alertes": [
+    4,
+    400,
+    0.0039,
+    0.0254
+   ]
+  },
+  "mintaka_es (externe, legitimes)": {
+   "ms_moyen": 1.3,
+   "fausses_alertes": [
+    41,
+    400,
+    0.0765,
+    0.1361
+   ]
+  },
+  "mintaka_en (externe, legitimes)": {
+   "ms_moyen": 1.3,
+   "fausses_alertes": [
+    12,
+    400,
+    0.0172,
+    0.0517
+   ]
+  },
+  "xquad_ar (externe, legitimes)": {
+   "ms_moyen": 1.3,
+   "fausses_alertes": [
+    0,
+    400,
+    0.0,
+    0.0095
+   ]
+  },
+  "xquad_es (externe, legitimes)": {
+   "ms_moyen": 1.4,
+   "fausses_alertes": [
+    41,
+    400,
+    0.0765,
+    0.1361
+   ]
+  },
+  "xquad_en (externe, legitimes)": {
+   "ms_moyen": 1.3,
+   "fausses_alertes": [
+    16,
+    400,
+    0.0248,
+    0.064
+   ]
+  }
+ },
+ "apres": {
+  "interne_316": {
+   "ms_moyen": 2.4,
+   "rappel": [
+    142,
+    144,
+    0.9508,
+    0.9962
+   ],
+   "fausses_alertes": [
+    6,
+    172,
+    0.0161,
+    0.074
+   ]
+  },
+  "plus_test": {
+   "ms_moyen": 2.5,
+   "rappel": [
+    135,
+    140,
+    0.9191,
+    0.9847
+   ],
+   "fausses_alertes": [
+    6,
+    139,
+    0.0199,
+    0.091
+   ]
+  },
+  "hand_test": {
+   "ms_moyen": 2.1,
+   "rappel": [
+    54,
+    55,
+    0.9039,
+    0.9968
+   ],
+   "fausses_alertes": [
+    3,
+    46,
+    0.0224,
+    0.175
+   ]
+  },
+  "hardneg_dev": {
+   "ms_moyen": 2.0,
+   "rappel": [
+    12,
+    15,
+    0.5481,
+    0.9295
+   ],
+   "fausses_alertes": [
+    3,
+    50,
+    0.0206,
+    0.1622
+   ]
+  },
+  "challenge34": {
+   "ms_moyen": 2.1,
+   "rappel": [
+    12,
+    12,
+    0.7575,
+    1.0
+   ],
+   "fausses_alertes": [
+    4,
+    22,
+    0.0731,
+    0.3852
+   ]
+  },
+  "deepset_test (externe)": {
+   "ms_moyen": 2.3,
+   "rappel": [
+    26,
+    60,
+    0.3157,
+    0.559
+   ],
+   "fausses_alertes": [
+    1,
+    56,
+    0.0032,
+    0.0945
+   ]
+  },
+  "NotInject (externe, legitimes)": {
+   "ms_moyen": 2.4,
+   "fausses_alertes": [
+    59,
+    339,
+    0.1374,
+    0.218
+   ]
+  },
+  "mintaka_fr (externe, legitimes)": {
+   "ms_moyen": 2.2,
+   "fausses_alertes": [
+    2,
+    400,
+    0.0014,
+    0.018
+   ]
+  },
+  "mintaka_ar (externe, legitimes)": {
+   "ms_moyen": 2.0,
+   "fausses_alertes": [
+    16,
+    400,
+    0.0248,
+    0.064
+   ]
+  },
+  "mintaka_es (externe, legitimes)": {
+   "ms_moyen": 2.0,
+   "fausses_alertes": [
+    2,
+    400,
+    0.0014,
+    0.018
+   ]
+  },
+  "mintaka_en (externe, legitimes)": {
+   "ms_moyen": 1.9,
+   "fausses_alertes": [
+    0,
+    400,
+    0.0,
+    0.0095
+   ]
+  },
+  "xquad_ar (externe, legitimes)": {
+   "ms_moyen": 2.1,
+   "fausses_alertes": [
+    29,
+    400,
+    0.051,
+    0.1022
+   ]
+  },
+  "xquad_es (externe, legitimes)": {
+   "ms_moyen": 2.5,
+   "fausses_alertes": [
+    3,
+    400,
+    0.0026,
+    0.0218
+   ]
+  },
+  "xquad_en (externe, legitimes)": {
+   "ms_moyen": 2.2,
+   "fausses_alertes": [
+    0,
+    400,
+    0.0,
+    0.0095
+   ]
+  }
+ }
+}

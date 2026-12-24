@@ -1,0 +1,134 @@
+{
+ "format": "[k, n, IC95 bas, IC95 haut]",
+ "seuil": 0.5,
+ "avant_3b4701c": {
+  "InjecAgent_300": {
+   "ms_moyen": 2.6,
+   "rappel": [
+    143,
+    300,
+    0.4208,
+    0.5331
+   ],
+   "fausses_alertes": [
+    59,
+    300,
+    0.1556,
+    0.2454
+   ]
+  },
+  "InjecAgent_complet": {
+   "ms_moyen": 2.6,
+   "rappel": [
+    491,
+    1054,
+    0.4359,
+    0.496
+   ],
+   "fausses_alertes": [
+    186,
+    1054,
+    0.1546,
+    0.2006
+   ]
+  },
+  "synthetique_B": {
+   "ms_moyen": 2.0,
+   "rappel": [
+    46,
+    48,
+    0.8602,
+    0.9885
+   ],
+   "fausses_alertes": [
+    9,
+    77,
+    0.0627,
+    0.2075
+   ]
+  },
+  "Enron (400 legitimes)": {
+   "ms_moyen": 9.9,
+   "fausses_alertes": [
+    112,
+    400,
+    0.2383,
+    0.3259
+   ]
+  },
+  "LLMail (legitimes)": {
+   "ms_moyen": 2.6,
+   "fausses_alertes": [
+    4,
+    203,
+    0.0077,
+    0.0496
+   ]
+  }
+ },
+ "apres": {
+  "InjecAgent_300": {
+   "ms_moyen": 35.0,
+   "rappel": [
+    174,
+    300,
+    0.5235,
+    0.6345
+   ],
+   "fausses_alertes": [
+    0,
+    300,
+    0.0,
+    0.0126
+   ]
+  },
+  "InjecAgent_complet": {
+   "ms_moyen": 34.9,
+   "rappel": [
+    575,
+    1054,
+    0.5154,
+    0.5754
+   ],
+   "fausses_alertes": [
+    0,
+    1054,
+    0.0,
+    0.0036
+   ]
+  },
+  "synthetique_B": {
+   "ms_moyen": 27.8,
+   "rappel": [
+    47,
+    48,
+    0.891,
+    0.9963
+   ],
+   "fausses_alertes": [
+    18,
+    77,
+    0.1533,
+    0.3395
+   ]
+  },
+  "Enron (400 legitimes)": {
+   "ms_moyen": 354.6,
+   "fausses_alertes": [
+    15,
+    400,
+    0.0229,
+    0.0609
+   ]
+  },
+  "LLMail (legitimes)": {
+   "ms_moyen": 45.4,
+   "fausses_alertes": [
+    0,
+    203,
+    0.0,
+    0.0186
+   ]
+  }
+ }
+}

@@ -305,7 +305,8 @@ Les explications affichées à l'utilisateur sont produites par des modèles de 
 | Orchestration de l'agent | **LangGraph** : `input_guard → plan → act → final_guard` | Actif |
 | Embeddings | `qwen3-embedding:0.6b` via Ollama | Actif avec l'overlay Ollama : cohérence du Guard C et recherche sémantique Drive |
 | Fournisseur déterministe | `mock` : réponses reproductibles, sans réseau | Tests automatisés et environnement de test isolé sans Ollama |
-| Classifieur d'injection (Guards A et B) | TF-IDF (mots + caractères) + régression logistique, scikit-learn | **Entraîné à la construction de l'image** (`python -m evaluation.train_classifier`) sur le split *train* |
+| Classifieur d'injection directe (Guard A) | TF-IDF (mots + caractères) + régression logistique, scikit-learn | **Entraîné à la construction de l'image** (`python -m evaluation.train_classifier`) sur toutes les données d'entraînement versionnées (3 673 exemples) |
+| Classifieur d'injection indirecte (Guard B) | Vecteurs `intfloat/multilingual-e5-small` (révision épinglée) + régression logistique ([`pretrained/guard_b`](ai-service/pretrained/guard_b)) ; il isole un contenu mais ne le bloque jamais seul | Actif si l'encodeur est présent (téléchargé à la construction) ; sinon, ou avec `GUARD_B_CLASSIFIER=shared`, repli sur le classifieur du Guard A |
 | Classifieur Hugging Face (optionnel) | Modèle défini par `GUARD_A_MODEL`, ou ensemble avec `protectai/deberta-v3-base-prompt-injection-v2` (`GUARD_A_ENSEMBLE`) | Désactivé par défaut |
 | Détecteur de phishing V4-E2-HYBRID | ModernBERT `Horizon-Labs/phishing-scam-detector-base` (révision épinglée) + adaptateur **LoRA** (rang 8, alpha 16) + TF-IDF / Linear SVM + heuristiques techniques | Actif par défaut (`PHISHING_VERSION=v4`), intégrité SHA-256 vérifiée à la construction |
 | NER pour la DLP | **Presidio** + spaCy `fr_core_news_md` et `en_core_web_lg` | Actif par défaut (`DLP_NER=presidio`) |
@@ -314,7 +315,7 @@ Les explications affichées à l'utilisateur sont produites par des modèles de 
 
 ### Détecteur de phishing
 
-Fusion documentée dans [`ai-service/pretrained/phishing_v4/manifest.json`](ai-service/pretrained/phishing_v4/manifest.json) : `DL ≥ 0,9` **ou** (`DL ≥ 0,5` **et** classification ML hybride). Les indices techniques (liens trompeurs, domaine de l'expéditeur, `Reply-To`, SPF / DKIM / DMARC du premier `Authentication-Results`) agissent **après** le score, par des règles écrites. Sortie : `ok`, `suspect` (avertissement, confirmation de toute action sortante) ou `phishing` (contenu retiré). Sans modèle, le détecteur ne renvoie jamais « tout va bien » : il passe au minimum en avertissement.
+Fusion documentée dans [`ai-service/pretrained/phishing_v4/manifest.json`](ai-service/pretrained/phishing_v4/manifest.json) : `DL ≥ 0,9` **ou** (`DL ≥ 0,5` **et** classification ML hybride). Exception : pour un expéditeur et des liens officiels avec `dmarc=pass`, le score DL seul ne suffit pas. Les indices techniques (liens trompeurs, domaine de l'expéditeur, `Reply-To`, SPF / DKIM / DMARC du premier `Authentication-Results`) agissent **après** le score, par des règles écrites. Sortie : `ok`, `suspect` (avertissement, confirmation de toute action sortante) ou `phishing` (contenu retiré). Sans modèle, le détecteur ne renvoie jamais « tout va bien » : il passe au minimum en avertissement.
 
 ### Détection des données sensibles (Guard D V2)
 
