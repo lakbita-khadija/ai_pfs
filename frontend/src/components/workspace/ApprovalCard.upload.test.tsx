@@ -48,11 +48,16 @@ describe("Carte d'approbation : importer un document", () => {
     await waitFor(() => expect(api.calls.find((c) => c.url === "/api/approvals/ap-1/approve")?.body).toEqual({ parametersHash: "a".repeat(64) }));
   });
 
-  it("propre demande : approbation désactivée et expliquée, refus possible", async () => {
-    renderCard({ "GET /api/approvals/ap-1": { body: upload({ requestedBy: APPROVER_USER.username }) } });
-    expect(await screen.findByText(/Vous êtes à l'origine de cette demande/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approuver l'importation" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Refuser" })).toBeEnabled();
+  it("le demandeur confirme lui-même : le premier clic n'envoie rien, annuler non plus", async () => {
+    const user = userEvent.setup();
+    const api = renderCard({ "GET /api/approvals/ap-1": { body: upload({ requestedBy: APPROVER_USER.username }) },
+      "POST /api/approvals/ap-1/approve": { body: upload({ status: "APPROVED", executionStatus: "EXECUTED" }) } });
+    await user.click(await screen.findByRole("button", { name: "Approuver l'importation" }));
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Approuver l'importation" }));
+    await user.click(screen.getByRole("button", { name: "Confirmer l'approbation" }));
+    await waitFor(() => expect(api.calls.filter((c) => c.url === "/api/approvals/ap-1/approve")).toHaveLength(1));
   });
 
   it("après exécution réelle : lien Drive affiché ; un échec n'est jamais présenté comme un succès", async () => {

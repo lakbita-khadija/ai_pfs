@@ -116,12 +116,15 @@ describe("Approval Center", () => {
     expect(await screen.findByText("Impossible de charger les données.")).toBeInTheDocument();
   });
 
-  it("le demandeur ne peut pas approuver sa propre demande, mais peut la refuser", async () => {
-    renderApp("/approvals", { ...routes([approval({ requestedBy: ADMIN_USER.username })]), ...as(ADMIN_USER) });
+  it("l'administrateur confirme sa propre demande en deux étapes explicites", async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp("/approvals", { ...routes([approval({ requestedBy: ADMIN_USER.username })],
+      { "POST /api/approvals/ap-1/approve": { body: approval({ status: "APPROVED", executionStatus: "EXECUTED" }) } }), ...as(ADMIN_USER) });
     const panel = await open();
-    expect(await within(panel).findByText(/un autre compte approbateur ou administrateur doit l'approuver/)).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Approuver" })).toBeDisabled();
-    expect(within(panel).getByRole("button", { name: "Rejeter" })).toBeEnabled();
+    await user.click(await within(panel).findByRole("button", { name: "Approuver" }));
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirmer l'approbation" }));
+    await waitFor(() => expect(api.calls.find((c) => c.url === "/api/approvals/ap-1/approve")?.body).toEqual({ parametersHash: HASH }));
   });
 
   it("l'administrateur peut aussi décider", async () => {

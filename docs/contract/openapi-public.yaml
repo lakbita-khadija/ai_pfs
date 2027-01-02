@@ -247,7 +247,7 @@ paths:
       summary: Approuver l'action
       description: |
         L'action n'est executee que si le role, l'expiration et l'empreinte des parametres sont conformes.
-        `403` si le compte est a l'origine de la demande (ou de la simulation), meme `ADMIN` : un autre compte doit approuver.
+        Le compte a l'origine de la demande peut la confirmer lui-meme si son role le permet.
         `409` si la demande est deja traitee, expiree, ou si `parametersHash` ne correspond pas.
       x-roles: [APPROVER, ADMIN]
       parameters:

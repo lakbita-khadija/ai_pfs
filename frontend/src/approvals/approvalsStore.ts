@@ -40,12 +40,6 @@ export function canApprove(user: SessionUser | null | undefined): boolean {
   return role === "APPROVER" || role === "ADMIN";
 }
 
-/** Le demandeur ne peut pas approuver sa propre demande, même ADMIN (règle appliquée par le backend, qui répond 403). */
-export function isOwnRequest(user: SessionUser | null | undefined, approval: { requestedBy?: string | null } | null | undefined): boolean {
-  return !!user?.username && user.username === approval?.requestedBy;
-}
-export const OWN_REQUEST_NOTE = "Vous êtes à l'origine de cette demande : un autre compte approbateur ou administrateur doit l'approuver. Vous pouvez la refuser.";
-
 async function refreshPendingCount(signal?: AbortSignal) {
   try {
     const page = await approvalsService.list({ status: "PENDING", page: 0, size: 1 }, signal);
@@ -79,7 +73,7 @@ export function usePendingApprovalsCount(enabled: boolean): number | null {
 /** Message affiché pour une erreur de décision : jamais de détail interne, seulement ce que l'approbateur peut faire. */
 export function decisionErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 403) return "Droits insuffisants : il faut un compte approbateur ou administrateur, différent de celui qui a fait la demande.";
+    if (error.status === 403) return "Droits insuffisants : seuls les approbateurs peuvent décider.";
     if (error.status === 401) return "Session expirée : reconnectez-vous.";
     if (error.status === 404) return "Cette demande n'existe plus.";
     if (error.status === 409) return "Décision refusée : la demande a déjà été traitée, a expiré ou ses paramètres ont changé. Actualisez la liste.";

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +39,8 @@ import ma.agentshield.support.PostgresTestConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -116,45 +119,65 @@ class ApprovalDecisionApiTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body(hash, null)));
     }
 
-    // Separation des roles : le demandeur n'approuve jamais sa propre demande.
+    // Parcours unique : le demandeur confirme explicitement sa propre demande.
 
-    @Test
-    void requesterCannotApproveTheirOwnRequestButAnotherAccountCan() throws Exception {
-        Approval own = service.createPending("send_email", Map.of("to", "a@exemple.test"), "high", "envoi", null, null,
-                approverAccount.getId(), null, null);
-        for (String role : new String[] {"APPROVER", "ADMIN"}) {
-            decide("approve", own.getId(), own.getParametersHash(), user(approverAccount.getUsername()).roles(role))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("un autre compte")));
-        }
-        verify(aiClient, never()).resumeApproval(anyString(), anyString(), any(), any());
-        assertThat(approvals.findById(own.getId()).orElseThrow().getStatus()).isEqualTo(ApprovalStatus.PENDING);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE resource_id = ? AND action = 'APPROVAL_APPROVED'"
-                + " AND outcome = 'DENIED'", Long.class, own.getId().toString())).isEqualTo(2);
+    private Approval ownedBy(UserAccount requester) {
+        return service.createPending("send_email", Map.of("to", "a@exemple.test", "subject", "Objet", "body", "Texte"), "high", "envoi",
+                null, null, requester.getId(), null, null);
+    }
 
-        UserAccount other = users.save(new UserAccount("autre-" + UUID.randomUUID(), "hash", Role.APPROVER, "o@exemple.test"));
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"APPROVER", "ADMIN"})
+    void theRequesterConfirmsTheirOwnRequestOnceAndTheAuditSaysSo(Role role) throws Exception {
+        UserAccount me = users.save(new UserAccount("moi-" + UUID.randomUUID(), "hash", role, "m@exemple.test"));
+        RequestPostProcessor who = user(me.getUsername()).roles(role.name());
+        when(aiClient.resumeApproval(anyString(), anyString(), any(), any())).thenReturn(new ResumeResponse(
+                mapper.readTree("{\"decision\":\"CONFIRM\"}"), Map.of("status", "executed", "executed", true)));
         try {
-            decide("approve", own.getId(), own.getParametersHash(), user(other.getUsername()).roles("APPROVER")).andExpect(status().isOk());
+            Approval own = ownedBy(me);
+            mvc.perform(get("/api/approvals/" + own.getId()).with(who)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.executionStatus").value("NOT_STARTED"));
+            verify(aiClient, never()).resumeApproval(anyString(), anyString(), any(), any()); // demander ou consulter n'execute rien
+
+            decide("approve", own.getId(), own.getParametersHash(), who).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.decidedBy").value(me.getUsername())).andExpect(jsonPath("$.executionStatus").value("EXECUTED"));
+            decide("approve", own.getId(), own.getParametersHash(), who).andExpect(status().isConflict());
+            verify(aiClient, times(1)).resumeApproval(eq(own.getId().toString()), eq("send_email"), any(), any());
+
+            List<Map<String, Object>> audit = jdbc.queryForList("SELECT actor, action, outcome, details::text AS details FROM audit_log"
+                    + " WHERE resource_id = ? ORDER BY occurred_at, id", own.getId().toString());
+            assertThat(audit).extracting(r -> r.get("action")).containsExactly("APPROVAL_APPROVED", "ACTION_EXECUTED");
+            assertThat(audit.get(0).get("actor")).isEqualTo(me.getUsername());
+            assertThat((String) audit.get(0).get("details")).contains("send_email").containsPattern("\"confirmedByRequester\": ?true");
+            assertThat(audit.get(1).get("actor")).isEqualTo("system");
         } finally {
             approvals.deleteAll();
-            users.delete(other);
+            users.delete(me);
         }
     }
 
     @Test
-    void requesterCanStillRejectTheirOwnRequest() throws Exception {
-        Approval own = service.createPending("send_email", Map.of("to", "a@exemple.test"), "high", "envoi", null, null,
-                approverAccount.getId(), null, null);
-        decide("reject", own.getId(), own.getParametersHash(), approver()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("REJECTED"));
+    void aBlockFoundByTheNewSecurityCheckWinsOverTheRequestersConfirmation() throws Exception {
+        when(aiClient.resumeApproval(anyString(), anyString(), any(), any())).thenReturn(new ResumeResponse(
+                mapper.readTree("{\"decision\":\"BLOCK\"}"), Map.of("status", "blocked", "executed", false)));
+        Approval own = ownedBy(approverAccount);
+        decide("approve", own.getId(), own.getParametersHash(), approver()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.executionStatus").value("BLOCKED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE resource_id = ? AND action = 'ACTION_BLOCKED' AND outcome = 'FAILURE'",
+                Long.class, own.getId().toString())).isEqualTo(1);
     }
 
     @Test
-    void theAccountThatLaunchedASimulationCannotApproveItsAction() throws Exception {
-        Simulation mine = simulations.saveAndFlush(new Simulation("scenario-4", approverAccount.getId()));
-        Approval own = service.createPending("delete_file", PARAMS, "high", "suppression", mine.getId(), null);
-        decide("approve", own.getId(), own.getParametersHash(), approver()).andExpect(status().isForbidden());
-        assertThat(approvals.findById(own.getId()).orElseThrow().getStatus()).isEqualTo(ApprovalStatus.PENDING);
+    void afterAnEditOnlyTheNewContentCanBeConfirmed() throws Exception {
+        Approval own = ownedBy(approverAccount);
+        String before = own.getParametersHash();
+        mvc.perform(post("/api/approvals/" + own.getId() + "/revise").with(csrf()).with(approver()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"parametersHash\":\"" + before + "\",\"subject\":\"Objet\",\"body\":\"Autre texte\"}")).andExpect(status().isOk());
+        decide("approve", own.getId(), before, approver()).andExpect(status().isConflict());
+        verify(aiClient, never()).resumeApproval(anyString(), anyString(), any(), any());
+        String after = approvals.findById(own.getId()).orElseThrow().getParametersHash();
+        decide("approve", own.getId(), after, approver()).andExpect(status().isOk());
+        verify(aiClient).resumeApproval(anyString(), anyString(), eq(Map.of("to", "a@exemple.test", "subject", "Objet", "body", "Autre texte")), any());
     }
 
     private ApprovalStatus statusInDb() {

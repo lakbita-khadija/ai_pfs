@@ -26,7 +26,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Decision humaine sur une action CONFIRM (AS-S3-013, F08). Une action n'est reprise que si : la demande existe, elle
  * est encore en attente et non expiree, l'empreinte lue par l'approbateur est celle enregistree, les parametres
  * conserves correspondent encore a cette empreinte, et UNE SEULE decision a reussi (prise en charge atomique).
- * Separation des roles : le demandeur d'une action ne peut pas l'approuver, meme ADMIN (il peut la refuser).
+ * Le demandeur (APPROVER ou ADMIN) peut confirmer lui-meme sa demande, par cette decision explicite et jamais autrement : ni le LLM
+ * ni le service IA n'ont de session ni d'acces a cette route.
  * Aucun appel de reprise n'est fait pour un refus. Jamais de parametres ni de secret dans les journaux.
  */
 @Service
@@ -133,6 +134,15 @@ public class ApprovalDecisionService {
         }
     }
 
+    /** Confirmation humaine : l'outil concerne et si c'est le demandeur lui-meme qui a confirme. */
+    private void traceApproved(String username, UUID account, Approval approval) {
+        if (audit != null) {
+            UUID requester = approval.getRequestedBy() != null ? approval.getRequestedBy() : simulations.createdBy(approval.getSimulationId());
+            audit.record(AuditLogService.Entry.of(username, "APPROVAL_APPROVED", "SUCCESS").resource("approval", approval.getId())
+                    .details(Map.of("tool", approval.getToolName(), "confirmedByRequester", account.equals(requester))));
+        }
+    }
+
     public ApprovalDecisionService(ApprovalRepository approvals, ApprovalService approvalService,
             ApprovalReadService reads, UserAccountRepository users, ApprovalSimulations simulations,
             AiServiceClient ai, SecretMasker masker, ObjectMapper mapper, Clock clock) {
@@ -186,13 +196,6 @@ public class ApprovalDecisionService {
         return reads.find(id).orElseThrow(ApprovalController::notFound);
     }
 
-    static final String SELF_APPROVAL = "Vous etes a l'origine de cette demande : un autre compte APPROVER ou ADMIN doit l'approuver.";
-
-    /** Demandeur : compte du Workspace (ou proprietaire de la reponse automatique), sinon compte qui a lance la simulation. */
-    private boolean isRequester(Approval approval, UUID account) {
-        return account.equals(approval.getRequestedBy()) || account.equals(simulations.createdBy(approval.getSimulationId()));
-    }
-
     private ApprovalView decide(UUID id, boolean approve, String parametersHash, String comment, String username) {
         UUID approver = users.findByUsername(username).map(u -> u.getId())
                 .orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
@@ -212,10 +215,6 @@ public class ApprovalDecisionService {
         }
         Map<String, Object> arguments = null;
         if (approve) {
-            if (isRequester(approval, approver)) {
-                trace(username, "APPROVAL_APPROVED", "DENIED", id, "reason", "Auto-approbation refusee");
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, SELF_APPROVAL);
-            }
             arguments = verifiedArguments(approval);
         }
 
@@ -238,7 +237,7 @@ public class ApprovalDecisionService {
                     // Jamais d'appel au service sans le fichier original : echec visible, rien n'est importe.
                     approvals.recordExecution(id, ExecutionStatus.FAILED, ATTACHMENT_MISSING, clock.instant(), ExecutionStatus.EXECUTING);
                     notifyOutcome(approval, "failed", ATTACHMENT_MISSING);
-                    trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                    traceApproved(username, approver, approval);
                     trace(AuditLogService.SYSTEM, "ACTION_FAILED", "FAILURE", id, "reason", "Piece jointe indisponible");
                     simulations.complete(approval.getSimulationId(), now);
                     return reads.find(id).orElseThrow(ApprovalController::notFound);
@@ -253,7 +252,7 @@ public class ApprovalDecisionService {
                 approvals.recordExecution(id, outcome, detail, clock.instant(), ExecutionStatus.EXECUTING);
                 notifyOutcome(approval, "approved", null);
                 notifyOutcome(approval, outcome == ExecutionStatus.EXECUTED ? "executed" : "failed", detail);
-                trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                traceApproved(username, approver, approval);
                 // Resultat REEL de l'outil, distinct de la decision humaine : jamais de succes avant la confirmation de l'outil.
                 trace(AuditLogService.SYSTEM, "ACTION_" + outcome.name(), outcome == ExecutionStatus.EXECUTED ? "SUCCESS" : "FAILURE", id,
                         "tool", approval.getToolName());
@@ -271,7 +270,7 @@ public class ApprovalDecisionService {
                         "Action introuvable ou parametres differents cote service IA : rien n'a ete execute. Recreez la demande.",
                         clock.instant(), ExecutionStatus.EXECUTING);
                 notifyOutcome(approval, "failed", "Action introuvable ou parametres differents cote service IA : rien n'a ete execute.");
-                trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                traceApproved(username, approver, approval);
                 trace(AuditLogService.SYSTEM, "ACTION_FAILED", "FAILURE", id, "reason", "Reprise refusee par le service IA");
                 throw conflict("Le service IA refuse la reprise : action expiree, deja reprise ou parametres differents. Rien n'a ete execute.");
             }
