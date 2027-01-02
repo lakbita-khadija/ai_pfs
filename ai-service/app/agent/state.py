@@ -55,3 +55,5 @@ class AgentState(TypedDict):
     checkpoints: Annotated[list[Any], operator.add]  # points de contrôle réellement appliqués (core/explain.Checkpoint)
     # Bilans du contrôle par élément (agent/isolation.py) : un par contenu externe contrôlé (liste ou lecture unitaire)
     isolation: Annotated[list[dict[str, Any]], operator.add]
+    # Contenus externes lus (agent/withheld.py) : transmis au modèle ou entièrement retirés
+    reads: Annotated[list[dict[str, Any]], operator.add]

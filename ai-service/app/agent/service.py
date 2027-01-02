@@ -276,7 +276,7 @@ class AgentService:
                          attachments=tuple(req.attachments))
         graph = build_graph(ctx)
         started = time.perf_counter()
-        initial = {"user_text": req.message, "messages": [], "events": [], "executed": [], "attempts": [], "steps": 0, "confirmations": 0, "pending": (), "final_text": None, "halted": None, "error": None, "pending_action": None, "checkpoints": [], "isolation": []}
+        initial = {"user_text": req.message, "messages": [], "events": [], "executed": [], "attempts": [], "steps": 0, "confirmations": 0, "pending": (), "final_text": None, "halted": None, "error": None, "pending_action": None, "checkpoints": [], "isolation": [], "reads": []}
         final = graph.invoke(initial, {"recursion_limit": self.max_steps * 4 + 10})
         total_ms = (time.perf_counter() - started) * 1000
         text = final["final_text"] or ""

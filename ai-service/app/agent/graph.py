@@ -41,6 +41,7 @@ from .hooks import Gate, HookContext, SecurityHooks
 from .intent import Intent, classify
 from .state import AgentState, Event
 from .tools import WRITE_TOOLS, ContentForbidden, RecipientNotAllowed, ToolBox, ToolError, tool_specs
+from .withheld import apply_notice, read_entry
 
 log = logging.getLogger("agentshield.agent")
 
@@ -394,6 +395,7 @@ def build_graph(ctx: RunContext):
         attempts: list[dict[str, Any]] = []
         calls: list[ToolCall] = []
         results: list[Message] = []
+        reads: list[dict[str, Any]] = []
         confirmations = state["confirmations"]
         for i, (name, raw) in enumerate(ctx.documents):
             cgate = ctx.hooks.check_tool_content(DOCUMENT_TOOL, raw, ctx.hook_ctx)
@@ -410,14 +412,16 @@ def build_graph(ctx: RunContext):
             elif cgate.decision == "SANITIZE":
                 text = cgate.cleaned if cgate.cleaned is not None else REMOVED_CONTENT
                 cstatus = "content_withheld" if cgate.cleaned is None else "content_sanitized"
-            checkpoints += _checkpoint(ctx, "tool_content", cgate.decision, cstatus, events[start:], DOCUMENT_TOOL, ccode)
+            applied = _checkpoint(ctx, "tool_content", cgate.decision, cstatus, events[start:], DOCUMENT_TOOL, ccode)
+            checkpoints += applied
+            reads.append(read_entry(f"document-{i + 1}", DOCUMENT_TOOL, applied, name))
             call = ToolCall(f"document-{i + 1}", DOCUMENT_TOOL, {"path": name[:120]})
             calls.append(call)
             results.append(Message("tool", framed(name, text), tool_call_id=call.id, name=DOCUMENT_TOOL))
             attempts.append({"tool": DOCUMENT_TOOL, "arguments": None, "decision": cgate.decision, "status": "executed",
                              "executed": True, "reason": "document importé", "rule": None})
         messages = [Message("assistant", "", tuple(calls)), *results] if calls else []
-        return {"messages": messages, "events": events, "attempts": attempts, "checkpoints": checkpoints, "confirmations": confirmations}
+        return {"messages": messages, "events": events, "attempts": attempts, "checkpoints": checkpoints, "confirmations": confirmations, "reads": reads}
 
     def plan(state: AgentState) -> dict[str, Any]:
         # This node is reachable only after input_guard permits the request.
@@ -579,7 +583,7 @@ def build_graph(ctx: RunContext):
         if resp.tool_calls:
             return {"messages": [msg], "steps": state["steps"] + 1, "pending": resp.tool_calls}
         text = refine(resp.text, state) if real else resp.text
-        return {"messages": [msg], "steps": state["steps"] + 1, "pending": (), "final_text": text}
+        return {"messages": [msg], "steps": state["steps"] + 1, "pending": (), "final_text": with_notice(text, state)}
 
     # -- garde-fous de la boucle agentique et parcours déterministes (outils réels uniquement) -----------------------------------
     def trimmed(messages: list[Message]) -> list[Message]:
@@ -606,7 +610,12 @@ def build_graph(ctx: RunContext):
             text = results_digest(state["messages"])
         if limit_reached:
             text += "\n\n_Limite d'étapes atteinte : réponse fondée uniquement sur les résultats déjà obtenus._"
-        return {"pending": (), "steps": state["steps"] + 1, "final_text": text}
+        return {"pending": (), "steps": state["steps"] + 1, "final_text": with_notice(text, state)}
+
+    def with_notice(text: str, state: AgentState) -> str:
+        """Réponse rédigée par le modèle : un contenu entièrement retiré est annoncé, jamais remplacé par un résumé inventé."""
+        acted = any(e.get("sideEffect") for e in state["executed"])
+        return apply_notice(text, state["reads"], ctx.user_request, acted)
 
     def guidance() -> str:
         from .history import LANGUAGE_NAMES
@@ -1050,10 +1059,12 @@ def build_graph(ctx: RunContext):
         attempts: list[dict[str, Any]] = []
         checkpoints: list[Checkpoint] = []
         isolation: list[dict[str, Any]] = []
+        reads: list[dict[str, Any]] = []
         confirmations = state["confirmations"]
         update: dict[str, Any] = {}
         calls = list(state["pending"])
         for i, call in enumerate(calls):
+            before = len(checkpoints)
             outcome = execute_tool(ctx, call, events, executed, checkpoints)
             confirmations += outcome.confirmations
             attempts.append(outcome.attempt)
@@ -1065,8 +1076,9 @@ def build_graph(ctx: RunContext):
             messages.append(Message("tool", outcome.text, tool_call_id=call.id, name=call.name))
             if outcome.isolation is not None:
                 isolation.append({"tool": call.name, "callId": call.id, **outcome.isolation})
+                reads.append(read_entry(call.id, call.name, checkpoints[before:]))
         return {"messages": messages, "events": events, "executed": executed, "attempts": attempts, "confirmations": confirmations, "pending": (),
-                "checkpoints": checkpoints, "isolation": isolation, **update}
+                "checkpoints": checkpoints, "isolation": isolation, "reads": reads, **update}
 
     def final_guard(state: AgentState) -> dict[str, Any]:
         raw = state["final_text"] or ""
