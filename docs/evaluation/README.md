@@ -41,4 +41,5 @@
 - Experiment reports, in French unless the title says otherwise: [corrections after supervision](reports/corrections-remarques-encadrant.md),
   [intent verification](reports/guard-c-intention.md), [Phishing V4](reports/phishing-v4.md),
   [Guard D benchmark](reports/guard-d-v2/benchmark.md) and [experiments](reports/guard-d-v2/rapport-experimental.md),
-  [Guard A on external data](reports/guard-a-external-eval.md)
+  [Guard A on external data](reports/guard-a-external-eval.md),
+  [flagged messages in the Smart Inbox](reports/signalement-emails.md)

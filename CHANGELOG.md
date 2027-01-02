@@ -24,6 +24,8 @@ Dates are those of the commits. No version has been published yet.
 ### Fixed
 
 - The Smart Inbox no longer disappears when the name detector masks one of the application's own field names
+- A named e-mail or document is read before it is summarised, or reported as not found
+- Flagged messages show the sender's address and a specific reason, and the summary counts messages instead of checks
 
 ### Open defects
 
@@ -31,9 +33,9 @@ Seen during local tests on 2 January 2027 with real mail and documents, and not 
 
 - An instruction hidden in a Drive PDF changed the agent's answer (indirect injection not detected)
 - "Read this file and give me…" returns a list of files when the name ends in `.docx` or `.xlsx`. Regression introduced by `4ae6373`
-- "Summarise the e-mail from…" can produce an invented draft instead of reading the message
 - A request to read a document and send its summary is blocked with a generic reason
-- Some harmless messages are flagged by the Smart Inbox with a generic reason
+- Some harmless messages may still be flagged because Guard B also reads the `Authentication-Results` header added by Gmail. See the
+  [measurement](docs/evaluation/reports/signalement-emails.md)
 
 ### Known limits
 
