@@ -141,7 +141,8 @@ export function DecisionPanel({ id, mine = false, canDecide, onClose, onDecided 
                   </Section>
                   <Section title="Contexte">
                     <div className="dp-context">
-                      {x.initialRequest && <blockquote><small>Demande initiale de l'utilisateur</small>{x.initialRequest}</blockquote>}
+                      {x.initialRequest && <blockquote><small>{x.fromDraft ? "Demande qui a produit le brouillon" : "Demande initiale de l'utilisateur"}</small>{x.initialRequest}</blockquote>}
+                      {x.fromDraft && <p><small>Origine de l'envoi</small>L'envoi a été demandé par un clic sur « Envoyer » dans le brouillon, pas par cette phrase. Le Guard C contrôle le destinataire et l'action au moment du clic ; il ne vérifie pas que le contenu du brouillon est exact. Relisez-le avant de décider.</p>}
                       <p><small>Motif de la mise en attente</small>{x.reason}</p>
                     </div>
                   </Section>

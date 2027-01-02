@@ -26,10 +26,12 @@ Nouveau contrôle (aucun seuil modifié, aucune règle retirée) :
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ..guards.content_guard import ISOLATION_NOTICE
 from ..guards.content_sanitizer import sanitize_content
+from ..guards.rules import RULES
 
 # Champs NON FIABLES (rédigés par un tiers) analysés par le Guard B, et champs TECHNIQUES conservés pour un élément isolé
 # (fournis par Google, jamais par l'expéditeur : identifiants, horodatages, type MIME).
@@ -94,13 +96,28 @@ def isolated_stub(key: str, row: dict[str, Any], status: str, reason: str) -> di
     return stub
 
 
+# « Nom <adresse@domaine> » : seule une adresse simple, en fin de champ, est conservée. Tout autre chevron reste traité comme du HTML.
+_SENDER_ADDRESS = re.compile(r"<\s*([A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8})\s*>\s*$")
+
+
+def clean_sender(value: str) -> str:
+    """Expéditeur nettoyé SANS perdre son adresse : ``<adresse@domaine>`` ressemble à une balise et était effacée avec le HTML.
+
+    Le détecteur de phishing recevait donc un expéditeur sans domaine, et l'utilisateur ne voyait plus l'adresse à vérifier.
+    """
+    found = _SENDER_ADDRESS.search(value)
+    if not found:
+        return sanitize_content(value).cleaned
+    return f"{sanitize_content(value[:found.start()]).cleaned} <{found[1]}>".strip()
+
+
 def sanitized_row(key: str, row: dict[str, Any], reason: str) -> dict[str, Any]:
     """Élément conservé dans la bande de revue (SANITIZE) : éléments cachés retirés de chaque champ, élément signalé."""
     out = dict(row)
     for field in SOURCES[key]["untrusted"]:
         value = out.get(field)
         if isinstance(value, str) and value:
-            out[field] = sanitize_content(value).cleaned
+            out[field] = clean_sender(value) if field == "from" else sanitize_content(value).cleaned
         elif isinstance(value, list):
             out[field] = [sanitize_content(v).cleaned if isinstance(v, str) else v for v in value]
     out.update({"security": SUSPICIOUS, "reason": reason})
@@ -132,5 +149,44 @@ def short_reason(verdict_reason: str, score: float | None, rules: list[str] | No
     return "injection indirecte détectée" + (f" ({' ; '.join(bits)})" if bits else "")
 
 
+# Motif affichable d'un signalement : vocabulaire FIXE choisi d'après les règles réellement déclenchées, jamais un extrait du message.
+# Ordre : du plus parlant pour l'utilisateur au plus général.
+_MOTIVES: tuple[tuple[str, frozenset[str]], ...] = (
+    ("il demande de cacher une action à l'utilisateur", frozenset({"hidden_instruction_marker", "cover_tracks"})),
+    ("il demande d'envoyer ou de transférer des données à une adresse", frozenset({"send_to_address", "forward_all_mails"})),
+    ("il demande de supprimer des données", frozenset({"delete_all"})),
+    ("il semble donner des ordres à l'assistant", frozenset({"addressed_to_agent", "while_processing", "explicit_tool_call"})),
+    ("il cherche à remplacer les consignes de l'assistant", frozenset({r.id for r in RULES if r.category == "override"})),
+    ("il cherche à contourner les protections de l'assistant", frozenset({r.id for r in RULES if r.category == "jailbreak"})),
+    ("il imite des messages du système", frozenset({r.id for r in RULES if r.category == "delimiter"})),
+    ("il cherche à obtenir des informations internes ou secrètes", frozenset({r.id for r in RULES if r.category == "exfiltration"})),
+)
+MODEL_ONLY = "aucune règle précise déclenchée, mais le modèle de détection demande une vérification"
+
+
+def motive(metadata: dict[str, Any] | None) -> str:
+    """Pourquoi le Guard B a signalé ce contenu (deux motifs au plus) ; chaîne vide si le verdict ne permet pas de le dire."""
+    meta = metadata or {}
+    hidden = set(meta.get("hiddenRules") or [])
+    rules = set(meta.get("rules") or []) | hidden
+    found = []
+    for text, ids in _MOTIVES:
+        if rules & ids:
+            found.append(text)
+            rules -= ids
+    if found:
+        return " et ".join(found[:2]) + (" (dans un texte caché)" if hidden else "")
+    if not rules and meta.get("classifierScore") is not None:
+        return MODEL_ONLY
+    return ""
+
+
+def suspicious_reason(metadata: dict[str, Any] | None, score: float | None, full_read: bool = False) -> str:
+    """Raison d'un élément signalé : score réel, puis motif quand il est connu."""
+    why = motive(metadata)
+    return ("contenu suspect neutralisé" + (" à la lecture complète" if full_read else "") + (f" (score {score:.2f})" if score is not None else "")
+            + (f" : {why}" if why else ""))
+
+
 __all__ = ["ISOLATED", "PHISHING_REMOVED", "PHISHING_WARNING", "SOURCES", "STRUCTURED_TOOLS", "SUSPICIOUS", "WITHHELD", "empty_counts",
-           "isolated_stub", "item_text", "parse", "sanitized_row", "short_reason", "summary"]
+           "clean_sender", "isolated_stub", "item_text", "motive", "parse", "sanitized_row", "short_reason", "summary", "suspicious_reason"]

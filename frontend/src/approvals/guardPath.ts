@@ -58,7 +58,8 @@ const REASON: Record<string, string> = {
 
 const rank = (d: string) => SEVERITY.indexOf(d);
 
-export function guardPath(decisions: GuardAlert[] | null | undefined): PathStep[] {
+/** `suspended` : l'action attend (ou a attendu) un humain. Un moteur sans objection ne l'a donc pas « autorisée » à lui seul. */
+export function guardPath(decisions: GuardAlert[] | null | undefined, suspended = false): PathStep[] {
   const all = decisions ?? [];
   // Ordre réel d'enregistrement : un Guard exécuté prend la place de son premier verdict ; les autres gardent leur place habituelle.
   const firstAt = (id: StepId) => all.findIndex((d) => d.module === id);
@@ -84,9 +85,9 @@ export function guardPath(decisions: GuardAlert[] | null | undefined): PathStep[
     const known = rank(main.decision) >= 0;
     return {
       ...base, executed: true,
-      state: known ? (main.decision as StepState) : "NOT_EVALUATED",
+      state: !known ? "NOT_EVALUATED" : suspended && id === "ENGINE" && main.decision === "ALLOW" ? "CONFIRM" : (main.decision as StepState),
       determining: id !== "ENGINE" && main.decision !== "ALLOW" && main.decision === engine,
-      text: (main.decision !== "ALLOW" && main.reasonCode && id !== "ENGINE" && REASON[main.reasonCode]) || TEXT[id][main.decision] || `Décision enregistrée : ${main.decision}.`,
+      text: (suspended && id === "ENGINE" && main.decision === "ALLOW" && "Aucun contrôle ne s'y oppose, mais cette action exige toujours une décision humaine.") || (main.decision !== "ALLOW" && main.reasonCode && id !== "ENGINE" && REASON[main.reasonCode]) || TEXT[id][main.decision] || `Décision enregistrée : ${main.decision}.`,
     };
   });
 }

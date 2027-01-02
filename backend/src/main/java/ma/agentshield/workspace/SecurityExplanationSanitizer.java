@@ -150,6 +150,28 @@ public class SecurityExplanationSanitizer {
         return out;
     }
 
+    /** Decisions d'un controle d'action : codes de listes fermees uniquement, jamais de texte libre. */
+    public ArrayNode checks(JsonNode raw) {
+        ArrayNode out = json.createArrayNode();
+        for (JsonNode c : raw) {
+            String module = c.path("module").asText(""), decision = c.path("decision").asText("");
+            if (out.size() >= MAX_VERDICTS || !MODULES.contains(module) || !DECISIONS.contains(decision)) {
+                continue;
+            }
+            ObjectNode item = out.addObject();
+            item.put("module", module);
+            item.put("stage", "tool_call");
+            item.put("decision", decision);
+            putEnum(item, "attackType", c.path("attackType"), ATTACKS);
+            putEnum(item, "riskLevel", c.path("riskLevel"), RISKS);
+            String code = c.path("reasonCode").asText("");
+            if (REASON_CODE.matcher(code).matches()) {
+                item.put("reasonCode", code);
+            }
+        }
+        return out;
+    }
+
     private String bounded(String text, int max) {
         String masked = masker.mask(text);
         return masked.length() <= max ? masked : masked.substring(0, max);

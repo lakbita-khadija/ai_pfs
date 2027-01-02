@@ -404,9 +404,11 @@ class AgentService:
         checkpoints = [Checkpoint("tool_call", gate.decision if gate.decision != "ALLOW" else "CONFIRM", status, list(gate.events), tool,
                                   gate.reason_code or (None if gate.decision != "ALLOW" else "ENGINE_HUMAN_APPROVAL_REQUIRED"), simulated=not real)]
         primary, _ = explain_run(checkpoints, detect_language(args["body"] + " " + args.get("subject", "")), correlation, [])
-        out: dict[str, Any] = {"correlationId": correlation, "decision": "BLOCK" if gate.decision == "BLOCK" else "CONFIRM",
+        out_decision = "BLOCK" if gate.decision == "BLOCK" else "CONFIRM"
+        out: dict[str, Any] = {"correlationId": correlation, "decision": out_decision,
                                "explanation": primary.to_dict() if primary else None,
-                               "verdicts": [e.verdict for e in gate.events if e.verdict is not None], "pending": None}
+                               "verdicts": [e.verdict for e in gate.events if e.verdict is not None], "pending": None,
+                               "checks": self._checks(gate, out_decision, primary)}
         if gate.decision != "BLOCK":
             final_args = gate.arguments if gate.arguments is not None else args
             if final_args.get("to") != args["to"]:  # le destinataire n'est jamais réécrit par un contrôle : on refuse
@@ -426,6 +428,23 @@ class AgentService:
             }
         log.info("agent.prepare correlation_id=%s tool=%s decision=%s pending=%s real=%s", correlation, tool, out["decision"], out["pending"] is not None, real)
         return out
+
+    @staticmethod
+    def _checks(gate: Any, decision: str, primary: Any) -> list[dict[str, Any]]:
+        """Décisions de CET envoi, pour le panneau d'approbation : Guards C et D, puis la décision finale du moteur. Celle-ci vaut
+        CONFIRM même si aucun Guard n'a d'objection, car un envoi attend toujours un humain. Codes stables, aucun texte libre."""
+        rows = []
+        for e in gate.events:
+            if e.module == "ENGINE":
+                continue
+            v = e.verdict or {}
+            code = primary.reason_code if primary is not None and primary.module == e.module and e.decision == decision else None
+            rows.append({"module": e.module, "stage": "tool_call", "decision": e.decision, "attackType": v.get("attackType"),
+                         "riskLevel": v.get("riskLevel"), "reasonCode": code})
+        engine = gate.engine.verdict if gate.engine else None
+        rows.append({"module": "ENGINE", "stage": "tool_call", "decision": decision, "attackType": getattr(engine, "attack_type", None),
+                     "riskLevel": getattr(engine, "risk_level", None), "reasonCode": primary.reason_code if primary is not None else None})
+        return rows
 
     @staticmethod
     def _attach(ctx: Any, message: str, composition: dict[str, Any], text: str) -> str:

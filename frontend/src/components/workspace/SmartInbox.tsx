@@ -1,4 +1,4 @@
-import { contextual, groupNote, inboxAdvice, locationNote, showSummary, withheld } from "./inboxAdvice";
+import { contextual, flagged, groupNote, inboxAdvice, locationNote, showSummary, withheld } from "./inboxAdvice";
 import { useState } from "react";
 import { ExternalLink, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AppIcon } from "../ds/identity";
@@ -13,7 +13,6 @@ const securityLabels: Record<InboxMessage["security"], string> = {
 const priorityLabels: Record<InboxMessage["priority"], string> = {
   reply: "Réponse suggérée", information: "Information", review: "À examiner", unknown: "Non évalué",
 };
-const flagged = (m: InboxMessage) => !contextual(m) && !["checked", "unavailable"].includes(m.security);
 const caution = (m: InboxMessage) => flagged(m) || contextual(m) || m.security === "unavailable";
 const priorityExplanations: Record<InboxMessage["priority"], string> = {
   reply: "Une question ou une demande a été repérée.",

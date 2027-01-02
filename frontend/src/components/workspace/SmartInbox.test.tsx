@@ -56,4 +56,14 @@ describe("Smart Inbox", () => {
     expect(screen.queryByRole("button", { name: /Réponse suggérée/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Cette liste affiche/)).toBeInTheDocument();
   });
+  it("affiche le motif réel du signalement, sans score ni détail technique", () => {
+    const item = { ...base, security: "suspicious_content" as const, summary: "", summaryKind: "none" as const };
+    render(<SmartInbox view={{ ...view, mode: "security", items: [
+      { ...item, reason: "contenu suspect neutralisé (score 0.55) : il semble donner des ordres à l'assistant" },
+      { ...item, number: 2, reason: "contenu suspect neutralisé (score 0.61)" }, // réponse enregistrée avant les motifs
+    ] }} />);
+    expect(screen.getByText("Signalé par le Guard B : il semble donner des ordres à l'assistant.")).toBeInTheDocument();
+    expect(screen.getByText("Le Guard B a repéré du contenu suspect dans ce message.")).toBeInTheDocument();
+    expect(screen.queryByText(/0\.55|0\.61/)).not.toBeInTheDocument();
+  });
 });

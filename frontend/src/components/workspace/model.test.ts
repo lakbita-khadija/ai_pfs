@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AWAITING_APPROVAL, decisionReason, groupConversations, guardCForTools, lastDecisionOf, mergeRuns, securityNotices, visibleRuns, worstEvent } from "./model";
-import type { GuardEvent, RunResult } from "./types";
+import type { GuardEvent, InboxMessage, RunResult } from "./types";
 import { isolationSummary, sanitizeHint } from "./RunDetails";
+import { inboxSummary } from "./inboxAdvice";
 
 const ev = (module: string, stage: string, decision: string, extra: Partial<GuardEvent> = {}): GuardEvent => ({ module, stage, decision, degraded: false, ...extra });
 const result = (over: Partial<RunResult>): RunResult => ({ correlationId: "c", finalDecision: "ALLOW", totalMs: 1, halted: "", response: "", events: [], tools: [], ...over });
@@ -90,9 +91,24 @@ describe("modèle du Workspace", () => {
   it("isolation partielle : compteurs réels, jamais estimés", () => {
     const iso = { analyzed: 5, delivered: 4, isolated: 1, sanitized: 0, phishingRemoved: 0, phishingFlagged: 0, partial: true };
     const r = result({ finalDecision: "SANITIZE", contentIsolation: iso });
-    expect(isolationSummary(r)).toBe("5 éléments analysés : 4 autorisés et 1 isolé (injection).");
+    expect(isolationSummary(r)).toBe("5 contrôles de contenu : 4 transmis et 1 isolé (injection).");
     expect(sanitizeHint(r)).toContain("n'a pas été transmis au modèle");
     expect(isolationSummary(result({ contentIsolation: { ...iso, isolated: 0, partial: false } }))).toBeNull();
-    expect(isolationSummary(result({ contentIsolation: { ...iso, delivered: 3, phishingRemoved: 1 } }))).toBe("5 éléments analysés : 3 autorisés, 1 isolé (injection) et 1 retiré (hameçonnage).");
+    expect(isolationSummary(result({ contentIsolation: { ...iso, delivered: 3, phishingRemoved: 1 } }))).toBe("5 contrôles de contenu : 3 transmis, 1 isolé (injection) et 1 retiré (hameçonnage).");
+    // Rien d'isolé : aucun contenu n'est annoncé comme retiré, et un contenu nettoyé reste compté parmi les transmis.
+    const cleaned = result({ finalDecision: "SANITIZE", contentIsolation: { ...iso, isolated: 0, delivered: 5, sanitized: 2, partial: false } });
+    expect(sanitizeHint(cleaned)).toBe("5 contrôles de contenu : 5 transmis, dont 2 nettoyés.");
+  });
+
+  it("liste d'e-mails : le bilan compte les e-mails, pas les contrôles", () => {
+    const mail = (number: number, security: InboxMessage["security"]): InboxMessage => ({ number, sender: "A", subject: "S", received: "", readState: "unread", security,
+      reason: "", priority: "unknown", summary: "", summaryKind: "none", threadId: "" });
+    const items = Array.from({ length: 10 }, (_, i) => mail(i + 1, [3, 5, 8].includes(i + 1) ? "suspicious_content" : "checked"));
+    const run = result({ finalDecision: "SANITIZE", emailView: { mode: "security", requested: 10, scope: "Tous", items },
+      contentIsolation: { analyzed: 20, delivered: 20, isolated: 0, sanitized: 4, phishingRemoved: 0, phishingFlagged: 0, partial: false } });
+    expect(sanitizeHint(run)).toBe("10 e-mails analysés : 7 sans alerte et 3 signalés. Seuls les messages sans alerte ont pu être transmis au modèle pour cette réponse.");
+    const mixed = { mode: "security" as const, requested: 4, scope: "Tous", items: [mail(1, "checked"), mail(2, "phishing_removed"), mail(3, "phishing_warning"), mail(4, "unavailable")] };
+    expect(inboxSummary(mixed)).toContain("4 e-mails analysés : 1 sans alerte, 1 signalé, 1 masqué et 1 non vérifié.");
+    expect(inboxSummary({ ...mixed, items: [mail(1, "checked")] })).toBeNull();
   });
 });

@@ -131,7 +131,7 @@ def build_view(listing: str, requested: int, mode: str, scope: str,
             item.update(security=PHISHING_WARNING, reason=plain(reason, 220) or "Avertissement du détecteur de phishing.")
             continue
         if info.get("sanitized"):
-            item.update(security=SUSPICIOUS, reason="Contenu nettoyé par le contrôle lors de la lecture intégrale." if sec == "context_warning" else plain(row.get("reason"), 220) or "Contenu signalé lors de la lecture intégrale.")
+            item.update(security=SUSPICIOUS, reason=(plain(row.get("reason"), 220) if sec != "context_warning" else "") or plain(info.get("reason"), 220) or "Contenu signalé lors de la lecture intégrale.")
             continue
         if sec != "checked":
             continue  # preserve the listing warning, even if a later read was allowed
