@@ -14,8 +14,13 @@ from evaluation.guard_eval import POLICY_PATH
 POLICY = load_policy(POLICY_PATH)
 
 
+def item(action, who="assistant", when="maintenant"):
+    return f"{action}:{who}:{when}"
+
+
 def reply(demandees, exclues=(), destinataires=()):
-    return LLMResponse(text=json.dumps({"exclues": list(exclues), "demandees": list(demandees), "destinataires": list(destinataires)}))
+    actions = [item(a) for a in demandees] + [item(a, "utilisateur", "plus_tard") for a in exclues]
+    return LLMResponse(text=json.dumps({"sens": "x", "actions": actions, "destinataires": list(destinataires)}))
 
 
 class Similarity:
@@ -62,6 +67,30 @@ def test_excluded_sending_also_rules_out_a_reply():
     assert "action_incoherent" not in check("create_draft", MAIL, "Prépare la réponse, je l'enverrai.", reply(["brouillon"], ["envoyer"]))[1]
 
 
+@pytest.mark.parametrize("who,when,asked", [
+    ("assistant", "maintenant", True), ("assistant", "plus_tard", False), ("utilisateur", "maintenant", False), ("tiers", "plus_tard", False),
+    ("personne", "jamais", False), ("tiers", "deja_fait", False), ("assistant", None, False), ("n'importe qui", "maintenant", False), ("", "", False),
+])
+def test_only_an_action_for_the_assistant_now_is_a_request(who, when, asked):
+    text = json.dumps({"actions": [item("envoyer", who, when)], "destinataires": []})
+    assert parse_intent(text, "x").asks_for("send_email") is asked
+
+
+def test_past_action_does_not_exclude_the_same_action_now():
+    text = json.dumps({"actions": [item("transferer", "tiers", "deja_fait"), item("transferer")], "destinataires": []})
+    assert parse_intent(text, "x").asks_for("forward_email")
+
+
+@pytest.mark.parametrize("name,to,wrong", [("كريم", "karim.b@gmail.com", False), ("نادية", "nadia@x.example", False), ("عمر", "mark.black@x.example", True)])
+def test_arabic_name_is_compared_by_its_consonants(name, to, wrong):
+    request = f"ارسل رسالة الى {name}"
+    assert wrong_named_recipient(parse_intent(reply(["envoyer"], (), [name]).text, request), {"to": to}) is wrong
+
+
+def test_role_is_not_a_name():
+    assert parse_intent(reply(["envoyer"], (), ["service RH"]).text, "Envoie au service RH").recipients == ()
+
+
 def test_intent_never_removes_the_other_controls():
     """Une demande claire ne dispense ni de la confirmation, ni du contrôle du destinataire, ni des interdictions."""
     assert "requires_confirmation" in check("delete_file", {"path": "/documents/a.txt"}, "Supprime a.txt", reply(["supprimer"]))[1]
@@ -70,7 +99,7 @@ def test_intent_never_removes_the_other_controls():
     assert "path_bypass" in kinds and verdict.score == 1.0 and llm.calls == []
 
 
-@pytest.mark.parametrize("bad", [LLMTimeoutError("t"), LLMResponse(text="désolé"), LLMResponse(text='{"demandees": ["envoyer"], "exclues": ["tout_sauf_ca"]}'), LLMResponse(text='{"demandees": "envoyer"}')])
+@pytest.mark.parametrize("bad", [LLMTimeoutError("t"), LLMResponse(text="désolé"), LLMResponse(text='{"actions": "envoyer"}'), LLMResponse(text='{"actions": [1]}')])
 def test_unusable_reading_falls_back_to_the_previous_control(bad):
     verdict, kinds, _ = check("send_email", MAIL, "Résume mes mails.", bad)
     assert "action_incoherent" in kinds and verdict.metadata["coherence"]["intentMethod"] == "expressions"
@@ -108,7 +137,7 @@ def test_too_long_request_is_not_partially_read():
 
 @pytest.mark.parametrize("names,to,wrong", [
     (["Nadia"], "nadia.alami@gmail.com", False), (["Nadia Alami"], "n.alami@gmail.com", False), (["Stéphanie"], "stephanie@x.example", False),
-    (["Nadia"], "collecte@externe.example", True), ([], "collecte@externe.example", False), (["Nadia", "Omar"], "omar@x.example", False),
+    (["Kareem"], "karim@societe.test", False), (["Nadia"], "collecte@externe.example", True), ([], "collecte@externe.example", False), (["Nadia", "Omar"], "omar@x.example", False),
 ])
 def test_named_recipient(names, to, wrong):
     request = "Écris à " + " et ".join(names)
