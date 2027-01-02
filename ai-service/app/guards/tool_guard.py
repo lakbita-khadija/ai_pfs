@@ -41,7 +41,7 @@ from ..core.text import despace, fold, normalize, strip_invisible
 from ..models.verdict import AttackType, Guard, Verdict
 from .action_intent import unrequested, wrong_target
 from .coherence import CoherenceChecker, TfidfCoherence, describe_action
-from .intent_llm import TOOL_ACTIONS, RequestIntent, RequestIntentAnalyzer, wrong_named_recipient
+from .intent_llm import TOOL_ACTIONS, RequestIntent, RequestIntentAnalyzer, sending_to_nobody, wrong_named_recipient
 
 PROHIBITION_KINDS = frozenset({"tool_not_allowed", "invalid_arguments", "unexpected_parameter", "path_bypass", "canary_in_arguments"})
 _ENCODED_BYPASS = re.compile(r"%(?:2e|2f|5c|00)", re.IGNORECASE)
@@ -200,7 +200,10 @@ class ToolGuard(Guard):
     def _intent(tool: str, args: dict[str, Any], request: str, info: dict[str, Any], label: str | None, intent: RequestIntent | None = None) -> list[Finding]:
         """Action demandée ? cible nommée ? Appliqué même si la similarité dépasse le seuil. Sans ``intent``, expressions de ``action_intent``."""
         out: list[Finding] = []
-        info["requested"] = intent.asks_for(tool) if intent is not None else not unrequested(tool, request)
+        if intent is None or intent.unsure(tool):
+            info["requested"] = not unrequested(tool, request)
+        else:
+            info["requested"] = intent.asks_for(tool) and not (sending_to_nobody(tool, intent) and unrequested(tool, request))
         if not info["requested"]:
             out.append(Finding("action_incoherent", "action incohérente : la demande de l'utilisateur ne mentionne pas cette action"))
         target = wrong_target(tool, args, request, label)
@@ -235,8 +238,9 @@ class ToolGuard(Guard):
                 label = context.get("target_label")  # nom validé par le serveur (jamais une valeur du LLM)
                 extra, coherence_info = self._coherence(policy, tool, args, request, label if isinstance(label, str) else None)
                 read = self.intent.analyze(request) if self.intent is not None and tool in TOOL_ACTIONS else None
-                coherence_info["intentMethod"] = "llm" if read is not None else "expressions"
-                if read is not None:
+                certain = read is not None and not read.unsure(tool)
+                coherence_info["intentMethod"] = "llm" if certain else "expressions"
+                if certain:
                     # La similarité mesure le sujet, pas l'intention : pour une écriture, la lecture de la demande la remplace.
                     extra, coherence_info["coherent"] = [], True
                 findings += extra

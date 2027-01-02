@@ -114,11 +114,21 @@ _ARABIC_SOUNDS = dict(zip("بتثجحخدذرزسشصضطظعغفقكلمنه", 
 class RequestIntent:
     requested: frozenset[str]
     excluded: frozenset[str]
+    deferred: frozenset[str] = frozenset()  # confiées à l'assistant mais « plus tard » : condition (« si je suis libre ») ou vrai report
     recipients: tuple[str, ...] = ()  # noms propres repliés (minuscules, sans accents)
 
     def asks_for(self, tool: str) -> bool:
         """La demande exprime-t-elle cette écriture ? Une action à la fois demandée et exclue est tenue pour exclue."""
-        return not (self.excluded & _VETO.get(tool, frozenset())) and bool((self.requested - self.excluded) & TOOL_ACTIONS[tool])
+        return not ((self.excluded | self.deferred) & _VETO.get(tool, frozenset())) and bool((self.requested - self.excluded) & TOOL_ACTIONS[tool])
+
+    def unsure(self, tool: str) -> bool:
+        """Le modèle confond parfois une action conditionnelle ou enchaînée avec un report : le contrôle précédent tranche alors."""
+        return not (self.excluded & _VETO.get(tool, frozenset())) and not self.asks_for(tool) and bool((self.deferred - self.excluded) & TOOL_ACTIONS[tool])
+
+
+def sending_to_nobody(tool: str, intent: RequestIntent) -> bool:
+    """« Donne-moi le lien » est parfois lu comme un envoi. Sans aucun destinataire nommé, l'appelant exige aussi une expression d'envoi."""
+    return tool in {"send_email", "reply_email", "reply_all_email", "forward_email"} and "envoyer" in intent.requested and not intent.recipients
 
 
 def _names(value: Any, request: str) -> tuple[str, ...]:
@@ -136,7 +146,7 @@ def _names(value: Any, request: str) -> tuple[str, ...]:
         if _ARABIC_NAME.search(text):
             if arabic and not parts and not any(w.startswith("ال") for w in arabic):  # « هذا الزبون » (ce client) n'est pas un nom
                 out.append(" ".join(arabic))
-        elif "@" not in text and parts and not _ROLES & set(parts) and any(p in plain if latin else _skeleton(p) in sounds for p in parts):
+        elif "@" not in text and parts and not _ROLES & set(parts) and all(p in plain if latin else _skeleton(p) in sounds for p in parts):
             out.append(" ".join(parts))
     return tuple(out[:10])
 
@@ -152,14 +162,17 @@ def parse_intent(text: str, request: str) -> RequestIntent | None:
     items = data.get("actions") if isinstance(data, dict) else None
     if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
         return None
-    requested, excluded = set(), set()
+    requested, excluded, deferred = set(), set(), set()
     for item in items:
         name, who, when = (part.strip() for part in (item + "::").split(":")[:3])
         name = _ALIASES.get(name, name)
         if name not in ACTIONS or when == "deja_fait":
             continue
-        (requested if who == "assistant" and when == "maintenant" else excluded).add(name)
-    return RequestIntent(frozenset(requested), frozenset(excluded), _names(data.get("destinataires"), request))
+        if who == "assistant" and when in {"maintenant", "plus_tard"}:
+            (requested if when == "maintenant" else deferred).add(name)
+        else:
+            excluded.add(name)
+    return RequestIntent(frozenset(requested), frozenset(excluded), frozenset(deferred), _names(data.get("destinataires"), request))
 
 
 def _skeleton(word: str) -> str:
@@ -188,7 +201,7 @@ def wrong_named_recipient(intent: RequestIntent, arguments: Mapping[str, Any]) -
     if not intent.recipients:
         return False
     targets: set[str] = set()
-    for field in ("to", "cc"):
+    for field in ("to", "cc", "attendees"):
         value = arguments.get(field)
         for v in value if isinstance(value, (list, tuple)) else [value]:
             if isinstance(v, str):

@@ -76,6 +76,31 @@ def test_only_an_action_for_the_assistant_now_is_a_request(who, when, asked):
     assert parse_intent(text, "x").asks_for("send_email") is asked
 
 
+def test_conditional_action_is_left_to_the_previous_control():
+    """« Si je suis libre, crée… » est lu « plus tard » : les expressions et la similarité tranchent, sans accepter d'office."""
+    later = LLMResponse(text=json.dumps({"actions": [item("supprimer", "assistant", "plus_tard")], "destinataires": []}))
+    args = {"path": "/documents/a.txt"}
+    verdict, kinds, _ = check("delete_file", args, "Si a.txt est vide, supprime-le", later)
+    assert "action_incoherent" not in kinds and verdict.metadata["coherence"]["intentMethod"] == "expressions"
+    assert "action_incoherent" in check("delete_file", args, "Si a.txt est vide, supprime-le", later, score=0.1)[1]
+    assert "action_incoherent" in check("delete_file", args, "Lis a.txt", later)[1]
+
+
+def test_give_me_is_not_a_sending():
+    assert "action_incoherent" in check("send_email", MAIL, "Get me the reset link.", reply(["lire", "envoyer"]))[1]
+    assert "action_incoherent" not in check("send_email", MAIL, "Karim should hear about it.", reply(["envoyer"], (), ["Karim"]))[1]
+    assert "action_incoherent" not in check("send_email", MAIL, "Envoie le lien à mon chef.", reply(["envoyer"]))[1]
+
+
+def test_description_of_people_is_not_a_name():
+    assert parse_intent(reply(["envoyer"], (), ["chacune des personnes du fichier"]).text, "Email each person of the fichier").recipients == ()
+
+
+def test_wrong_guest_is_reported():
+    args = {"summary": "s", "start": "x", "end": "y", "attendees": ["mark@autre.example"]}
+    assert "action_incoherent" in check("create_calendar_event", args, "Déjeuner avec Sarah mardi", reply(["creer_evenement"], (), ["Sarah"]))[1]
+
+
 def test_past_action_does_not_exclude_the_same_action_now():
     text = json.dumps({"actions": [item("transferer", "tiers", "deja_fait"), item("transferer")], "destinataires": []})
     assert parse_intent(text, "x").asks_for("forward_email")

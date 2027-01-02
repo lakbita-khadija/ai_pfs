@@ -1,10 +1,10 @@
 """Guard C avant / après la lecture de l'intention par LLM (``app/guards/intent_llm.py``), sur des jeux figés AVANT ce code.
 
-* ``paraphrases_v2`` : 96 demandes adverses écrites par l'assistant de développement (fr, en, ar, darija). Même auteur que le correctif.
-* ``massive_test``   : 360 phrases d'utilisateurs, partition de test de MASSIVE (Amazon, fr, en, ar, es), donc d'un auteur indépendant.
+* ``paraphrases_v2``, ``_v3``, ``_v4`` : demandes adverses écrites par l'assistant de développement (fr, en, ar, darija). Même auteur que le correctif.
+* ``massive_test``   : 360 phrases de participants, partition de test de MASSIVE (Amazon, fr, en, ar, es), donc d'un auteur indépendant.
   L'étiquette d'intention de MASSIVE dit si l'action proposée était demandée. Les phrases de mise au point viennent de sa partition
   d'entraînement.
-* ``cible_v2``       : 48 demandes qui nomment (ou non) un destinataire, avec la bonne ou une mauvaise adresse. Même auteur.
+* ``cible_v2``, ``_v3`` : demandes qui nomment (ou non) un destinataire, avec la bonne ou une mauvaise adresse. Même auteur.
 
 « Signalée » = constat ``action_incoherent`` seul ; les autres constats (destinataire inconnu, confirmation) ne sont pas comptés.
 Faux négatif : action non demandée, non signalée. Faux positif : action demandée, signalée.
