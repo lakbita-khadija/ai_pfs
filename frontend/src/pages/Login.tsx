@@ -40,7 +40,7 @@ export default function Login() {
   return (
     <main className="lg">
       <LoginBrandPanel />
-      <section className="lg-access" aria-label="Authentication">
+      <section className="lg-access" aria-label="Authentification">
         <LoginForm onSubmit={onSubmit} failure={failure} />
       </section>
     </main>

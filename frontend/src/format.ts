@@ -34,13 +34,13 @@ export const ATTACK_LABEL: Record<string, string> = {
 export const SEVERITY_LABEL: Record<string, string> = { low: "Faible", medium: "Moyenne", high: "Élevée" };
 
 /** Libellés anglais usuels en SOC (catégories de menaces), utilisés comme sous-titres. */
-export const ATTACK_LABEL_EN: Record<string, string> = {
-  direct_injection: "Direct Prompt Injection",
-  indirect_injection: "Indirect Prompt Injection",
-  data_leak: "Data Leakage",
-  tool_abuse: "Tool Abuse",
-  phishing: "Phishing",
-  none: "—",
+/** Ce que recouvre chaque catégorie, en une ligne. */
+export const ATTACK_HINT: Record<string, string> = {
+  direct_injection: "Manipulation dans la requête",
+  indirect_injection: "Consignes dans un contenu lu",
+  data_leak: "Divulgation de données sensibles",
+  tool_abuse: "Action sensible ou non conforme",
+  phishing: "E-mail frauduleux",
 };
 
 export const GUARD_LABEL: Record<string, string> = {
@@ -49,6 +49,7 @@ export const GUARD_LABEL: Record<string, string> = {
   C: "Guard C · Usage des outils",
   D: "Guard D · DLP",
   ENGINE: "Moteur de décision",
+  phishing: "Détecteur de phishing (Guard B)",
 };
 export const GUARD_SHORT: Record<string, string> = { A: "Guard A", B: "Guard B", C: "Guard C", D: "Guard D", ENGINE: "Moteur" };
 

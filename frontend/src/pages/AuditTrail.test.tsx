@@ -31,7 +31,7 @@ describe("Journal d'audit", () => {
     const { api } = renderApp("/audit", routes());
     await screen.findByRole("table");
     await user.selectOptions(screen.getByLabelText("Action"), "AUTH_LOGIN");
-    await user.selectOptions(screen.getByLabelText("Résultat"), "FAILURE");
+    await user.selectOptions(screen.getByLabelText("Résultat technique"), "FAILURE");
     await waitFor(() => {
       const url = api.calls.filter((c) => c.url.startsWith("/api/audit/log?")).at(-1)!.url;
       expect(url).toContain("action=AUTH_LOGIN");
@@ -61,7 +61,7 @@ describe("Journal d'audit", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     const { api } = renderApp("/audit", { ...routes(), ...as(ADMIN_USER), "GET /api/approvals": { body: { items: [], page: 0, size: 1, total: 0 } }, "GET /api/audit/log/export": { body: "a;b" } });
     await screen.findByRole("table");
-    await user.selectOptions(screen.getByLabelText("Résultat"), "DENIED");
+    await user.selectOptions(screen.getByLabelText("Résultat technique"), "DENIED");
     await user.click(screen.getByRole("button", { name: "Exporter en CSV" }));
     await waitFor(() => expect(api.calls.some((c) => c.url.startsWith("/api/audit/log/export?") && c.url.includes("outcome=DENIED"))).toBe(true));
     expect(click).toHaveBeenCalled();

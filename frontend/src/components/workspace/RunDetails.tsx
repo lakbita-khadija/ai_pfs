@@ -1,4 +1,4 @@
-import { ChevronDown, Hand, Info, OctagonX, ShieldCheck } from "lucide-react";
+import { ChevronDown, Hand, Info, ShieldX, ShieldCheck } from "lucide-react";
 import { GuardChecklist } from "./GuardChecklist";
 import { chatExplanation, decisionReason, securityNotices } from "./model";
 import type { RunResult } from "./types";
@@ -23,12 +23,12 @@ export function actionsSummary(result: RunResult): string {
 }
 
 /** Actions et contrôles détaillés : toujours repliés par défaut, jamais plus visibles que la réponse. */
-export function ActionsSummary({ result }: { result: RunResult }) {
+export function ActionsSummary({ result, tracked = false }: { result: RunResult; /** L'état réel de l'action est suivi par la carte d'approbation : le relevé du tour, figé à la demande, ne doit pas le contredire. */ tracked?: boolean }) {
   if (result.tools.length === 0 && result.finalDecision === "ALLOW") return null;
   return (
     <details className="ws-actions">
       <summary>
-        <span>{actionsSummary(result)}</span>
+        <span>{tracked ? "Contrôles effectués à la demande" : actionsSummary(result)}</span>
         <ChevronDown aria-hidden="true" size={14} className="ws-actions-chevron" />
       </summary>
       <div className="ws-actions-body">
@@ -54,7 +54,7 @@ export function BlockNotice({ result, onDetails }: { result: RunResult; onDetail
   const t = e?.language === "en" ? BLOCK_LABELS.en : BLOCK_LABELS.fr;
   return (
     <section className="ws-block" aria-label={e?.language === "en" ? "Request blocked" : "Demande bloquée"}>
-      <header><OctagonX aria-hidden="true" size={17} /><strong>{e?.title ?? "Demande bloquée"}</strong></header>
+      <header><span className="ws-block-icon" aria-hidden="true"><ShieldX size={18} /></span><strong>{e?.title ?? "Demande bloquée"}</strong></header>
       <p className="ws-block-lead">{e ? e.userExplanation : decisionReason(result)}</p>
       {e && (
         <dl className="ws-block-grid">

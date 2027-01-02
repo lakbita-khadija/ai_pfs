@@ -23,7 +23,7 @@ const TEXT: Record<string, { title: string; text: Record<string, string> }> = {
   },
   C: {
     title: "Outils vérifiés",
-    text: { ALLOW: "Appels d'outils conformes à la politique.", SANITIZE: "Paramètres nettoyés.", CONFIRM: "Action sensible : votre accord est nécessaire.", BLOCK: "Appel d'outil bloqué." },
+    text: { ALLOW: "Appels d'outils conformes à la politique.", SANITIZE: "Paramètres nettoyés.", CONFIRM: "Action sensible : une approbation humaine est nécessaire.", BLOCK: "Appel d'outil bloqué." },
   },
   D: {
     title: "Sortie contrôlée",

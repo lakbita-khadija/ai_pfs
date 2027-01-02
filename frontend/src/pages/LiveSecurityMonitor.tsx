@@ -82,8 +82,7 @@ export default function LiveSecurityMonitor() {
   return (
     <div className="ds-page">
       <PageHeader
-        eyebrow="Opérations de sécurité"
-        title="Live Security Monitor"
+        title="Surveillance en direct"
         lead="Verdicts émis par les Guards sur chaque message, contenu d'outil et action de l'agent. Les filtres sont appliqués côté serveur."
         actions={
           <>

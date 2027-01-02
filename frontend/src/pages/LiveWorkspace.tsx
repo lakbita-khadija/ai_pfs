@@ -16,6 +16,7 @@ import { SecurityInspector } from "../components/workspace/SecurityInspector";
 import { WorkspaceHeader } from "../components/workspace/WorkspaceHeader";
 import { useWorkspace } from "../components/workspace/useWorkspace";
 import "./LiveWorkspace.css";
+import "../styles/workspace.css";
 
 const MOBILE = "(max-width: 860px)";
 

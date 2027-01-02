@@ -47,7 +47,7 @@ afterEach(() => {
 describe("Nouvelle interface du chat", () => {
   it("?panel=emails ouvre le panneau avec la dernière lecture réelle et le verdict du Guard B", async () => {
     renderApp("/workspace?panel=emails", routes([READ_RUN]));
-    const panel = await screen.findByRole("complementary", { name: "Panneau Emails" });
+    const panel = await screen.findByRole("complementary", { name: "Panneau E-mails" });
     const card = await within(panel).findByRole("region", { name: "Dernière lecture de l'agent" });
     expect(within(card).getByText("Nettoyé")).toBeInTheDocument(); // SANITIZE du Guard B, pas un calcul du frontend
     expect(within(card).getByText("Données sensibles masquées")).toBeInTheDocument(); // SANITIZE du Guard D
@@ -57,10 +57,10 @@ describe("Nouvelle interface du chat", () => {
   it("le bouton de l'en-tête ouvre et ferme le panneau sans quitter la conversation", async () => {
     const user = userEvent.setup();
     renderApp("/workspace", routes([READ_RUN]));
-    await user.click(await screen.findByRole("button", { name: "Ouvrir le panneau Emails, Drive, Agenda" }));
-    expect(await screen.findByRole("complementary", { name: "Panneau Emails" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Ouvrir le panneau E-mails, Drive, Agenda" }));
+    expect(await screen.findByRole("complementary", { name: "Panneau E-mails" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Fermer le panneau" }));
-    expect(screen.queryByRole("complementary", { name: "Panneau Emails" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Panneau E-mails" })).not.toBeInTheDocument();
   });
 
   it("une action rapide du panneau envoie la demande à l'agent", async () => {
@@ -75,7 +75,7 @@ describe("Nouvelle interface du chat", () => {
   it("une action qui demande un paramètre remplit le champ sans l'envoyer", async () => {
     const user = userEvent.setup();
     const { api } = renderApp("/workspace?panel=emails", routes([]));
-    const panel = await screen.findByRole("complementary", { name: "Panneau Emails" });
+    const panel = await screen.findByRole("complementary", { name: "Panneau E-mails" });
     await waitFor(() => expect(within(panel).getByRole("button", { name: /Rédiger une réponse/ })).toBeEnabled());
     await user.click(within(panel).getByRole("button", { name: /Rédiger une réponse/ }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Prépare une réponse à l'e-mail de ");
@@ -84,7 +84,7 @@ describe("Nouvelle interface du chat", () => {
 
   it("analyste : la carte d'approbation s'affiche mais sans boutons de décision", async () => {
     renderApp("/workspace", routes([SEND_RUN]));
-    const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un email" });
+    const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un e-mail" });
     expect(within(card).getByText("En attente d'approbation")).toBeInTheDocument(); // état réel, lu via l'API du demandeur
     expect(within(card).queryByRole("button", { name: /Approuver/ })).not.toBeInTheDocument();
     expect(within(card).getByText(/Seul un autre compte approbateur ou administrateur/)).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe("Nouvelle interface du chat", () => {
       "GET /api/approvals/ap-9": () => ({ body: { ...APPROVAL, status } }),
       "POST /api/approvals/ap-9/approve": () => { status = "APPROVED"; return { body: { ...APPROVAL, status } }; },
     }));
-    const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un email" });
+    const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un e-mail" });
     expect(await within(card).findByText("julie@example.com")).toBeInTheDocument();
     expect(within(card).getByText(/Envoi d'un email à un destinataire externe/)).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: /Approuver/ }));
@@ -115,7 +115,7 @@ describe("Nouvelle interface du chat", () => {
     expect(await screen.findByText("Des données sensibles ont été masquées et une partie du contenu lu a été filtrée par sécurité.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Décision du Guard|Demande bloquée/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Détails de sécurité" }));
-    expect(screen.getByRole("complementary", { name: "Security Inspector" })).toHaveClass("is-open");
+    expect(screen.getByRole("complementary", { name: "Détails de sécurité" })).toHaveClass("is-open");
   });
 });
 

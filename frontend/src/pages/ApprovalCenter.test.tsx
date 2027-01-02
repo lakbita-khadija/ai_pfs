@@ -40,6 +40,19 @@ describe("Approval Center", () => {
     await waitFor(() => expect(api.calls.some((c) => c.url.includes("search=rapport"))).toBe(true));
   });
 
+  it("filtres par risque et par application : appliqués aux demandes réelles, et annoncés comme partiels au-delà de la limite", async () => {
+    const user = userEvent.setup();
+    const items = [approval(), approval({ id: "ap-2", riskLevel: "low", toolName: "create_calendar_event", parameters: { summary: "Revue" } })];
+    renderApp("/approvals", routes(items, { "GET /api/approvals": { body: pageOf(items, 900) } }));
+    await screen.findAllByRole("button", { name: "Voir la demande ap-2" });
+    await user.selectOptions(screen.getByLabelText("Risque"), "high");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Voir la demande ap-2" })).not.toBeInTheDocument());
+    expect(screen.getAllByRole("button", { name: "Voir la demande ap-1" }).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/demandes les plus récentes sur 900/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Application"), "Agenda");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Voir la demande ap-1" })).not.toBeInTheDocument());
+  });
+
   it("détail : action exacte, destinataire, contenu, conséquences, empreinte et historique", async () => {
     renderApp("/approvals", routes());
     const panel = await open();
@@ -71,11 +84,11 @@ describe("Approval Center", () => {
     expect(screen.queryByText(/l'outil a confirmé/)).not.toBeInTheDocument();
   });
 
-  it("rejeter n'appelle jamais approve", async () => {
+  it("refuser n'appelle jamais approve", async () => {
     const user = userEvent.setup();
     const { api } = renderApp("/approvals", routes([approval()], { "POST /api/approvals/ap-1/reject": { body: approval({ status: "REJECTED" }) } }));
     const panel = await open();
-    await user.click(await within(panel).findByRole("button", { name: "Rejeter" }));
+    await user.click(await within(panel).findByRole("button", { name: "Refuser" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirmer le refus" }));
     await waitFor(() => expect(api.calls.some((c) => c.url === "/api/approvals/ap-1/reject")).toBe(true));
     expect(api.calls.some((c) => c.url.endsWith("/approve"))).toBe(false);
@@ -104,7 +117,7 @@ describe("Approval Center", () => {
   it("une demande décidée n'offre plus de décision et montre l'auteur", async () => {
     renderApp("/approvals", routes([approval({ status: "APPROVED", decidedBy: "valideur", decidedAt: "2026-12-13T09:10:00Z", executionStatus: "EXECUTED" })]));
     const panel = await open();
-    expect(await within(panel).findByText(/valideur le/)).toBeInTheDocument();
+    expect((await within(panel).findAllByText(/valideur le/)).length).toBeGreaterThan(0);
     expect(within(panel).queryByRole("button", { name: "Approuver" })).not.toBeInTheDocument();
   });
 
@@ -116,8 +129,8 @@ describe("Approval Center", () => {
     expect(await screen.findByText("Impossible de charger les données.")).toBeInTheDocument();
   });
 
-  it.each([["OWN_REQUEST", /En attente d'une approbation indépendante/, "Retirer ma demande"], ["EDITED_CONTENT", /Vous avez modifié le contenu/, "Rejeter"],
-    ["UNKNOWN_REQUESTER", /Le demandeur est inconnu/, "Rejeter"]] as const)(
+  it.each([["OWN_REQUEST", /En attente d'une approbation indépendante/, "Retirer ma demande"], ["EDITED_CONTENT", /Vous avez modifié le contenu/, "Refuser"],
+    ["UNKNOWN_REQUESTER", /Le demandeur est inconnu/, "Refuser"]] as const)(
     "%s : aucun bouton Approuver, même pour un administrateur", async (approvalBlock, note, reject) => {
       renderApp("/approvals", { ...routes([approval({ approvalBlock, ownRequest: approvalBlock === "OWN_REQUEST" })]), ...as(ADMIN_USER) });
       const panel = await open();
@@ -138,11 +151,17 @@ describe("Approval Center", () => {
     const panel = await open();
     expect(await within(panel).findByText("Envoie le rapport au client")).toBeInTheDocument();
     const verdicts = within(panel).getByRole("list", { name: "Décisions des Guards" });
-    expect(within(verdicts).getByText("Guard D").closest("li")).toHaveTextContent(/^Guard DAutoriséAppel d'outil$/); // jamais « fuite de données » si rien n'est détecté
+    const d = within(verdicts).getByText("Guard D").closest("li")!;
+    expect(d).toHaveTextContent("Autorisé");
+    expect(d).toHaveTextContent("Aucune fuite de données sensibles détectée.");
+    expect(d).not.toHaveTextContent(/gravité|D_OK|· Fuite de données/); // jamais présenté comme une fuite si rien n'est détecté
+    for (const g of ["Guard A", "Moteur de décision"]) expect(within(verdicts).getByText(g).closest("li")).toHaveTextContent("Non évalué"); // aucun verdict : jamais « validé »
+    expect(within(verdicts).getByText("Guard B").closest("li")).toHaveTextContent("Non applicable");
     expect(within(verdicts).getByText("Guard C")).toBeInTheDocument();
-    expect(within(verdicts).getByText("À confirmer")).toBeInTheDocument();
-    expect(within(verdicts).getByText("Appel d'outil · gravité élevée · C_UNKNOWN_RECIPIENT")).toBeInTheDocument();
-    expect(within(panel).getByText("analyste")).toBeInTheDocument();
+    expect(within(verdicts).getAllByText("À confirmer").length).toBeGreaterThan(0);
+    expect(within(verdicts).getByText("Appel d'outil · gravité élevée")).toBeInTheDocument();
+    expect(within(verdicts).getByText("C_UNKNOWN_RECIPIENT")).toBeInTheDocument();
+    expect(within(panel).getAllByText("analyste").length).toBeGreaterThan(0);
   });
 
   it("analyste : voit ses demandes et leur statut, sans décision ni appel réservé aux approbateurs", async () => {
@@ -154,7 +173,7 @@ describe("Approval Center", () => {
     expect(screen.getByText("valideur")).toBeInTheDocument();
     const panel = await open();
     expect(await within(panel).findByText(/un autre compte habilité doit décider/)).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: /Approuver|Rejeter|Retirer/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Approuver|Refuser|Retirer/ })).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.url.startsWith("/api/approvals"))).toBe(false);
   });
 

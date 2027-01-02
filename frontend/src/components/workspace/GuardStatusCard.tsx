@@ -1,6 +1,7 @@
 import { CircleCheck, CircleDashed } from "lucide-react";
 import { DecisionBadge } from "./DecisionBadge";
 import { ATTACK_LABEL, RISK_LABEL, STAGE_LABEL, formatMs, formatScore, worstEvent, type GUARDS } from "./model";
+import { DECISION_LABEL } from "../../format";
 import type { GuardEvent } from "./types";
 
 interface Props {
@@ -14,22 +15,22 @@ export function GuardStatusCard({ guard, events }: Props) {
   if (!main) {
     return (
       <section className="ws-guard is-idle" aria-label={`${guard.name} : non exécuté`}>
-        <header><span className="ws-letter">{guard.module}</span><h3>{guard.name}</h3></header>
-        <p className="ws-guard-status"><CircleDashed aria-hidden="true" size={14} /> Not executed <span className="ws-muted">score —  latence —</span></p>
+        <header><span className="ws-letter">{guard.module}</span><h3>{guard.name}<small>{guard.role}</small></h3></header>
+        <p className="ws-guard-status"><CircleDashed aria-hidden="true" size={14} /> Non exécuté <span className="ws-muted">score — · latence —</span></p>
         <p className="ws-muted ws-guard-note">Aucun verdict enregistré pour cette exécution.</p>
       </section>
     );
   }
   const attack = main.attackType ? (ATTACK_LABEL[main.attackType] ?? main.attackType) : undefined;
   return (
-    <section className="ws-guard" aria-label={`${guard.name} : ${main.decision}`}>
+    <section className="ws-guard" aria-label={`${guard.name} : ${DECISION_LABEL[main.decision] ?? main.decision}`}>
       <header>
         <span className="ws-letter">{guard.module}</span>
-        <h3>{guard.name}</h3>
+        <h3>{guard.name}<small>{guard.role}</small></h3>
         <DecisionBadge decision={main.decision} />
       </header>
       <p className="ws-guard-status">
-        <span className="ws-exec"><CircleCheck aria-hidden="true" size={14} /> Executed</span>
+        <span className="ws-exec"><CircleCheck aria-hidden="true" size={14} /> Exécuté</span>
         <span>score <b className="ws-num">{formatScore(main.score)}</b></span>
         <span>latence <b className="ws-num">{formatMs(main.latencyMs)}</b></span>
       </p>

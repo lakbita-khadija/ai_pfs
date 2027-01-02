@@ -8,23 +8,23 @@ import type { SessionUser } from "../../types";
  * L'ancien « Attack Simulation Lab » est retiré de l'interface ; les jeux de données et scripts d'évaluation restent dans le dépôt.
  */
 export interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; group: NavGroup; permissions: Permission[]; badge?: "approvals" }
-export type NavGroup = "ESPACE DE TRAVAIL" | "OPÉRATIONS DE SÉCURITÉ" | "ANALYSE ET TRAÇABILITÉ" | "ADMINISTRATION" | "PARAMÈTRES";
+export type NavGroup = "Espace de travail" | "Opérations de sécurité" | "Analyse et traçabilité" | "Administration" | "Paramètres";
 
-export const NAV_GROUPS: NavGroup[] = ["ESPACE DE TRAVAIL", "OPÉRATIONS DE SÉCURITÉ", "ANALYSE ET TRAÇABILITÉ", "ADMINISTRATION", "PARAMÈTRES"];
+export const NAV_GROUPS: NavGroup[] = ["Espace de travail", "Opérations de sécurité", "Analyse et traçabilité", "Administration", "Paramètres"];
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Vue d'ensemble", icon: LayoutDashboard, group: "ESPACE DE TRAVAIL", end: true, permissions: ["overview:view"] },
-  { to: "/workspace", label: "AI Agent Workspace", icon: Bot, group: "ESPACE DE TRAVAIL", permissions: ["workspace:use"] },
-  { to: "/monitor", label: "Live Security Monitor", icon: Radar, group: "OPÉRATIONS DE SÉCURITÉ", permissions: ["events:view"] },
-  { to: "/threats", label: "Threats & Incidents", icon: TriangleAlert, group: "OPÉRATIONS DE SÉCURITÉ", permissions: ["incidents:view"] },
-  { to: "/approvals", label: "Approval Center", icon: ClipboardCheck, group: "OPÉRATIONS DE SÉCURITÉ", permissions: ["approvals:own", "approvals:view"], badge: "approvals" },
-  { to: "/audit", label: "Journal d'audit", icon: ScrollText, group: "ANALYSE ET TRAÇABILITÉ", permissions: ["audit:view"] },
-  { to: "/analytics", label: "Detection Analytics", icon: ChartColumn, group: "ANALYSE ET TRAÇABILITÉ", permissions: ["analytics:view"] },
-  { to: "/settings", label: "Paramètres", icon: Settings, group: "ADMINISTRATION", permissions: ["settings:view"] },
+  { to: "/", label: "Vue d'ensemble", icon: LayoutDashboard, group: "Espace de travail", end: true, permissions: ["overview:view"] },
+  { to: "/workspace", label: "AI Agent Workspace", icon: Bot, group: "Espace de travail", permissions: ["workspace:use"] },
+  { to: "/monitor", label: "Surveillance en direct", icon: Radar, group: "Opérations de sécurité", permissions: ["events:view"] },
+  { to: "/threats", label: "Menaces et incidents", icon: TriangleAlert, group: "Opérations de sécurité", permissions: ["incidents:view"] },
+  { to: "/approvals", label: "Centre d'approbation", icon: ClipboardCheck, group: "Opérations de sécurité", permissions: ["approvals:own", "approvals:view"], badge: "approvals" },
+  { to: "/audit", label: "Journal d'audit", icon: ScrollText, group: "Analyse et traçabilité", permissions: ["audit:view"] },
+  { to: "/analytics", label: "Analyse des détections", icon: ChartColumn, group: "Analyse et traçabilité", permissions: ["analytics:view"] },
+  { to: "/settings", label: "Paramètres", icon: Settings, group: "Administration", permissions: ["settings:view"] },
 ];
 
 /** Un compte sans accès à la plateforme (approbateur) n'a que ses paramètres personnels : la catégorie Administration disparaît. */
-const PERSONAL_SETTINGS = { label: "Mon compte", group: "PARAMÈTRES" } as const;
+const PERSONAL_SETTINGS = { label: "Mon compte", group: "Paramètres" } as const;
 
 /** Entrées visibles pour ce compte, dérivées de ses permissions. Une catégorie sans entrée n'est pas affichée (Sidebar). */
 export function navItems(user: SessionUser | null | undefined): NavItem[] {
@@ -38,7 +38,7 @@ export function currentItem(pathname: string, user: SessionUser | null | undefin
   return navItems(user).find((i) => matches(i, pathname));
 }
 
-/** Page d'accueil : l'approbateur arrive sur l'Approval Center, les autres rôles sur la vue d'ensemble. */
+/** Page d'accueil : l'approbateur arrive sur le Centre d'approbation, les autres rôles sur la vue d'ensemble. */
 export function landingPath(user: SessionUser | null | undefined): string {
   return can(user, "approvals:decide") && !can(user, "workspace:use") ? "/approvals" : "/";
 }

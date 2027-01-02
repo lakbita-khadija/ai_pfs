@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { ChatMessage } from "./ChatMessage";
 import type { AttachmentChange, AttachmentChangeResult, Composition, Run, AutoReply } from "./types";
@@ -24,7 +24,7 @@ interface Props {
 
 /**
  * Fil de la conversation. La liste de demandes suggérées a été retirée : le Workspace reste centré sur la conversation.
- * Les actions en attente d'approbation restent accessibles dans les cartes de la conversation et dans l'Approval Center.
+ * Les actions en attente d'approbation restent accessibles dans les cartes de la conversation et dans le Centre d'approbation.
  */
 export function ChatPanel({ runs, selectedId, hasConversation, onInspect, onSend, onSuggest, onSaveComposition, onSendComposition, onChangeAttachment, onEditAutoReply, sending = false }: Props) {
   const end = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function ChatPanel({ runs, selectedId, hasConversation, onInspect, onSend
     <div className="ws-messages" role="log" aria-live="polite" aria-label="Messages" ref={log} onScroll={onScroll}>
       {runs.length === 0 && (
         <div className="ws-empty">
-          <span className="ws-empty-logo" aria-hidden="true"><Sparkles size={22} /></span>
+          <span className="ws-empty-logo" aria-hidden="true"><ShieldCheck size={26} strokeWidth={1.8} /></span>
           <p className="ws-empty-title"><strong>{hasConversation ? "Comment puis-je vous aider ?" : "Créez une conversation pour commencer"}</strong></p>
           <p className="ws-muted">{hasConversation ? "Posez une question, rédigez un e-mail, importez un document ou consultez votre agenda, en toute sécurité." : "Utilisez « Nouvelle conversation » dans l'historique."}</p>
           {hasConversation && onSuggest && <ProactiveSuggestions onUse={onSuggest} />}

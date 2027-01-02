@@ -63,8 +63,7 @@ export default function DetectionAnalytics() {
   return (
     <div className="ds-page">
       <PageHeader
-        eyebrow="Analyse et traçabilité"
-        title="Detection Analytics"
+        title="Analyse des détections"
         lead="Activité opérationnelle des Guards et performances mesurées sur des jeux de données étiquetés. Les deux ne sont jamais mélangées."
       />
       <Operational />
@@ -118,7 +117,7 @@ function Operational() {
                   </table>
                 </TableWrap>
               </Card>
-              <Card className="span-12" flush title="Codes de raison les plus fréquents" subtitle="Justifications enregistrées avec chaque verdict non ALLOW">
+              <Card className="span-12" flush title="Codes de raison les plus fréquents" subtitle="Justifications enregistrées avec chaque verdict">
                 <TableWrap label="Codes de raison">
                   <table className="ds-table">
                     <thead><tr><th scope="col">Module</th><th scope="col">Code</th><th scope="col" className="num">Occurrences</th></tr></thead>
@@ -132,7 +131,7 @@ function Operational() {
                 </TableWrap>
               </Card>
               <div className="span-12">
-                <Notice>Phishing (trafic réel) : <strong>{formatCount(d.kpis.suspiciousEmails)}</strong> email(s) signalé(s) par le détecteur sur la période. Ce volume ne dit rien de la justesse du détecteur, mesurée uniquement dans la section 2.</Notice>
+                <Notice>Phishing (trafic réel) : <strong>{formatCount(d.kpis.suspiciousEmails)}</strong> e-mail(s) signalé(s) par le détecteur sur la période. Ce volume ne dit rien de la justesse du détecteur, mesurée uniquement dans la section 2.</Notice>
               </div>
             </div>
           );

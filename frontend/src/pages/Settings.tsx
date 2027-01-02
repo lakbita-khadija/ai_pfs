@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Cpu, FolderOpen, KeyRound, Laptop, Link2, Lock, Mail, Moon, Palette, RefreshCw, ShieldCheck, Sun, Unlink, UserRound, type LucideIcon } from "lucide-react";
+import { Bot, Check, Cpu, FolderOpen, KeyRound, Laptop, Link2, Lock, Moon, Palette, RefreshCw, ShieldCheck, Sun, Unlink, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -12,7 +12,8 @@ import { autoRepliesService, policyService, servicesService } from "../services/
 import { ApiError } from "../services/http";
 import type { AutoReplySettings, DriveFolder, GoogleAccount, Integration, Integrations } from "../types";
 import { AUTO_REPLY_CATEGORY } from "../components/workspace/AutoReplyCard";
-import { INTEGRATION_STATUS } from "./Overview";
+import { AppIcon } from "../components/ds/identity";
+import { INTEGRATION_APP, INTEGRATION_STATUS } from "./Overview";
 
 const SECRET_KEY = /key|secret|token|password|passwd|credential|canary|prompt/i;
 
@@ -74,7 +75,7 @@ export default function Settings() {
   const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "profile") as TabId;
   return (
     <div className="ds-page">
-      <PageHeader eyebrow={platform ? "Administration" : "Paramètres"} title={platform ? "Paramètres" : "Mon compte"} lead={!platform ? "Votre identité, vos autorisations et vos préférences d'affichage." : "Compte, état réel des intégrations, configuration de l'IA et politiques de sécurité en vigueur (lecture seule)."} />
+      <PageHeader title={platform ? "Paramètres" : "Mon compte"} lead={!platform ? "Votre identité, vos autorisations et vos préférences d'affichage." : "Compte, état réel des intégrations, configuration de l'IA et politiques de sécurité en vigueur (lecture seule)."} />
       <Tabs label="Sections des paramètres" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} tabs={tabs} />
       {tab === "profile" && <Profile />}
       {tab === "integrations" && <IntegrationsTab />}
@@ -100,8 +101,8 @@ function Profile() {
         <DL items={[["Identifiant", user.username], ["Rôle", ROLE_LABEL[role] ?? user.role], ["Adresse e-mail", user.email ?? null], ["Session", "Cookie sécurisé HttpOnly (aucun jeton côté navigateur)"]]} />
       </Card>
       <Card className="span-6" title="Autorisations" subtitle="Accordées par le serveur pour votre rôle">
-        <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 13 }}>
-          {[...permissionsOf(user)].map((p) => <li key={p}>{p === "audit:view" && !can(user, "platform:view") ? "Consulter le journal d'audit des demandes d'approbation" : PERMISSION_LABEL[p] ?? p}</li>)}
+        <ul className="st-perms">
+          {[...permissionsOf(user)].map((p) => <li key={p}><Check size={14} strokeWidth={2.4} aria-hidden="true" />{p === "audit:view" && !can(user, "platform:view") ? "Consulter le journal d'audit des demandes d'approbation" : PERMISSION_LABEL[p] ?? p}</li>)}
         </ul>
         <p className="muted" style={{ margin: "12px 0 0", fontSize: 12.5 }}>Les rôles sont attribués par un administrateur côté serveur ; ils ne sont pas modifiables ici.</p>
       </Card>
@@ -109,7 +110,6 @@ function Profile() {
   );
 }
 
-const ICON: Record<string, LucideIcon> = { gmail: Mail, drive: FolderOpen, calendar: CalendarDays };
 const CREDENTIALS: Record<string, string> = { present: "Présents", missing: "Absents", invalid: "Invalides" };
 const RESTRICTION_LABEL: Record<string, string> = {
   sendAllowlist: "Liste blanche des destinataires d'envoi", sendAllowlistSize: "Destinataires autorisés", senderConfigured: "Adresse d'expédition configurée",
@@ -241,12 +241,11 @@ export function GoogleAccountCard({ account, onChanged }: { account: GoogleAccou
 }
 
 function IntegrationCard({ it }: { it: Integration }) {
-  const Icon = ICON[it.id] ?? Mail;
   const st = INTEGRATION_STATUS[it.status] ?? { label: it.status, tone: "neutral" as const };
   return (
     <div className="ds-card" style={{ padding: 16, display: "grid", gap: 12, alignContent: "start" }} aria-label={`Intégration ${it.label}`} role="group">
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span className="ds-kpi-icon" aria-hidden="true"><Icon size={16} /></span>
+        <AppIcon app={INTEGRATION_APP[it.id]} size={36} />
         <strong style={{ flex: 1 }}>{it.label}</strong>
         <Badge tone={st.tone} dot>{st.label}</Badge>
       </div>

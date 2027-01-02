@@ -66,12 +66,12 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
         <Menu size={18} aria-hidden="true" />
       </button>
       <div className="ds-crumbs">
-        <span>{item ? item.group.charAt(0) + item.group.slice(1).toLowerCase() : "AgentShield AI"}</span>
+        <span>{item ? item.group : "AgentShield AI"}</span>
         {item && <ChevronRight size={13} aria-hidden="true" />}
         {item && <strong aria-current="page">{item.label}</strong>}
       </div>
       <div className="ds-topbar-spacer" />
-      {platform && <Link to="/settings?tab=ai" className="ds-health-pill" title={health.label} aria-label={`État de la plateforme : ${health.label}`}>
+      {platform && <Link to="/settings?tab=ai" className={`ds-health-pill ${health.state}`} title={health.label} aria-label={`État de la plateforme : ${health.label}`}>
         <span className={`ds-state ${health.state}`}><span className="ds-dot" aria-hidden="true" /></span>
         <span className="txt">{health.label}</span>
       </Link>}
@@ -89,8 +89,12 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
           {open && (
             <div className="ds-menu" role="menu" aria-label="Compte">
               <div className="ds-menu-head">
-                <strong>{user.username}</strong>
-                <small>{ROLE_LABEL[role] ?? user.role}{user.email ? ` · ${user.email}` : ""}</small>
+                <span className="ds-avatar" aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</span>
+                <div>
+                  <strong>{user.username}</strong>
+                  <small>{ROLE_LABEL[role] ?? user.role}</small>
+                  {user.email && <small>{user.email}</small>}
+                </div>
               </div>
               {can(user, "settings:view") && (
                 <>
@@ -98,6 +102,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
                   <Link role="menuitem" to={platform ? "/settings?tab=integrations" : "/settings?tab=preferences"} onClick={() => setOpen(false)}><Settings size={15} aria-hidden="true" />{platform ? "Intégrations et préférences" : "Préférences"}</Link>
                 </>
               )}
+              <div className="ds-menu-sep" role="separator" />
               <button type="button" role="menuitem" className="danger" onClick={() => { setOpen(false); void logout(); }}>
                 <LogOut size={15} aria-hidden="true" />Déconnexion
               </button>

@@ -71,15 +71,15 @@ describe("AI Agent Workspace", () => {
     expect(document.body.textContent).not.toMatch(/ministral|qwen|outils autorisés/i);
   });
 
-  it("Security Inspector : verdicts réels, Guard non exécuté grisé et jamais présenté comme réussi", async () => {
+  it("Détails de sécurité : verdicts réels, Guard non exécuté grisé et jamais présenté comme réussi", async () => {
     renderApp("/workspace", base());
-    const inspector = await screen.findByRole("complementary", { name: "Security Inspector" });
+    const inspector = await screen.findByRole("complementary", { name: "Détails de sécurité" });
     await within(inspector).findByText("corr-abc-123");
-    expect(within(inspector).getByRole("region", { name: "External Content Guard : SANITIZE" })).toHaveTextContent("0.78");
-    expect(within(inspector).getByRole("region", { name: "External Content Guard : SANITIZE" })).toHaveTextContent("Injection indirecte");
+    expect(within(inspector).getByRole("region", { name: "External Content Guard : Nettoyé" })).toHaveTextContent("0.78");
+    expect(within(inspector).getByRole("region", { name: "External Content Guard : Nettoyé" })).toHaveTextContent("Injection indirecte");
     const d = within(inspector).getByRole("region", { name: "Output & Data Guard : non exécuté" });
-    expect(d).toHaveTextContent("Not executed");
-    expect(d).not.toHaveTextContent("ALLOW");
+    expect(d).toHaveTextContent("Non exécuté");
+    expect(d).not.toHaveTextContent(/Autorisé|ALLOW/);
     expect(d).toHaveClass("is-idle");
     expect(within(inspector).getByText(/1234 ms au total/)).toBeInTheDocument();
   });
@@ -252,7 +252,7 @@ describe("AI Agent Workspace", () => {
 
   it("l'ancienne adresse /inspector mène au vrai Security Inspector du Workspace", async () => {
     renderApp("/inspector", base());
-    expect(await screen.findByRole("complementary", { name: "Security Inspector" })).toBeInTheDocument();
+    expect(await screen.findByRole("complementary", { name: "Détails de sécurité" })).toBeInTheDocument();
   });
 });
 

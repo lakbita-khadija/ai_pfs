@@ -150,11 +150,12 @@ export function ChatComposer({ disabled, sending, onSend, prefill, documents = [
                 type="button" className="ws-attach" disabled={!canAttach} onClick={() => picker.current?.click()}
                 aria-label="Joindre un document" title={slots > 0 ? "Joindre un document (PDF, DOCX, XLSX, TXT, CSV · 5 Mo max)" : "Trois documents au plus par message"}
               >
-                <Paperclip aria-hidden="true" size={18} />
+                <Paperclip aria-hidden="true" size={16} /><span>Importer un document</span>
               </button>
               <input ref={picker} type="file" multiple accept={ACCEPT_ATTRIBUTE} hidden tabIndex={-1} aria-hidden="true" data-testid="document-input" onChange={(e) => pick(e.target.files)} />
             </>
           )}
+          <span className="ws-hint-keys" aria-hidden="true"><kbd>Entrée</kbd> envoyer · <kbd>Maj</kbd> + <kbd>Entrée</kbd> nouvelle ligne</span>
           <span className="ws-count" aria-hidden={draft.length < MAX * 0.8}>{draft.length >= MAX * 0.8 ? `${draft.length}/${MAX}` : ""}</span>
           <span className="ws-composer-state sr-only" role="status">{sending ? "Traitement en cours…" : uploading ? "Import du document en cours…" : ""}</span>
           <button type="submit" className="ws-send" disabled={disabled || sending || uploading || !draft.trim()} aria-label="Envoyer le message" title="Envoyer">
@@ -162,7 +163,7 @@ export function ChatComposer({ disabled, sending, onSend, prefill, documents = [
           </button>
         </div>
       </form>
-      <p className="ws-footnote">Chaque demande, document et action est contrôlé par les Guards. Aucun envoi ni modification n'est exécuté sans votre approbation.</p>
+      <p className="ws-footnote">Chaque demande, document et action est contrôlé par les Guards. Aucun envoi ni modification n'est exécuté sans approbation.</p>
     </footer>
   );
 }

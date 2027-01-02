@@ -10,12 +10,12 @@ const links = async () => within(await screen.findByRole("navigation", { name: "
 describe("Navigation et rôles", () => {
   it("8 pages groupées, sans Attack Simulation Lab", () => {
     expect(NAV_ITEMS).toHaveLength(8);
-    expect(NAV_GROUPS).toEqual(["ESPACE DE TRAVAIL", "OPÉRATIONS DE SÉCURITÉ", "ANALYSE ET TRAÇABILITÉ", "ADMINISTRATION", "PARAMÈTRES"]);
+    expect(NAV_GROUPS).toEqual(["Espace de travail", "Opérations de sécurité", "Analyse et traçabilité", "Administration", "Paramètres"]);
     expect(NAV_ITEMS.map((i) => i.to)).not.toContain("/lab");
     expect(NAV_ITEMS.some((i) => /simulation|lab/i.test(i.label))).toBe(false);
   });
 
-  it("analyste : journal d'audit visible, Approval Center limité à ses propres demandes", async () => {
+  it("analyste : journal d'audit visible, Centre d'approbation limité à ses propres demandes", async () => {
     renderApp("/", { "GET /api/dashboard/summary": { body: summary() } });
     const hrefs = await links();
     expect(hrefs).toEqual(["/", "/workspace", "/monitor", "/threats", "/approvals", "/audit", "/analytics", "/settings"]);
@@ -26,9 +26,9 @@ describe("Navigation et rôles", () => {
   it("approbateur : navigation limitée à sa mission, badge réel, aucune catégorie vide", async () => {
     const { api } = renderApp("/", approverRoutes);
     const nav = await screen.findByRole("navigation", { name: "Navigation principale" });
-    expect(await within(nav).findByRole("link", { name: "Approval Center (3 en attente)" })).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: "Centre d'approbation (3 en attente)" })).toBeInTheDocument();
     expect(await links()).toEqual(["/", "/approvals", "/audit", "/settings"]);
-    expect(within(nav).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["ESPACE DE TRAVAIL", "OPÉRATIONS DE SÉCURITÉ", "ANALYSE ET TRAÇABILITÉ", "PARAMÈTRES"]);
+    expect(within(nav).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Espace de travail", "Opérations de sécurité", "Analyse et traçabilité", "Paramètres"]);
     expect(within(nav).getByRole("link", { name: "Mon compte" })).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: "Menu utilisateur valideur" })).getByText("Approbateur")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /État de la plateforme/ })).not.toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("Navigation et rôles", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     await user.click(toggle);
     expect(screen.getByRole("button", { name: "Développer le menu" })).toHaveAttribute("aria-expanded", "false");
-    expect(within(screen.getByRole("navigation", { name: "Navigation principale" })).getByRole("link", { name: "Live Security Monitor" })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Navigation principale" })).getByRole("link", { name: "Surveillance en direct" })).toBeInTheDocument();
   });
 
   it("menu utilisateur : identité, rôle et déconnexion", async () => {

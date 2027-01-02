@@ -17,11 +17,11 @@ import { DECISION_LABEL, SEVERITY_LABEL, formatCount } from "../../format";
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /* ------------------------------------------------------------------------------------------------ en-tête de page */
-export function PageHeader({ eyebrow, title, lead, actions, meta }: { eyebrow?: string; title: string; lead?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
+/** La catégorie de la page est donnée par le fil d'Ariane (Header) : elle n'est pas répétée au-dessus du titre. */
+export function PageHeader({ title, lead, actions, meta }: { title: string; lead?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
   return (
     <header className="ds-page-head">
       <div style={{ minWidth: 0 }}>
-        {eyebrow && <p className="ds-eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
         {lead && <p className="ds-lead">{lead}</p>}
         {meta && <div className="ds-meta-row">{meta}</div>}
@@ -54,30 +54,30 @@ export function Card({ title, subtitle, actions, children, flush, className, foo
 }
 
 /* ------------------------------------------------------------------------------------------------ KPI */
-export type Tone = "brand" | "allow" | "sanitize" | "confirm" | "block";
+export type Tone = "brand" | "allow" | "sanitize" | "confirm" | "block" | "neutral";
 
 /**
  * Indicateur. `value` null → « Non disponible » (jamais 0 par défaut). La variation n'est affichée que si elle est calculable
  * (période précédente connue et non nulle). `upIsBad` : une hausse est défavorable (menaces, blocages).
  */
-export function Kpi({ label, value, icon: Icon, tone = "brand", delta, upIsBad, foot, to, hint }: {
-  label: string; value: number | null | undefined; icon: LucideIcon; tone?: Tone; delta?: number | null; upIsBad?: boolean; foot?: ReactNode; to?: string; hint?: string;
+export function Kpi({ label, value, icon: Icon, tone = "brand", delta, upIsBad, foot, to, hint, compact }: {
+  label: string; value: number | null | undefined; icon: LucideIcon; tone?: Tone; delta?: number | null; upIsBad?: boolean; foot?: ReactNode; to?: string; hint?: string; compact?: boolean;
 }) {
   const missing = value === null;
   const loading = value === undefined;
   return (
-    <div className="ds-card ds-kpi" title={hint}>
+    <div className={cx("ds-card ds-kpi", compact && "compact")} title={hint}>
       <div className="ds-kpi-top">
         <span className="ds-kpi-label">
           {to ? <Link to={to} className="ds-kpi-link" style={{ color: "inherit", textDecoration: "none" }}>{label}</Link> : label}
         </span>
-        <span className={cx("ds-kpi-icon", tone !== "brand" && `tone-${tone}`)} aria-hidden="true"><Icon size={16} /></span>
+        <span className={cx("ds-kpi-icon", tone !== "brand" && `tone-${tone}`)} aria-hidden="true"><Icon size={18} strokeWidth={1.9} /></span>
       </div>
       {loading ? <Skeleton height={30} width="55%" /> : <p className={cx("ds-kpi-value", missing && "missing")}>{missing ? "Non disponible" : formatCount(value)}</p>}
-      <div className="ds-kpi-foot">
+      {(!compact || foot) && <div className="ds-kpi-foot">
         {delta !== undefined && !loading && <Delta value={delta} upIsBad={upIsBad} />}
         {foot}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ export function RiskBadge({ level }: { level: string | null | undefined }) {
   );
 }
 
-export function Badge({ tone, children, dot, title }: { tone?: Tone | "neutral"; children: ReactNode; dot?: boolean; title?: string }) {
+export function Badge({ tone, children, dot, title }: { tone?: Tone; children: ReactNode; dot?: boolean; title?: string }) {
   return (
     <span className={cx("ds-badge", tone && tone !== "neutral" && tone)} title={title}>
       {dot && <span className="ds-dot" aria-hidden="true" />}
@@ -133,11 +133,11 @@ export function Badge({ tone, children, dot, title }: { tone?: Tone | "neutral";
 
 /* ------------------------------------------------------------------------------------------------ boutons et champs */
 export function Button({ variant, size, icon: Icon, busy, children, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "danger" | "success" | "ghost"; size?: "sm"; icon?: LucideIcon; busy?: boolean;
+  variant?: "primary" | "danger" | "danger-outline" | "success" | "ghost" | "soft"; size?: "sm"; icon?: LucideIcon; busy?: boolean;
 }) {
   return (
     <button type="button" className={cx("ds-btn", variant, size, !children && "icon", className)} disabled={busy || rest.disabled} {...rest}>
-      {busy ? <Loader2 size={14} className="spin" aria-hidden="true" /> : Icon && <Icon size={14} aria-hidden="true" />}
+      {busy ? <Loader2 size={15} className="spin" aria-hidden="true" /> : Icon && <Icon size={15} aria-hidden="true" />}
       {children}
     </button>
   );
@@ -158,7 +158,7 @@ export function SelectField({ label, value, onChange, options, id }: {
   const auto = useId();
   const fid = id ?? auto;
   return (
-    <span className="ds-field">
+    <span className={cx("ds-field", value !== "" && value !== options[0]?.[0] && "is-set")}>
       <label htmlFor={fid}>{label}</label>
       <select id={fid} value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -286,18 +286,48 @@ export function Pagination({ page, size, total, onGoto, label = "élément(s)" }
 }
 
 /* ------------------------------------------------------------------------------------------------ panneau latéral, modale */
-function useEscape(onClose: () => void) {
+/** Dialogue au premier plan : une confirmation ouverte au-dessus d'un panneau reçoit seule le clavier. */
+const isTopDialog = (box: HTMLElement | null) => {
+  const open = document.querySelectorAll('[aria-modal="true"]');
+  return !!box && open[open.length - 1] === box;
+};
+
+function useEscape(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const h = (e: KeyboardEvent) => e.key === "Escape" && isTopDialog(ref.current) && onClose();
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
+  }, [ref, onClose]);
+}
+
+/** Tab et Maj+Tab restent dans le dialogue ouvert (le dernier ouvert, si une confirmation s'affiche au-dessus d'un panneau). */
+function useFocusTrap(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const box = ref.current;
+      if (e.key !== "Tab" || !box || !isTopDialog(box)) return;
+      const items = [...box.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]')]
+        .filter((el) => el.getClientRects().length > 0);
+      if (items.length === 0) return;
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey ? at <= 0 : at === items.length - 1) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0].focus();
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [ref]);
 }
 
 /** Panneau de détail : dialogue nommé, fermeture par Échap ou bouton, focus placé sur le titre et rendu à l'élément d'origine. */
-export function Drawer({ label, eyebrow, title, onClose, children, footer }: { label: string; eyebrow?: ReactNode; title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Drawer({ label, eyebrow, title, onClose, children, footer, wide, icon, badges }: {
+  label: string; eyebrow?: ReactNode; title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; icon?: ReactNode; badges?: ReactNode;
+}) {
   const ref = useRef<HTMLHeadingElement>(null);
-  useEscape(onClose);
+  const box = useRef<HTMLElement>(null);
+  useFocusTrap(box);
+  useEscape(box, onClose);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.focus();
@@ -306,12 +336,14 @@ export function Drawer({ label, eyebrow, title, onClose, children, footer }: { l
   return (
     <>
       <div className="ds-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="ds-drawer" role="dialog" aria-modal="true" aria-label={label}>
+      <aside ref={box} className={cx("ds-drawer", wide && "wide")} role="dialog" aria-modal="true" aria-label={label}>
         <div className="ds-drawer-head">
-          <div style={{ minWidth: 0 }}>
+          {icon}
+          <div style={{ minWidth: 0, flex: 1 }}>
             {eyebrow && <div className="ds-eyebrow" style={{ margin: 0 }}>{eyebrow}</div>}
             <h2 ref={ref} tabIndex={-1} style={{ outline: "none" }}>{title}</h2>
           </div>
+          {badges && <div className="ds-drawer-badges">{badges}</div>}
           <Button variant="ghost" icon={X} aria-label="Fermer le panneau" onClick={onClose} />
         </div>
         <div className="ds-drawer-body">{children}</div>
@@ -321,10 +353,13 @@ export function Drawer({ label, eyebrow, title, onClose, children, footer }: { l
   );
 }
 
-export function Modal({ title, children, footer, onClose, role = "dialog" }: { title: string; children: ReactNode; footer: ReactNode; onClose: () => void; role?: "dialog" | "alertdialog" }) {
+export function Modal({ title, children, footer, onClose, role = "dialog", icon: Icon, tone }: {
+  title: string; children: ReactNode; footer: ReactNode; onClose: () => void; role?: "dialog" | "alertdialog"; icon?: LucideIcon; tone?: Tone;
+}) {
   const hid = useId();
   const ref = useRef<HTMLDivElement>(null);
-  useEscape(onClose);
+  useEscape(ref, onClose);
+  useFocusTrap(ref);
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>("textarea, button, input, select");
     first?.focus();
@@ -332,7 +367,7 @@ export function Modal({ title, children, footer, onClose, role = "dialog" }: { t
   return (
     <div className="ds-modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role={role} aria-modal="true" aria-labelledby={hid}>
-        <h2 id={hid}>{title}</h2>
+        <div className="ds-modal-head">{Icon && <span className={cx("ds-kpi-icon", tone && `tone-${tone}`)} aria-hidden="true"><Icon size={18} /></span>}<h2 id={hid}>{title}</h2></div>
         <div className="ds-modal-body">{children}</div>
         <div className="ds-modal-foot">{footer}</div>
       </div>
@@ -354,10 +389,10 @@ export function DL({ items }: { items: [ReactNode, ReactNode][] }) {
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <h3 className="ds-section-title">{title}</h3>
+      <h3 className="ds-section-title">{title}{hint && <small>{hint}</small>}</h3>
       {children}
     </section>
   );

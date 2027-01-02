@@ -1,4 +1,4 @@
-import { Check, Copy, FileText, PenLine, RefreshCw, ScanSearch, Sparkles } from "lucide-react";
+import { Check, Copy, FileText, PenLine, RefreshCw, ScanSearch, ShieldCheck } from "lucide-react";
 import { useContext, useState } from "react";
 import { MailProtectionContext } from "./MailProtectionContext";
 import { ApprovalCard } from "./ApprovalCard";
@@ -17,7 +17,7 @@ import type { AttachmentChange, AttachmentChangeResult, AutoReply, Composition, 
  */
 export function workingLabel(message: string): string {
   const m = message.toLowerCase();
-  if (/e-?mails?|courriels?|boîte de réception|mails?\b/.test(m)) return "l'agent travaille sur vos emails…";
+  if (/e-?mails?|courriels?|boîte de réception|mails?\b/.test(m)) return "l'agent travaille sur vos e-mails…";
   if (/drive|documents?|fichiers?|dossiers?/.test(m)) return "l'agent travaille sur vos documents…";
   if (/agenda|réunions?|rendez-vous|créneaux?|programme|calendrier/.test(m)) return "l'agent travaille sur votre agenda…";
   return "l'agent traite votre demande…";
@@ -98,7 +98,7 @@ export function ChatMessage({ run, selected, onInspect, onRegenerate, onEditMess
       )}
       {result && (
         <div className="ws-assistant">
-          <span className="ws-avatar" aria-hidden="true"><Sparkles size={15} /></span>
+          <span className="ws-avatar" aria-hidden="true"><ShieldCheck size={16} /></span>
           <div className="ws-assistant-body">
             {result.emailView && <SmartInbox view={result.emailView} />}
             {openReview && result.emailView?.items.some(m => ["isolated_injection", "phishing_removed", "phishing_warning", "suspicious_content"].includes(m.security)) &&
@@ -130,7 +130,7 @@ export function ChatMessage({ run, selected, onInspect, onRegenerate, onEditMess
             {!autoReply && decision === "CONFIRM" && !pendingApproval && <ConfirmNotice result={result} />}
             {decision === "SANITIZE" && <SanitizeHint result={result} />}
             {!result.response && !composition && !autoReply && (decision === "ALLOW" || decision === "SANITIZE") && <NoResponse result={result} />}
-            <ActionsSummary result={result} />
+            <ActionsSummary result={result} tracked={pendingApproval} />
             <div className="ws-bubble-actions">
               {(result.response || composition) && (
                 <button type="button" onClick={() => void copy()} aria-label="Copier la réponse" title="Copier">

@@ -6,7 +6,7 @@ export function DecisionSummary({ result }: { result: RunResult }) {
   const risk = highestRisk(result.events);
   return (
     <div className="ws-decision">
-      <p className="ws-kicker">Décision finale · Decision Engine</p>
+      <p className="ws-kicker">Décision finale du moteur</p>
       <div className="ws-decision-row">
         <DecisionBadge decision={result.finalDecision} size="lg" />
         <span className="ws-muted">{formatMs(result.totalMs)} au total{risk ? ` · risque ${RISK_LABEL[risk]}` : ""}</span>

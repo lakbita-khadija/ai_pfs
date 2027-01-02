@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CalendarDays, ExternalLink, Clock } from "lucide-react";
+import { ExternalLink, Clock } from "lucide-react";
+import { AppIcon } from "../ds/identity";
 import type { RunResult } from "./types";
 import "./CalendarAvailabilityCard.css";
 
@@ -15,8 +16,8 @@ export function CalendarAvailabilityCard({ calendar, onPrepare }: { calendar: No
   const valid = title.trim().length > 0 && !!day && !!start && !!end && start < end;
 
   return <section className="smart-agenda" aria-label="Disponibilités de l’agenda">
-    <header><CalendarDays size={25} aria-hidden="true"/><div><h3>Smart Agenda</h3><small>Google Calendar · Agenda principal{calendar.timezone ? ` · ${calendar.timezone}` : ""}</small></div>
-      <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir Google Calendar"><ExternalLink size={18}/></a></header>
+    <header><AppIcon app="Agenda" size={36} /><div><h3>Disponibilités</h3><small>Google Agenda · Agenda principal{calendar.timezone ? ` · ${calendar.timezone}` : ""}</small></div>
+      <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir Google Agenda"><ExternalLink size={18}/></a></header>
     {calendar.days.map(day => {
       const span = day.end - day.start;
       if (span <= 0) return null;
@@ -44,6 +45,6 @@ export function CalendarAvailabilityCard({ calendar, onPrepare }: { calendar: No
         <small>La demande est placée dans le chat. Aucun événement n’est créé à cette étape.</small>
       </form>}
     </div>}
-    <footer>Agenda principal uniquement. Toute création nécessite votre approbation.</footer>
+    <footer>Agenda principal uniquement. Toute création nécessite une approbation.</footer>
   </section>;
 }

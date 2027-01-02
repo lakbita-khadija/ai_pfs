@@ -1,6 +1,7 @@
 import { contextual, groupNote, inboxAdvice, locationNote, showSummary, withheld } from "./inboxAdvice";
 import { useState } from "react";
-import { ExternalLink, Inbox, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ExternalLink, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AppIcon } from "../ds/identity";
 import type { EmailView, InboxMessage } from "./types";
 import "./SmartInbox.css";
 
@@ -47,7 +48,7 @@ export function SmartInbox({ view }: { view: EmailView }) {
   ];
   return <section className="smart-inbox" aria-label="Smart Inbox">
     <header className="si-header">
-      <div className="si-heading-icon"><Inbox size={23} aria-hidden="true" /></div>
+      <AppIcon app="Gmail" size={40} />
       <div className="si-heading">
         <h3>{view.mode === "security" ? "Analyse de sécurité" : view.mode === "digest" ? "Smart Inbox · Synthèse" : "Smart Inbox"}</h3>
         <p>Gmail · Boîte de réception</p>

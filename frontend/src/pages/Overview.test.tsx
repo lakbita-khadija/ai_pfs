@@ -21,7 +21,7 @@ describe("Vue d'ensemble", () => {
     expect(within(await kpi("Contenus nettoyés")).getByText("3")).toBeInTheDocument();
     expect(within(await kpi("Approbations en attente")).getByText("2")).toBeInTheDocument();
     expect(within(await kpi("Requêtes autorisées")).getByText("31")).toBeInTheDocument();
-    expect(within(await kpi("Emails suspects")).getByText("4")).toBeInTheDocument();
+    expect(within(await kpi("E-mails suspects")).getByText("4")).toBeInTheDocument();
   });
 
   it("d'autres données donnent d'autres chiffres (aucune valeur codée en dur)", async () => {

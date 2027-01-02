@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, FileText, Loader2, MailWarning, PenLine, Reply, Send, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { CalendarCheck, Check, FileText, Loader2, MailWarning, PenLine, Send, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { INDEPENDENT_PENDING, approvalGate, approvalsStore, canApprove, decisionErrorMessage, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
@@ -8,6 +8,8 @@ import { approvalsService } from "../../services/approvals.service";
 import { ApiError } from "../../services/http";
 import { workspaceDocuments } from "../../services/workspaceDocuments.service";
 import type { Approval } from "../../types";
+import { AppIcon } from "../ds/identity";
+import { ApprovalTracker } from "./ApprovalTracker";
 import type { AutoReply, AutoReplyAttachment } from "./types";
 
 export const AUTO_REPLY_CATEGORY: Record<string, string> = {
@@ -34,7 +36,7 @@ export const AUTO_REPLY_STATE: Record<string, { label: string; tone: "pending" |
 };
 const EDITABLE: ReadonlySet<string> = new Set(["DRAFT", "PENDING_APPROVAL", "EXPIRED", "FAILED", "BLOCKED"]);
 
-/** Statut réel à partir de l'approbation partagée avec l'Approval Center (même règle que le backend). */
+/** Statut réel à partir de l'approbation partagée avec l'Centre d'approbation (même règle que le backend). */
 export function liveStatus(card: AutoReply, approval: Approval | null, now = Date.now()): string {
   if (!card.approvalId || !approval) return card.status;
   switch (approval.status) {
@@ -67,7 +69,7 @@ interface Props {
 /**
  * Carte de réponse automatique intégrée au chat : destinataire réel, objet, contenu éditable, pièces jointes réellement disponibles,
  * niveau de risque, justification de sécurité et actions Modifier / Refuser / Approuver et envoyer. La décision passe par l'API
- * d'approbation EXISTANTE (même demande que l'Approval Center) : aucune seconde approbation n'est requise.
+ * d'approbation EXISTANTE (même demande que l'Centre d'approbation) : aucune seconde approbation n'est requise.
  */
 export function AutoReplyCard({ card, onEdit }: Props) {
   const user = useOptionalUser();
@@ -123,7 +125,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
       setSending(false);
       setConfirmApprove(false);
       setBusy(null);
-      approvalsStore.changed(); // Approval Center, compteurs, Security Monitor et cette carte relisent l'état réel
+      approvalsStore.changed(); // Centre d'approbation, compteurs, Security Monitor et cette carte relisent l'état réel
     }
   }
   async function reject() {
@@ -170,7 +172,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
   return (
     <section className={`ws-approval ws-autoreply is-${status.toLowerCase()}`} aria-label="Réponse automatique proposée">
       <header className="ws-approval-head">
-        <span className="ws-approval-icon" aria-hidden="true"><Reply size={17} /></span>
+        <AppIcon app="Gmail" size={36} />
         <div className="ws-approval-title">
           <strong>Réponse automatique proposée</strong>
           <small>
@@ -184,6 +186,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
         </span>
       </header>
 
+      {approval && <ApprovalTracker approval={approval} />}
       <dl className="ws-approval-params">
         <div><dt>Destinataire</dt><dd>{card.to ?? card.from ?? "—"}</dd></div>
         <div><dt>Objet</dt><dd><strong>{card.replySubject ?? (card.subject ? `Re: ${card.subject}` : "—")}</strong></dd></div>
@@ -273,7 +276,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
               <>
                 <button type="button" className="ws-btn ws-btn-ghost" disabled={!decidable} onClick={() => setConfirmReject(true)}><X aria-hidden="true" size={14} /> {approval?.ownRequest ? "Retirer ma demande" : "Refuser"}</button>
                 {approval && !gate.blocked && <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable} onClick={() => setConfirmApprove(true)}
-                  title="Une seule approbation : la demande est la même que dans l'Approval Center">
+                  title="Une seule approbation : la demande est la même que dans le Centre d'approbation">
                   <Send aria-hidden="true" size={14} /> Approuver et envoyer
                 </button>}
               </>

@@ -13,7 +13,7 @@ export function ExecutionTimeline({ result }: { result: RunResult }) {
         <ol>
           {result.events.map((e, i) => (
             <li key={i}>
-              <span className="ws-trace-module">{e.module === "ENGINE" ? "Engine" : `Guard ${e.module}`}</span>
+              <span className="ws-trace-module">{e.module === "ENGINE" ? "Moteur" : `Guard ${e.module}`}</span>
               <span>{STAGE_LABEL[e.stage] ?? e.stage}</span>
               <DecisionBadge decision={e.decision} size="sm" />
               <span className="ws-num ws-muted">{formatScore(e.score)} · {formatMs(e.latencyMs)}</span>

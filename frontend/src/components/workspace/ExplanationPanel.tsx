@@ -74,7 +74,7 @@ export function ExplanationPanel({ result }: { result: RunResult }) {
               </li>
             ))}
           </ol>
-          <p className="ws-muted ws-xp-note">Le verdict « Moteur » de chaque étape est la décision du Decision Engine ; les verdicts des Guards sont leurs contributions individuelles.</p>
+          <p className="ws-muted ws-xp-note">Le verdict « Moteur » de chaque étape est la décision du moteur ; les verdicts des Guards sont leurs contributions individuelles.</p>
         </div>
       )}
     </section>

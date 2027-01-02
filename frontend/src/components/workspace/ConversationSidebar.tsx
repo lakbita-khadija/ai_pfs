@@ -15,6 +15,16 @@ interface Props {
   open: boolean;
 }
 
+/** Heure de création le jour même et la veille (le groupe donne déjà le jour), date sinon. Absente si le backend ne la fournit pas. */
+export function conversationTime(createdAt: Conversation["createdAt"], now = new Date()): string | null {
+  if (createdAt == null) return null;
+  const d = new Date(typeof createdAt === "number" && createdAt < 1e11 ? createdAt * 1000 : createdAt);
+  if (Number.isNaN(d.getTime())) return null;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return d >= yesterday ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
 export function ConversationSidebar({ conversations, activeId, loading, onSelect, onCreate, onRename, onArchive, open }: Props) {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -55,8 +65,9 @@ export function ConversationSidebar({ conversations, activeId, loading, onSelect
                   ) : (
                     <>
                       <button type="button" className="ws-conv-main" aria-current={c.id === activeId ? "true" : undefined} onClick={() => onSelect(c.id)}>
-                        <span className="ws-conv-title">{displayTitle(c.title)}</span>
+                        <span className="ws-conv-title" title={displayTitle(c.title)}>{displayTitle(c.title)}</span>
                       </button>
+                      {conversationTime(c.createdAt) && <time className="ws-conv-time">{conversationTime(c.createdAt)}</time>}
                       <span className="ws-conv-actions">
                         <button type="button" aria-label={`Renommer ${displayTitle(c.title)}`} onClick={() => { setTitle(displayTitle(c.title)); setRenaming(c.id); }}><Pencil aria-hidden="true" size={13} /></button>
                         <button type="button" aria-label={`Supprimer ${displayTitle(c.title)}`} title="Supprimer" onClick={() => { if (window.confirm("Supprimer cette conversation de l'historique ? Ses documents importés sont supprimés ; le journal d'audit de sécurité est conservé.")) void onArchive(c.id); }}><Trash2 aria-hidden="true" size={13} /></button>

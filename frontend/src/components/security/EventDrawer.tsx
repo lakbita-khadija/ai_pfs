@@ -14,7 +14,7 @@ import { Async, Button, Code, DL, DecisionBadge, Drawer, RiskBadge, Section, Tim
 export const PROTECTION: Record<string, string> = {
   ALLOW: "Aucune : contenu ou action autorisés.",
   SANITIZE: "Contenu nettoyé : les éléments sensibles ou dangereux ont été retirés ou masqués avant usage.",
-  CONFIRM: "Action suspendue : exécution soumise à une validation humaine (Approval Center).",
+  CONFIRM: "Action suspendue : exécution soumise à une validation humaine (Centre d'approbation).",
   BLOCK: "Bloqué : l'action ou le contenu n'a pas été transmis.",
 };
 
@@ -36,7 +36,7 @@ export function EventDrawer({ id, onClose }: { id: string; onClose: () => void }
     try {
       await incidentsService.open(ev.id);
       invalidate("incidents");
-      toast.success("Incident ouvert. Il est suivi dans Threats & Incidents.");
+      toast.success("Incident ouvert. Il est suivi dans « Menaces et incidents ».");
     } catch (e) {
       toast.error(e instanceof ApiError && e.status === 409 ? "Un incident existe déjà pour cet événement." : e instanceof ApiError && e.status === 403
         ? "Votre rôle ne permet pas d'ouvrir un incident." : "L'incident n'a pas pu être ouvert.");

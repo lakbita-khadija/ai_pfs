@@ -1,12 +1,13 @@
 import {
-  Activity, CalendarDays, CheckCircle2, ClipboardCheck, Eraser, FolderOpen, Mail, MailWarning, RefreshCw, ShieldCheck, ShieldX, type LucideIcon,
+  Activity, CalendarDays, CheckCircle2, ClipboardCheck, Eraser, MailWarning, RefreshCw, ShieldCheck, ShieldX,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Async, Badge, Button, Card, DecisionBadge, EmptyState, ErrorState, Kpi, LoadingBlock, PageHeader, Segmented } from "../components/ds";
 import { BarList, DECISION_COLOR, DecisionDonut, GuardStack, TimelineChart } from "../components/ds/charts";
-import { ATTACK_LABEL, ATTACK_LABEL_EN, GUARD_LABEL, GUARD_SHORT, formatDateTime, formatRelative, shortId, formatCount } from "../format";
+import { AppIcon, Disclosure } from "../components/ds/identity";
+import { ATTACK_LABEL, ATTACK_HINT, GUARD_LABEL, GUARD_SHORT, formatDateTime, formatRelative, shortId, formatCount } from "../format";
 import { useAsync } from "../hooks";
 import { useDataVersion } from "../lib/dataVersion";
 import { can } from "../permissions";
@@ -16,11 +17,10 @@ import type { DashboardSummary, Integration, Range } from "../types";
 
 const RANGES: [Range, string][] = [["24h", "24 h"], ["7d", "7 jours"], ["30d", "30 jours"], ["custom", "Personnalisée"]];
 const CATEGORIES = ["direct_injection", "indirect_injection", "data_leak", "tool_abuse", "phishing"] as const;
-const CATEGORY_COLOR: Record<string, string> = { direct_injection: "#7951C5", indirect_injection: "#9675D4", data_leak: "#DC2626", tool_abuse: "#D97706", phishing: "#2563EB" };
 
 const DEFINITION_LABEL: Record<string, string> = {
   analyzedRequests: "Requêtes analysées", threats: "Menaces détectées", blocked: "Menaces bloquées", sanitized: "Contenus nettoyés",
-  allowed: "Requêtes autorisées", suspiciousEmails: "Emails suspects", pendingApprovals: "Approbations en attente",
+  allowed: "Requêtes autorisées", suspiciousEmails: "E-mails suspects", pendingApprovals: "Approbations en attente",
 };
 
 /** <input type="datetime-local"> → ISO-8601 (fuseau du navigateur). */
@@ -58,7 +58,6 @@ function SecurityOverview() {
   return (
     <div className="ds-page">
       <PageHeader
-        eyebrow="Espace de travail"
         title="Vue d'ensemble"
         lead="Activité réelle de l'agent protégé : requêtes analysées, décisions des Guards et actions en attente de validation humaine."
         actions={
@@ -117,13 +116,13 @@ function SecurityOverview() {
         </Card>
         <Card className="span-6" title="Catégories de menaces" subtitle="Requêtes non autorisées, par catégorie" actions={<Link to="/threats" className="ds-btn ghost sm">Voir les menaces</Link>}>
           {data ? (
-            <BarList rows={CATEGORIES.map((c) => ({ key: c, label: ATTACK_LABEL[c], sub: ATTACK_LABEL_EN[c], value: data.byCategory[c] ?? 0, color: CATEGORY_COLOR[c] }))}
+            <BarList rows={CATEGORIES.map((c) => ({ key: c, label: ATTACK_LABEL[c], sub: ATTACK_HINT[c], value: data.byCategory[c] ?? 0, color: "var(--ds-brand)" }))}
               empty={<EmptyState icon={ShieldCheck} title="Aucune menace détectée sur la période" />} />
           ) : <ChartPlaceholder state={summary.state.status} />}
         </Card>
 
         <Card className="span-7" flush title="Activité récente" subtitle="Dernières requêtes analysées (décision finale)"
-          actions={can(user, "events:view") ? <Link to="/monitor" className="ds-btn ghost sm">Live Security Monitor</Link> : undefined}>
+          actions={can(user, "events:view") ? <Link to="/monitor" className="ds-btn ghost sm">Surveillance en direct</Link> : undefined}>
           {data ? <Recent data={data} /> : <div style={{ padding: 18 }}><LoadingOrNothing state={summary.state.status} /></div>}
         </Card>
 
@@ -156,14 +155,13 @@ function SecurityOverview() {
       </div>
 
       {data && (
-        <details className="ds-card" style={{ padding: "12px 18px", fontSize: 13 }}>
-          <summary style={{ cursor: "pointer", fontWeight: 560 }}>Définitions des indicateurs</summary>
-          <dl style={{ margin: "10px 0 0", display: "grid", gap: 6 }}>
+        <Disclosure className="ov-defs" title="Définitions des indicateurs">
+          <dl>
             {Object.entries(data.definitions).map(([k, v]) => (
-              <div key={k}><dt style={{ display: "inline", fontWeight: 600 }}>{DEFINITION_LABEL[k] ?? k} : </dt><dd style={{ display: "inline", margin: 0, color: "var(--ds-ink-2)" }}>{v}</dd></div>
+              <div key={k}><dt>{DEFINITION_LABEL[k] ?? k}</dt><dd>{v}</dd></div>
             ))}
           </dl>
-        </details>
+        </Disclosure>
       )}
     </div>
   );
@@ -184,14 +182,14 @@ function KpiRow({ data, loading, canApprovals }: { data: DashboardSummary | null
   }
   if (!k) return null;
   return (
-    <div className="ds-grid kpis">
-      <Kpi label="Requêtes analysées" value={k.analyzedRequests} icon={Activity} foot={comparison(prev?.analyzedRequests)} />
-      <Kpi label="Menaces bloquées" value={k.blocked} icon={ShieldX} tone="block" foot={comparison(prev?.blocked)} to="/threats" />
-      <Kpi label="Contenus nettoyés" value={k.sanitized} icon={Eraser} tone="sanitize" foot={comparison(prev?.sanitized)} />
-      <Kpi label="Approbations en attente" value={k.pendingApprovals ?? null} icon={ClipboardCheck} tone="confirm" to={canApprovals ? "/approvals" : undefined}
-        foot={<span>état actuel</span>} hint="Demandes PENDING non expirées, toutes périodes confondues" />
-      <Kpi label="Requêtes autorisées" value={k.allowed} icon={CheckCircle2} tone="allow" foot={comparison(prev?.allowed)} />
-      <Kpi label="Emails suspects" value={k.suspiciousEmails} icon={MailWarning} tone="sanitize" foot={comparison(prev?.suspiciousEmails)} />
+    <div className="ds-grid kpis ov-six">
+      <Kpi compact label="Requêtes analysées" value={k.analyzedRequests} icon={Activity} foot={comparison(prev?.analyzedRequests)} />
+      <Kpi compact label="Menaces bloquées" value={k.blocked} icon={ShieldX} tone="block" foot={comparison(prev?.blocked)} to="/threats" />
+      <Kpi compact label="Contenus nettoyés" value={k.sanitized} icon={Eraser} tone="sanitize" foot={comparison(prev?.sanitized)} />
+      <Kpi compact label="Approbations en attente" value={k.pendingApprovals ?? null} icon={ClipboardCheck} tone="confirm" to={canApprovals ? "/approvals" : undefined}
+        foot={<span>état actuel</span>} hint="Demandes en attente non expirées, toutes périodes confondues" />
+      <Kpi compact label="Requêtes autorisées" value={k.allowed} icon={CheckCircle2} tone="allow" foot={comparison(prev?.allowed)} />
+      <Kpi compact label="E-mails suspects" value={k.suspiciousEmails} icon={MailWarning} tone="sanitize" foot={comparison(prev?.suspiciousEmails)} />
     </div>
   );
 }
@@ -230,7 +228,7 @@ function ServiceState({ state }: { state: string }) {
   return <span className={`ds-state ${cls}`}><span className="ds-dot" aria-hidden="true" />{label}</span>;
 }
 
-const INTEGRATION_ICON: Record<string, LucideIcon> = { gmail: Mail, drive: FolderOpen, calendar: CalendarDays };
+export const INTEGRATION_APP: Record<string, string> = { gmail: "Gmail", drive: "Drive", calendar: "Agenda" };
 export const INTEGRATION_STATUS: Record<string, { label: string; tone: "allow" | "sanitize" | "block" | "neutral" }> = {
   CONNECTED: { label: "Connecté", tone: "allow" },
   NOT_VERIFIED: { label: "Non vérifié", tone: "sanitize" },
@@ -239,11 +237,10 @@ export const INTEGRATION_STATUS: Record<string, { label: string; tone: "allow" |
 };
 
 function IntegrationRow({ it }: { it: Integration }) {
-  const Icon = INTEGRATION_ICON[it.id] ?? Mail;
   const st = INTEGRATION_STATUS[it.status] ?? { label: it.status, tone: "neutral" as const };
   return (
     <div className="ds-status-row">
-      <Icon size={16} aria-hidden="true" color="var(--ds-brand)" />
+      <AppIcon app={INTEGRATION_APP[it.id]} size={32} />
       <span className="name">
         {it.label}
         <small>{it.checkedAt ? `Vérifié ${formatRelative(it.checkedAt)}` : "Jamais vérifié"}</small>

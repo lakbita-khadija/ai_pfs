@@ -8,7 +8,7 @@ import {
 } from "../components/ds";
 import { BarList, TimelineChart } from "../components/ds/charts";
 import { EventDrawer } from "../components/security/EventDrawer";
-import { ATTACK_LABEL, ATTACK_LABEL_EN, GUARD_SHORT, STAGE_LABEL, formatDateTime, formatRelative, shortId, formatCount } from "../format";
+import { ATTACK_LABEL, ATTACK_HINT, GUARD_SHORT, STAGE_LABEL, formatDateTime, formatRelative, shortId, formatCount } from "../format";
 import { useAsync } from "../hooks";
 import { invalidate, useDataVersion } from "../lib/dataVersion";
 import { can } from "../permissions";
@@ -18,7 +18,6 @@ import { monitoringService } from "../services/monitoring.service";
 import type { Incident, IncidentStatus, Range } from "../types";
 
 const CATEGORIES = ["direct_injection", "indirect_injection", "data_leak", "tool_abuse", "phishing"] as const;
-const CATEGORY_COLOR: Record<string, string> = { direct_injection: "#7951C5", indirect_injection: "#9675D4", data_leak: "#DC2626", tool_abuse: "#D97706", phishing: "#2563EB" };
 const RANGE_MS: Record<string, number> = { "24h": 86400e3, "7d": 7 * 86400e3, "30d": 30 * 86400e3 };
 
 export const INCIDENT_STATUS: Record<IncidentStatus, { label: string; tone: "block" | "sanitize" | "allow" | "neutral" }> = {
@@ -60,8 +59,7 @@ export default function ThreatMonitoring() {
   return (
     <div className="ds-page">
       <PageHeader
-        eyebrow="Opérations de sécurité"
-        title="Threats & Incidents"
+        title="Menaces et incidents"
         lead="Menaces détectées par les Guards et incidents ouverts par les analystes. Une détection devient un incident uniquement lorsqu'un analyste l'ouvre."
         actions={<Segmented label="Période" value={range} onChange={setRange} options={[["24h", "24 h"], ["7d", "7 jours"], ["30d", "30 jours"]]} />}
       />
@@ -77,7 +75,7 @@ export default function ThreatMonitoring() {
       <div className="ds-grid cols-12">
         <Card className="span-5" title="Catégories de menaces" subtitle="Requêtes non autorisées par catégorie">
           <Async state={summary.state} onRetry={summary.reload} rows={5}>
-            {(d) => <BarList rows={CATEGORIES.map((c) => ({ key: c, label: ATTACK_LABEL[c], sub: ATTACK_LABEL_EN[c], value: d.byCategory[c] ?? 0, color: CATEGORY_COLOR[c] }))}
+            {(d) => <BarList rows={CATEGORIES.map((c) => ({ key: c, label: ATTACK_LABEL[c], sub: ATTACK_HINT[c], value: d.byCategory[c] ?? 0, color: "var(--ds-brand)" }))}
               empty={<EmptyState icon={ShieldAlert} title="Aucune menace détectée sur la période" />} />}
           </Async>
         </Card>
@@ -97,7 +95,7 @@ export default function ThreatMonitoring() {
       </Card>
       {data?.kpis.suspiciousEmails ? (
         <p className="muted" style={{ margin: 0, fontSize: 12.5, display: "flex", gap: 6, alignItems: "center" }}>
-          <MailWarning size={14} aria-hidden="true" /> {data.kpis.suspiciousEmails} email(s) signalé(s) par le détecteur de phishing (Guard B) sur la période.
+          <MailWarning size={14} aria-hidden="true" /> {data.kpis.suspiciousEmails} e-mail(s) signalé(s) par le détecteur de phishing (Guard B) sur la période.
         </p>
       ) : null}
     </div>
@@ -135,7 +133,7 @@ function Detections({ range }: { range: Range }) {
                   {d.items.map((e) => (
                     <tr key={e.id} className="clickable" aria-selected={selected === e.id} onClick={() => setSelected(e.id)}>
                       <td title={formatDateTime(e.timestamp)}>{formatRelative(e.timestamp)}</td>
-                      <td><span className="ds-row-title">{ATTACK_LABEL[e.attackType] ?? e.attackType}</span><div className="ds-row-sub">{ATTACK_LABEL_EN[e.attackType]}</div></td>
+                      <td><span className="ds-row-title">{ATTACK_LABEL[e.attackType] ?? e.attackType}</span></td>
                       <td className="muted">{STAGE_LABEL[e.stage ?? ""] ?? "—"}{e.toolName ? ` · ${e.toolName}` : ""}</td>
                       <td>{GUARD_SHORT[e.module] ?? e.module}</td>
                       <td><DecisionBadge decision={e.decision} /></td>
@@ -243,7 +241,7 @@ function IncidentDrawer({ id, canManage, onClose }: { id: string; canManage: boo
               <RiskBadge level={x.severity} />
             </div>
             <DL items={[
-              ["Catégorie", `${ATTACK_LABEL[x.category] ?? x.category} (${ATTACK_LABEL_EN[x.category] ?? ""})`],
+              ["Catégorie", ATTACK_LABEL[x.category] ?? x.category],
               ["Ouvert le", `${formatDateTime(x.createdAt)}${x.createdBy ? ` par ${x.createdBy}` : ""}`],
               ["Mis à jour", formatDateTime(x.updatedAt)],
               ["Clos le", x.closedAt ? formatDateTime(x.closedAt) : null],

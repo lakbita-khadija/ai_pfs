@@ -10,6 +10,7 @@ import "@fontsource-variable/fraunces";
 import "./styles.css";
 import "./theme.css";
 import "./styles/ds.css";
+import "./styles/approvals.css";
 
 
 applyTheme(loadTheme());

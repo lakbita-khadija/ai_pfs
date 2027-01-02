@@ -1,11 +1,12 @@
 import { Check, CircleDashed, Hand, OctagonX, WandSparkles, type LucideIcon } from "lucide-react";
+import { DECISION_LABEL } from "../../format";
 import { isDecision } from "./model";
 
 const META: Record<string, { icon: LucideIcon; label: string }> = {
-  ALLOW: { icon: Check, label: "ALLOW" },
-  SANITIZE: { icon: WandSparkles, label: "SANITIZE" },
-  CONFIRM: { icon: Hand, label: "CONFIRM" },
-  BLOCK: { icon: OctagonX, label: "BLOCK" },
+  ALLOW: { icon: Check, label: DECISION_LABEL.ALLOW },
+  SANITIZE: { icon: WandSparkles, label: DECISION_LABEL.SANITIZE },
+  CONFIRM: { icon: Hand, label: DECISION_LABEL.CONFIRM },
+  BLOCK: { icon: OctagonX, label: DECISION_LABEL.BLOCK },
 };
 
 /** Pastille de décision : l'icône et le libellé portent le sens (jamais la couleur seule). */

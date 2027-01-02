@@ -35,9 +35,7 @@ export function WorkspaceHeader({ onToggleList, onToggleInspector, listOpen, ins
       </button>
       <div className="ws-agent-id">
         <h1>Assistant AgentShield</h1>
-        <p>E-mails, documents et agenda sous contrôle des quatre Guards</p>
-      </div>
-      <ul className="ws-chips" aria-label="État de l'agent">
+        <ul className="ws-chips" aria-label="État de l'agent">
         <li className="ws-chip ws-chip-protect"><ShieldCheck aria-hidden="true" size={13} /> Protégé · E3</li>
         {ai?.model
           ? <li className="ws-chip" title="Modèle LLM configuré dans le service IA (sonde /api/system/services)."><Cpu aria-hidden="true" size={13} /> Modèle LLM : {ai.model}</li>
@@ -46,13 +44,15 @@ export function WorkspaceHeader({ onToggleList, onToggleInspector, listOpen, ins
           <span className="ws-dot" aria-hidden="true" /> Service IA : {ai ? SERVICE_LABEL[ai.status] : state.status === "loading" ? "vérification…" : "indisponible"}
         </li>
       </ul>
+      </div>
       {openReview && <button type="button" className="ws-mail-open" aria-label="Protection Gmail"
         title="Protection Gmail" aria-haspopup="dialog" onClick={openReview}>
         <MailWarning size={17} aria-hidden="true" /><span>Protection Gmail</span>
       </button>}
-      <button type="button" className="ws-toggle ws-toggle-inspector" aria-label="Afficher le Security Inspector" aria-pressed={inspectorOpen} onClick={onToggleInspector} title="Détails de sécurité"><ScanSearch aria-hidden="true" size={17} /></button>
-      <button type="button" className="ws-toggle ws-toggle-panel" aria-label={panel ? "Fermer le panneau Emails, Drive, Agenda" : "Ouvrir le panneau Emails, Drive, Agenda"} aria-pressed={!!panel} onClick={onTogglePanel} title="Emails · Drive · Agenda">
-        {panel ? <PanelRightClose aria-hidden="true" size={17} /> : <PanelRight aria-hidden="true" size={17} />}
+      <button type="button" className="ws-toggle ws-toggle-inspector" aria-label="Afficher les détails de sécurité" aria-pressed={inspectorOpen} onClick={onToggleInspector} title="Détails de sécurité"><ScanSearch aria-hidden="true" size={16} /><span>Détails de sécurité</span></button>
+      <button type="button" className="ws-toggle ws-toggle-panel" aria-label={panel ? "Fermer le panneau E-mails, Drive, Agenda" : "Ouvrir le panneau E-mails, Drive, Agenda"} aria-pressed={!!panel} onClick={onTogglePanel} title="E-mails · Drive · Agenda">
+        {panel ? <PanelRightClose aria-hidden="true" size={16} /> : <PanelRight aria-hidden="true" size={16} />}
+        <span>Applications</span>
       </button>
     </header>
   );

@@ -38,7 +38,7 @@ export const ATTACK_LABEL: Record<string, string> = {
 
 export const RISK_LABEL: Record<string, string> = { low: "faible", medium: "moyen", high: "élevé" };
 
-/** Statut d'exécution réel d'une action CONFIRM : suspendue, puis exécutée seulement après approbation (Approval Center). */
+/** Statut d'exécution réel d'une action CONFIRM : suspendue, puis exécutée seulement après approbation (Centre d'approbation). */
 export const HALT_REASON: Record<string, string> = {
   input_blocked: "La demande a été interrompue par le Guard A avant tout appel au modèle ou aux outils.",
   awaiting_confirmation: "L'action exigeait une validation humaine qui n'a pas pu être demandée : elle n'a pas été exécutée et rien n'attend.",
@@ -47,7 +47,7 @@ export const HALT_REASON: Record<string, string> = {
 };
 
 export const AWAITING_APPROVAL =
-  "L'action est suspendue : elle ne sera exécutée qu'après validation par un approbateur dans l'Approval Center (paramètres exacts, une seule fois).";
+  "L'action est suspendue : elle ne sera exécutée qu'après validation par un approbateur dans le Centre d'approbation (paramètres exacts, une seule fois).";
 
 /** Statut d'exécution RÉEL renvoyé par la couche d'explication (libellés de l'interface). */
 export const EXECUTION_LABEL: Record<string, string> = {
@@ -159,9 +159,9 @@ export function securityNotices(result: RunResult): Notice[] {
     else if (e.module === "D") notices.push({ key, guard: "Guard D", decision: e.decision, title: "Réponse contrôlée par le Guard D", detail: `${e.decision === "SANITIZE" ? "Des données sensibles ont été masquées dans la réponse" : "La réponse a été retenue"}.${attack}` });
   });
   if (result.pendingAction?.approvalId) {
-    notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: `Validation humaine requise : ${result.pendingAction.tool}`, detail: AWAITING_APPROVAL });
+    notices.push({ key: "confirm-status", guard: "Moteur de décision", decision: "CONFIRM", title: `Validation humaine requise : ${result.pendingAction.tool}`, detail: AWAITING_APPROVAL });
   } else if (result.halted === "awaiting_confirmation" || (result.finalDecision === "CONFIRM" && result.halted !== "input_blocked")) {
-    notices.push({ key: "confirm-status", guard: "Decision Engine", decision: "CONFIRM", title: "Action refusée : confirmation requise", detail: "L'action n'a pas été exécutée et aucune approbation n'est en attente : la cible était manquante ou la lecture a été jugée douteuse. Précisez la cible (destinataire complet, fichier, date) ; pour un e-mail rédigé, utilisez le bouton Envoyer du brouillon." });
+    notices.push({ key: "confirm-status", guard: "Moteur de décision", decision: "CONFIRM", title: "Action refusée : confirmation requise", detail: "L'action n'a pas été exécutée et aucune approbation n'est en attente : la cible était manquante ou la lecture a été jugée douteuse. Précisez la cible (destinataire complet, fichier, date) ; pour un e-mail rédigé, utilisez le bouton Envoyer du brouillon." });
   }
   return notices;
 }

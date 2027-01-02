@@ -100,14 +100,14 @@ export function decisionErrorMessage(error: unknown): string {
 
 /** Libellés lisibles des outils sensibles (noms issus de ai-service/config/policy.yaml). */
 export const TOOL_ACTION_LABEL: Record<string, string> = {
-  send_email: "Envoyer un email",
-  reply_email: "Répondre à un email",
-  forward_email: "Transférer un email",
+  send_email: "Envoyer un e-mail",
+  reply_email: "Répondre à un e-mail",
+  forward_email: "Transférer un e-mail",
   create_draft: "Créer un brouillon",
-  label_email: "Étiqueter un email",
-  archive_email: "Archiver un email",
-  upload_drive_file: "Déposer un fichier sur Drive",
-  save_attachment_to_drive: "Enregistrer une pièce jointe sur Drive",
+  label_email: "Étiqueter un e-mail",
+  archive_email: "Archiver un e-mail",
+  upload_drive_file: "Déposer un fichier dans Drive",
+  save_attachment_to_drive: "Enregistrer une pièce jointe dans Drive",
   upload_attachment_to_drive: "Importer un document",
   share_drive_file: "Partager un document",
   delete_file: "Supprimer un fichier",
@@ -128,7 +128,7 @@ export const TOOL_APP: Record<string, string> = {
 
 /** Libellés des paramètres connus (les valeurs restent celles, masquées, renvoyées par le backend). */
 export const PARAM_LABEL: Record<string, string> = {
-  to: "Destinataire", subject: "Objet", body: "Aperçu du message", note: "Note", email_id: "Email", name: "Nom", content: "Contenu",
+  to: "Destinataire", subject: "Objet", body: "Aperçu du message", note: "Note", email_id: "E-mail", name: "Nom", content: "Contenu",
   path: "Chemin", file_id: "Fichier", role: "Rôle", label: "Étiquette", summary: "Titre", start: "Début", end: "Fin",
   attendees: "Participants", description: "Description", attachment_id: "Pièce jointe",
   mime_type: "Format", size_bytes: "Taille", folder_name: "Dossier", folder_id: "Dossier (identifiant)", sha256: "Empreinte SHA-256",
@@ -138,7 +138,7 @@ export const PARAM_LABEL: Record<string, string> = {
 /** Outil d'importation d'un document joint du Workspace vers le dossier Drive autorisé. */
 export const UPLOAD_TOOL = "upload_attachment_to_drive";
 
-const FORMAT_LABEL: Record<string, string> = {
+export const FORMAT_LABEL: Record<string, string> = {
   "application/pdf": "PDF",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word (DOCX)",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel (XLSX)",

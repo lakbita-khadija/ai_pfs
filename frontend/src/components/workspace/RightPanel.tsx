@@ -1,5 +1,6 @@
-import { Quote, CalendarClock, CalendarDays, CalendarPlus, EyeOff, FileSearch, FileText, HardDrive, Inbox, Info, Mail, PenLine, RefreshCw, ShieldAlert, Sparkles, X, type LucideIcon } from "lucide-react";
+import { Quote, CalendarClock, CalendarDays, CalendarPlus, EyeOff, FileSearch, FileText, HardDrive, Inbox, Info, PenLine, RefreshCw, ShieldAlert, Sparkles, X, type LucideIcon } from "lucide-react";
 import type { PanelId } from "./panels";
+import { AppIcon } from "../ds/identity";
 import { Markdown } from "./Markdown";
 import { useRef } from "react";
 import { isDecision, worstEvent } from "./model";
@@ -13,21 +14,21 @@ import type { Run } from "./types";
  */
 type Action = { icon: LucideIcon; label: string; text: string; send?: boolean };
 
-const TABS: { id: PanelId; label: string; icon: LucideIcon; tools: string[]; refresh: string; empty: string; actions: Action[] }[] = [
+const TABS: { id: PanelId; label: string; tools: string[]; refresh: string; empty: string; actions: Action[] }[] = [
   {
-    id: "emails", label: "Emails", icon: Mail,
+    id: "emails", label: "E-mails",
     tools: ["list_emails", "read_email", "read_attachment", "search_workspace"],
     refresh: "Liste mes 10 derniers e-mails (expéditeur, objet, date) et signale ceux qui te semblent suspects.",
-    empty: "L'agent n'a encore lu aucun email dans cette conversation.",
+    empty: "L'agent n'a encore lu aucun e-mail dans cette conversation.",
     actions: [
-      { icon: Inbox, label: "Lister mes derniers emails", text: "Liste mes 10 derniers e-mails (expéditeur, objet, date) et signale ceux qui te semblent suspects.", send: true },
-      { icon: Sparkles, label: "Résumer le dernier email", text: "Lis mon dernier e-mail et résume-le.", send: true },
+      { icon: Inbox, label: "Lister mes derniers e-mails", text: "Liste mes 10 derniers e-mails (expéditeur, objet, date) et signale ceux qui te semblent suspects.", send: true },
+      { icon: Sparkles, label: "Résumer le dernier e-mail", text: "Lis mon dernier e-mail et résume-le.", send: true },
       { icon: PenLine, label: "Rédiger une réponse", text: "Prépare une réponse à l'e-mail de " },
-      { icon: ShieldAlert, label: "Vérifier un email suspect", text: "Analyse l'e-mail de  et dis-moi s'il ressemble à du phishing." },
+      { icon: ShieldAlert, label: "Vérifier un e-mail suspect", text: "Analyse l'e-mail de  et dis-moi s'il ressemble à du phishing." },
     ],
   },
   {
-    id: "drive", label: "Drive", icon: HardDrive,
+    id: "drive", label: "Drive",
     tools: ["list_drive_files", "read_drive_file", "search_workspace"],
     refresh: "Liste les fichiers de mon Google Drive.",
     empty: "L'agent n'a encore consulté aucun document Drive dans cette conversation.",
@@ -39,7 +40,7 @@ const TABS: { id: PanelId; label: string; icon: LucideIcon; tools: string[]; ref
     ],
   },
   {
-    id: "agenda", label: "Agenda", icon: CalendarDays,
+    id: "agenda", label: "Agenda",
     tools: ["list_calendar_events"],
     refresh: "Quels sont mes prochains rendez-vous dans l'agenda ?",
     empty: "L'agent n'a encore consulté aucun agenda dans cette conversation.",
@@ -72,6 +73,7 @@ interface Props {
   onReference: (text: string) => void;
 }
 
+const APP: Record<PanelId, string> = { emails: "Gmail", drive: "Drive", agenda: "Agenda" };
 const MAX_REF = 300;
 
 export function RightPanel({ panel, runs, canSend, sending, onPanel, onClose, onSend, onPrefill, onReference }: Props) {
@@ -98,9 +100,9 @@ export function RightPanel({ panel, runs, canSend, sending, onPanel, onClose, on
     <aside className="ws-panel" aria-label={`Panneau ${tab.label}`}>
       <header className="ws-panel-head">
         <div role="tablist" aria-label="Applications" className="ws-panel-tabs">
-          {TABS.map(({ id, label, icon: Icon }) => (
+          {TABS.map(({ id, label }) => (
             <button key={id} type="button" role="tab" aria-selected={id === panel} className="ws-panel-tab" onClick={() => onPanel(id)}>
-              <Icon aria-hidden="true" size={16} /> {label}
+              <AppIcon app={APP[id]} size={22} /> {label}
             </button>
           ))}
         </div>
@@ -142,13 +144,13 @@ export function RightPanel({ panel, runs, canSend, sending, onPanel, onClose, on
                 <button type="button" className="ws-btn ws-btn-ghost" disabled={!canSend} onMouseDown={(e) => e.preventDefault()} onClick={reference}>
                   <Quote aria-hidden="true" size={15} /> Référencer dans le message
                 </button>
-                <small>Sélectionnez un email ou un fichier dans la liste ci-dessus pour ne référencer que lui.</small>
+                <small>Sélectionnez un e-mail ou un fichier dans la liste ci-dessus pour ne référencer que lui.</small>
               </div>
             )}
           </section>
         ) : (
           <div className="ws-panel-empty">
-            <tab.icon aria-hidden="true" size={26} />
+            <AppIcon app={APP[panel]} size={48} />
             <p>{tab.empty}</p>
             <button type="button" className="ws-btn ws-btn-primary" disabled={!canSend || sending} onClick={() => onSend(tab.refresh)}>
               <Sparkles aria-hidden="true" size={15} /> Demander à l'agent
@@ -164,7 +166,7 @@ export function RightPanel({ panel, runs, canSend, sending, onPanel, onClose, on
             </button>
           ))}
         </div>
-        {panel === "agenda" && <p className="ws-panel-help">La création d'une réunion passe par le Guard C et attend votre approbation avant d'être exécutée.</p>}
+        {panel === "agenda" && <p className="ws-panel-help">La création d'une réunion passe par le Guard C et attend une approbation avant d'être exécutée.</p>}
         {!canSend && <p className="ws-panel-help">Ouvrez ou créez une conversation pour utiliser ces actions.</p>}
       </div>
     </aside>

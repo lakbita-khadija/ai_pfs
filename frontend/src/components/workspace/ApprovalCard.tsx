@@ -1,39 +1,32 @@
-import { CalendarCheck, CalendarPlus, Check, ExternalLink, FileUp, Forward, Mail, PenLine, ShieldCheck, Trash2, X, type LucideIcon } from "lucide-react";
+import { CalendarCheck, Check, ExternalLink, PenLine, ShieldCheck, UsersRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { APPROVAL_STATUS_LABEL, INDEPENDENT_PENDING, approvalGate, EXECUTION_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, UPLOAD_TOOL, approvalsStore, attachmentText, canApprove, decisionErrorMessage, driveLink, uploadSummary, useApprovalsVersion } from "../../approvals/approvalsStore";
+import { otherParams } from "../../approvals/actionView";
+import { APPROVAL_STATUS_LABEL, INDEPENDENT_PENDING, approvalGate, EXECUTION_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, UPLOAD_TOOL, approvalsStore, canApprove, decisionErrorMessage, driveLink, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
-import { SEVERITY_LABEL, formatDateTime } from "../../format";
+import { formatDateTime } from "../../format";
 import { useAsync } from "../../hooks";
 import { approvalsService } from "../../services/approvals.service";
 import { workspaceDocuments } from "../../services/workspaceDocuments.service";
 import type { Approval } from "../../types";
+import { ActionPreview, paramText } from "../approvals/ActionPreview";
+import { AppIcon, CopyValue, Disclosure } from "../ds/identity";
+import { ApprovalTracker } from "./ApprovalTracker";
+import { RISK_LABEL } from "./model";
 import type { PendingAction } from "./types";
-
-const ICON: Record<string, LucideIcon> = {
-  send_email: Mail, reply_email: Mail, forward_email: Forward, create_draft: PenLine, upload_drive_file: FileUp,
-  save_attachment_to_drive: FileUp, upload_attachment_to_drive: FileUp, delete_file: Trash2, create_calendar_event: CalendarPlus,
-};
-
-function paramText(v: unknown): string {
-  if (v == null) return "—";
-  if (typeof v === "string") return v;
-  if (Array.isArray(v)) return v.map(paramText).join(", ");
-  return attachmentText(v) ?? JSON.stringify(v);
-}
 
 /**
  * Carte d'approbation dans le chat (décision CONFIRM) : l'action demandée, le contenu EXACT à approuver, Approuver / Refuser,
  * et une seule ligne de contexte (pas de justification technique : elle reste dans le Security Inspector). Deux notions distinctes :
  *  - la décision de sécurité (Guard C → CONFIRM) : l'action respecte les règles mais exige un accord ;
  *  - l'approbation humaine : seul un APPROVER ou un ADMIN peut l'accorder (contrôle réel côté backend).
- * L'état est celui du backend (GET /api/approvals/{id}) et partagé avec l'Approval Center.
+ * L'état est celui du backend (GET /api/approvals/{id}) et partagé avec le Centre d'approbation.
  */
 export function ApprovalCard({ action }: { action: PendingAction }) {
   const user = useOptionalUser();
   const approver = canApprove(user);
   const version = useApprovalsVersion();
-  // Approbateur : vue de l'Approval Center. Demandeur (tous rôles) : sa propre demande, en lecture seule. Même source de vérité.
+  // Approbateur : vue de le Centre d'approbation. Demandeur (tous rôles) : sa propre demande, en lecture seule. Même source de vérité.
   const { state, reload } = useAsync(
     (signal) => (approver ? approvalsService.get(action.approvalId, signal) : workspaceDocuments.approval(action.approvalId, signal)),
     [action.approvalId, approver, version],
@@ -47,9 +40,10 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
     const timer = window.setInterval(reload, 5000);
     return () => window.clearInterval(timer);
   }, [live, reload]);
-  const Icon = ICON[action.tool] ?? ShieldCheck;
   const label = TOOL_ACTION_LABEL[action.tool] ?? action.tool;
   const app = TOOL_APP[action.tool];
+  const risk = approval?.riskLevel ?? action.riskLevel;
+  const rest = otherParams(action.tool, approval?.parameters);
   const [revised, setRevised] = useState(false);
   const upload = action.tool === UPLOAD_TOOL;
   const link = upload && execution === "EXECUTED" ? driveLink(approval?.executionDetail) : null;
@@ -57,31 +51,19 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
   return (
     <section className={`ws-approval is-${status.toLowerCase()}`} aria-label={`Action à approuver : ${label}`}>
       <header className="ws-approval-head">
-        <span className="ws-approval-icon" aria-hidden="true"><Icon size={17} /></span>
+        <AppIcon app={app} size={36} />
         <div className="ws-approval-title">
           <strong>{status === "PENDING" ? "Action à approuver" : "Décision enregistrée"} : {label}</strong>
-          <small>Action sensible{app ? ` · ${app}` : ""}{action.riskLevel ? ` · risque ${(SEVERITY_LABEL[action.riskLevel] ?? action.riskLevel).toLowerCase()}` : ""}</small>
+          <small>Action sensible{app ? ` · ${app}` : ""}{risk ? ` · risque ${RISK_LABEL[risk] ?? risk}` : ""}</small>
         </div>
         <span className={`ws-pill ws-pill-${status.toLowerCase()}`}>{APPROVAL_STATUS_LABEL[status] ?? status}</span>
       </header>
-
-      {upload && approval?.parameters && (
-        <dl className="ws-approval-params ws-approval-upload">
-          {uploadSummary(approval.parameters as Record<string, unknown>).map(([k, v]) => (
-            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-          ))}
-          <div><dt>Niveau de risque</dt><dd>{(SEVERITY_LABEL[approval.riskLevel] ?? approval.riskLevel ?? "—")}</dd></div>
-        </dl>
+      {approval && <ApprovalTracker approval={approval} />}
+      {!approver && status === "PENDING" && (
+        <p className="ws-approval-gate"><UsersRound aria-hidden="true" size={15} /><span>{INDEPENDENT_PENDING}. Seul un autre compte approbateur ou administrateur peut décider de cette action.</span></p>
       )}
-      {!upload && approval?.parameters && Object.keys(approval.parameters).length > 0 && (
-        <dl className="ws-approval-params">
-          {Object.entries(approval.parameters).map(([k, v]) => (
-            <div key={k}>
-              <dt>{PARAM_LABEL[k] ?? k}</dt>
-              <dd className={k === "body" || k === "content" || k === "description" ? "ws-approval-preview" : undefined}>{paramText(v)}</dd>
-            </div>
-          ))}
-        </dl>
+      {approval?.parameters && Object.keys(approval.parameters).length > 0 && (
+        <div className="ws-approval-action"><ActionPreview toolName={approval.toolName ?? action.tool} parameters={approval.parameters} /></div>
       )}
       {action.availability?.status === "free" && (
         <p className="ws-approval-note is-ok" role="status">
@@ -92,24 +74,12 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
       )}
       {state.status === "error" && <p className="ws-muted ws-approval-note">Le détail de la demande n'a pas pu être chargé. <button type="button" className="ws-link-btn" onClick={reload}>Réessayer</button></p>}
 
-      <p className="ws-approval-why">
-        <ShieldCheck aria-hidden="true" size={14} />
-        <span>
-          {upload && <strong>Justification : </strong>}
-          {approval?.reason ?? "Cette action peut avoir un impact sur vos emails, vos fichiers ou votre agenda."}{" "}
-          {upload
-            ? "Le fichier original (et non un résumé) sera importé une seule fois, après vérification de son empreinte, uniquement après approbation."
-            : "Elle ne sera exécutée qu'une seule fois, avec ce contenu exact, après approbation."}
-        </span>
-      </p>
       {revised && status === "PENDING" && (
         <p className="ws-approval-note" role="status">Contenu modifié et réanalysé par les Guards : l'approbation portera uniquement sur cette nouvelle version.</p>
       )}
 
       {approver && approval ? (
         <Decide key={approval.parametersHash} approval={approval} onRevised={() => setRevised(true)} />
-      ) : !approver ? (
-        <p className="ws-approval-note">{status === "PENDING" ? `${INDEPENDENT_PENDING}. ` : ""}Seul un autre compte approbateur ou administrateur peut décider de cette action.</p>
       ) : null}
 
       {status === "APPROVED" && execution && (
@@ -127,8 +97,27 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
       {approval?.decidedBy && (
         <p className="ws-muted ws-approval-note">Décidée par {approval.decidedBy}{approval.decidedAt ? ` le ${formatDateTime(approval.decidedAt)}` : ""}.</p>
       )}
+      <Disclosure className="slim ws-approval-more" title="Voir les détails">
+        <p className="ws-approval-why">
+          <ShieldCheck aria-hidden="true" size={14} />
+          <span>
+            <strong>Justification : </strong>
+            {approval?.reason ?? "Cette action peut avoir un impact sur vos e-mails, vos fichiers ou votre agenda."}{" "}
+            {upload
+              ? "Le fichier original (et non un résumé) sera importé une seule fois, après vérification de son empreinte, uniquement après approbation."
+              : "Elle ne sera exécutée qu'une seule fois, avec ce contenu exact, après approbation."}
+          </span>
+        </p>
+        {approval && (
+          <dl className="ws-approval-params">
+            {rest.map(([k, v]) => <div key={k}><dt>{PARAM_LABEL[k] ?? k}</dt><dd>{typeof v === "string" && v.length > 24 ? <CopyValue value={v} label={PARAM_LABEL[k] ?? k} short={20} /> : paramText(v)}</dd></div>)}
+            {approval.parametersHash && <div><dt>Empreinte de la demande</dt><dd><CopyValue value={approval.parametersHash} label="Empreinte de la demande" short={20} /></dd></div>}
+            {status === "PENDING" && approval.expiresAt && <div><dt>Expiration</dt><dd>{formatDateTime(approval.expiresAt)}</dd></div>}
+          </dl>
+        )}
+      </Disclosure>
       {approver && !["send_email", "reply_email", "reply_all_email", "forward_email"].includes(action.tool) && (
-        <Link className="ws-link-btn" to="/approvals">Ouvrir l'Approval Center <ExternalLink aria-hidden="true" size={12} /></Link>
+        <Link className="ws-link-btn" to="/approvals">Ouvrir le Centre d'approbation <ExternalLink aria-hidden="true" size={12} /></Link>
       )}
     </section>
   );
