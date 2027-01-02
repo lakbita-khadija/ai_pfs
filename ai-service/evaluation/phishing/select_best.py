@@ -43,7 +43,7 @@ HIGH_MAX_FPR = 0.002
 # (ancien modèle, seuil 0,90). Un seuil fixe changerait de sens dès que l'échelle des scores du modèle change.
 OFFICIAL_RECALL = 0.684
 TEMPLATE_PREFIX = "external:legit_discourse"
-DOC_PATH = Path(__file__).resolve().parents[3] / "docs" / "phishing-model-selection.md"
+DOC_PATH = Path(__file__).resolve().parents[3] / "docs" / "evaluation" / "reports" / "phishing-model-selection.md"
 
 
 def metrics(y: list[int], p: list[float], thr: float) -> dict[str, Any]:

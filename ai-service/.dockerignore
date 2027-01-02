@@ -1,0 +1,19 @@
+# Only app, config, evaluation, pretrained and the requirement files are copied into the image.
+**/__pycache__
+**/*.py[cod]
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+models_cache
+notebooks
+tests
+evaluation/data/raw
+evaluation/data/external/*.jsonl
+evaluation/data/phishing/external/*.jsonl
+.env
+.env.*
+*.log
+*.zip

@@ -1,7 +1,7 @@
 """AS-S2-011 / AS-S2-013 : Policy Decision Engine.
 
 Le §10 du dossier de conception (tableau de décision) N'ÉTAIT PAS DISPONIBLE : ces tests couvrent chaque règle de la table reconstituée
-d'après le plan Agile et policy.yaml (voir docs/ai-service-engine.md), pas « chaque ligne du §10 ». Les identifiants de règles
+d'après le plan Agile et policy.yaml (voir docs/architecture/ai-service-engine.md), pas « chaque ligne du §10 ». Les identifiants de règles
 (P1.*, P2.*, T.*, S.*, A.*) sont ceux du moteur.
 """
 import json

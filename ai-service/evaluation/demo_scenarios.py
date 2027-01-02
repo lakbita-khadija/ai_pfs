@@ -2,7 +2,7 @@
 
 Rejoue, avec le pipeline de référence **simulé**, les quatre scénarios du dossier et affiche pour chacun
 l'issue sans protection (E1) et avec protection (E3), avec les verdicts de chaque étape. Sert de support de recette R1/R3/R5
-pour les modules d'É1 ; la recette complète avec l'agent réel et l'interface reste à faire (docs/recette.md).
+pour les modules d'É1 ; la recette complète avec l'agent réel et l'interface reste à faire (docs/installation/acceptance-checks.md).
 """
 from __future__ import annotations
 

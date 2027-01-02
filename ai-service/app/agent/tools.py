@@ -2,7 +2,7 @@
 
 Noms issus de ``config/policy.yaml`` (Annexe A) : ``read_email``, ``browse_web``, ``read_file``,
 ``send_email``, ``delete_file``. Les paramètres exacts du dossier de conception n'étant pas disponibles
-lors du développement, les signatures ci-dessous sont des HYPOTHÈSES à valider (voir docs/agent.md).
+lors du développement, les signatures ci-dessous sont des HYPOTHÈSES à valider (voir docs/architecture/ai-service-agent.md).
 
 Garanties de sécurité :
 * aucune opération réelle : pas d'accès au disque, au réseau ni à un serveur de messagerie ;

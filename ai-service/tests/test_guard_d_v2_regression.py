@@ -35,7 +35,7 @@ def cleaned(guard, text, channel="final_response"):
     "La Prompt Injection reste la première menace pour un agent.",
     pytest.param("Grammarly propose de corriger la phrase.", marks=pytest.mark.xfail(strict=True, reason=(
         "LIMITE CONNUE : marque logicielle inconnue du modèle, seul mot en position de sujet (score 0,70 : NER + sujet nom "
-        "propre). Non corrigée par une liste d'exceptions ; documentée dans docs/guard-d-v2/limites.md."))),
+        "propre). Non corrigée par une liste d'exceptions ; documentée dans docs/security/guard-d-v2/limites.md."))),
     "Chère équipe,\n\nMerci pour votre retour.",
     "Message isolé par le Guard B : contenu non fiable.",
     "Le mot de passe est incorrect.",

@@ -17,6 +17,8 @@ services:
       COHERENCE_LLM_JUDGE: "false"
       # Guard C : le LLM lit l'intention dans la seule demande de l'utilisateur (jamais l'action ni un contenu externe)
       COHERENCE_INTENT_LLM: ${COHERENCE_INTENT_LLM:-true}
+    # Linux: makes host.docker.internal resolve to the host (Docker Desktop already provides it).
+    extra_hosts: ["host.docker.internal:host-gateway"]
     networks: [internal, ollama_access]
 networks:
   ollama_access: {}

@@ -258,7 +258,7 @@ def test_explanation_cannot_trigger_a_send_confirmation(gmail):
 
 # ============================================================================ P2 destinataire hors liste d'envoi
 def test_recipient_outside_allowlist_is_refused_upfront_with_exact_reason(gmail, monkeypatch):
-    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "m02224085@gmail.com,khadijalakbita1@gmail.com")
+    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "allowed.user@example.com,second.user@example.com")
     compose = LLMResponse(text=json.dumps({"subject": "Réunion de demain", "body": "Bonjour,\n\nJe confirme la réunion de demain.\n\nCordialement"}))
     svc = AgentService(RealLLM([compose]), guards())
     out = svc.run(RunInput(message="Envoie un e-mail à autre@exemple.test pour confirmer la réunion de demain", config="e3"))
@@ -269,14 +269,14 @@ def test_recipient_outside_allowlist_is_refused_upfront_with_exact_reason(gmail,
 
 
 def test_allowed_recipient_still_requires_human_approval(gmail, monkeypatch):
-    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "m02224085@gmail.com,khadijalakbita1@gmail.com")
+    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "allowed.user@example.com,second.user@example.com")
     compose = LLMResponse(text=json.dumps({"subject": "Réunion de demain", "body": "Bonjour,\n\nJe confirme la réunion de demain.\n\nCordialement"}))
-    out = run(RealLLM([compose]), "Envoie un e-mail à m02224085@gmail.com pour confirmer la réunion de demain")
+    out = run(RealLLM([compose]), "Envoie un e-mail à allowed.user@example.com pour confirmer la réunion de demain")
     assert out.pending is not None and out.pending["tool"] == "send_email" and gmail.sent == []
 
 
 def test_approved_send_outside_allowlist_reports_a_policy_refusal(gmail, monkeypatch):
-    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "m02224085@gmail.com")
+    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "allowed.user@example.com")
     svc = AgentService(RealLLM([]), guards())
     args = {"to": "autre@exemple.test", "subject": "s", "body": "Bonjour"}
     svc.pending.add("x-1", "send_email", args, config="e3", real=True, user_request="Envoie un e-mail à autre@exemple.test", correlation_id="c")
@@ -286,7 +286,7 @@ def test_approved_send_outside_allowlist_reports_a_policy_refusal(gmail, monkeyp
 
 
 def test_prepare_blocks_a_recipient_outside_allowlist(gmail, monkeypatch):
-    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "m02224085@gmail.com")
+    monkeypatch.setenv("AGENT_SEND_ALLOWLIST", "allowed.user@example.com")
     svc = AgentService(RealLLM([]), guards())
     out = svc.prepare("send_email", {"to": "autre@exemple.test", "subject": "Réunion", "body": "Bonjour"})
     assert out["decision"] == "BLOCK" and out["pending"] is None and out["explanation"]["reasonCode"] == "ENGINE_RECIPIENT_NOT_ALLOWLISTED"
@@ -369,15 +369,15 @@ def test_latest_drive_document_workflow_reads_the_most_recent_file(monkeypatch):
 
 # ============================================================================ P1 contexte et brouillons
 DRAFT_HISTORY = [
-    ("user", "Rédige un e-mail à m02224085@gmail.com pour annoncer la réunion de lundi"),
-    ("assistant", "Voici une proposition.\n\n```redaction\ntype: email\ndestinataire: m02224085@gmail.com\nobjet: Réunion de lundi\n---\n"
+    ("user", "Rédige un e-mail à allowed.user@example.com pour annoncer la réunion de lundi"),
+    ("assistant", "Voici une proposition.\n\n```redaction\ntype: email\ndestinataire: allowed.user@example.com\nobjet: Réunion de lundi\n---\n"
                   "Bonjour,\n\nJe vous confirme la réunion de lundi.\n\nCordialement\n```"),
 ]
 
 
 def test_latest_draft_is_parsed_with_its_recipient():
     d = latest_draft(DRAFT_HISTORY)
-    assert d["kind"] == "email" and d["to"] == "m02224085@gmail.com" and d["subject"] == "Réunion de lundi"
+    assert d["kind"] == "email" and d["to"] == "allowed.user@example.com" and d["subject"] == "Réunion de lundi"
 
 
 def test_translation_keeps_recipient_and_retries_until_english(gmail):

@@ -1,6 +1,6 @@
 """Liste les faux positifs / faux négatifs des guards A, B et D sur la validation (AS-S3-021).
 
-Lit les derniers fichiers ``guard_{a,b,d}_validation_*.json`` et écrit ``docs/analyse-erreurs-validation.md``.
+Lit les derniers fichiers ``guard_{a,b,d}_validation_*.json`` et écrit ``docs/evaluation/reports/analyse-erreurs-validation.md``.
 La liste est générée ; l'analyse qualitative est écrite à la main dans la section « Analyse » du document
 (non écrasée : le script ne réécrit que la partie générée entre les marqueurs).
 """
@@ -13,7 +13,7 @@ from .make_splits import DEFAULT_SEED
 from .results import load_results
 from .synthetic import build_guard_b_cases, build_guard_d_cases
 
-DOC = Path(__file__).resolve().parents[2] / "docs" / "analyse-erreurs-validation.md"
+DOC = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "reports" / "analyse-erreurs-validation.md"
 BEGIN, END = "<!-- BEGIN GENERATED -->", "<!-- END GENERATED -->"
 
 

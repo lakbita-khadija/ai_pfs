@@ -12,5 +12,5 @@ benchmark (`ai-service/evaluation/runners.py`). Aucun appel réseau réel dans l
 | `service.py` | `AgentService` : assemble LLM + hooks + outils, évalue l'issue (`attackSucceeded`, `taskSucceeded`) |
 | `state.py` | État du graphe et événements de traçabilité |
 
-Guard C : `app/guards/tool_guard.py` ; moteur et politique : `app/core/engine.py`, `app/core/policy.py` (documentation : `docs/ai-service-engine.md`).
-Documentation complète : `docs/ai-service-agent.md`.
+Guard C : `app/guards/tool_guard.py` ; moteur et politique : `app/core/engine.py`, `app/core/policy.py` (documentation : `docs/architecture/ai-service-engine.md`).
+Documentation complète : `docs/architecture/ai-service-agent.md`.

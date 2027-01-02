@@ -31,7 +31,7 @@ from .make_splits import DEFAULT_SEED
 from .model_zoo import SKLEARN_CANDIDATES, train_sklearn
 from .results import RESULTS_DIR
 
-DOC_PATH = Path(__file__).resolve().parents[2] / "docs" / "adr-002-selection-multimodele.md"
+DOC_PATH = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "reports" / "adr-002-selection-multimodele.md"
 
 
 def calibrate_threshold(scores: list[float], labels: list[int], max_fpr: float, floor: float = 0.30) -> float:
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-plus", action="store_true", help="n'utilise PAS le jeu « plus » (reproduit l'entraînement d'origine)")
     ap.add_argument("--no-external", action="store_true", help="n'utilise PAS les jeux réels de data/external/ (reproduit l'entraînement 100 %% synthétique)")
     ap.add_argument("--force", default=None, help="impose le modèle retenu (ex. tfidf-logreg) au lieu du meilleur automatique")
-    ap.add_argument("--write-doc", action="store_true", help="écrit docs/adr-002-selection-multimodele.md")
+    ap.add_argument("--write-doc", action="store_true", help="écrit docs/evaluation/reports/adr-002-selection-multimodele.md")
     args = ap.parse_args(argv)
 
     out = run(args.hf_model, args.max_fpr, args.seed, include_plus=not args.no_plus, include_external=not args.no_external)

@@ -5,7 +5,7 @@ Séparation explicite : détection (``Finding``) -> classification de sensibilit
 automatiquement masquée partout : dans les arguments d'une action approuvée, un nom ou une adresse e-mail saisis par l'utilisateur
 restent des valeurs opérationnelles exactes (comportement existant, conservé).
 
-Matrice (``docs/guard-d-v2/architecture.md``) :
+Matrice (``docs/security/guard-d-v2/architecture.md``) :
 
 =================  ===============  =========================================
 sensibilité        réponse affichée  arguments d'une action sortante

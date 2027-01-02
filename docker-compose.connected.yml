@@ -1,4 +1,4 @@
-# Agent connecté (Gmail + Google Drive) : à combiner avec les overlays ollama et real-tools (voir docs/agent-mail-drive.md).
+# Agent connecté (Gmail + Google Drive) : à combiner avec les overlays ollama et real-tools (voir docs/architecture/agent-mail-drive.md).
 # Un seul compte Google de TEST pour toute l'instance : ne jamais connecter un compte personnel.
 services:
   ai-service:

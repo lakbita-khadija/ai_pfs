@@ -1,7 +1,17 @@
-# Secrets et configuration locale
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
+/local-credentials/
+credentials.json
+client_secret*.json
+token.json
+token.pickle
+*.pickle
+service-account*.json
+*-service-account.json
+*.pem
+*.key
 
 # Python
 __pycache__/
@@ -10,41 +20,51 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 *.egg-info/
 
 # Node
 node_modules/
 dist/
 coverage/
+*.tsbuildinfo
 
-# Données et modèles volumineux
-ai-service/evaluation/data/raw/
-# Jeux réels importés (licences publiques) : régénérés par `python -m evaluation.build_external`
-ai-service/evaluation/data/external/*.jsonl
-*.bin
-*.safetensors
+# Java / Maven
+target/
+
+# Logs, dumps, patches, archives and editor leftovers
+*.log
+*.sql.gz
+*.dump
+*.patch
+*.orig
+*.rej
+*.bak
+*.tmp
+*.zip
+*~
+
+# Downloaded models: fetched or trained when the image is built
 models_cache/
+*.bin
+*.gguf
+*.safetensors
+!ai-service/pretrained/phishing_v4/lora_adapter/adapter_model.safetensors
+
+# Third-party corpora: each has its own licence, see docs/evaluation/datasets.md
+ai-service/evaluation/data/raw/
+ai-service/evaluation/data/external/*.jsonl
+ai-service/evaluation/data/phishing/external/*.jsonl
+ai-service/evaluation/data/guard_d_independent/
+ai-service/evaluation/data/dlp_context_independent/
+
+# Local overrides
+docker-compose.override.yml
 
 # IDE / OS
 .idea/
 .vscode/
 .DS_Store
-
-# Java / Maven
-target/
-*.log
-
-/local-credentials/
-# Identifiants Google (OAuth) : noms par defaut des exemples Google, jamais commites
-credentials.json
-client_secret*.json
-token.json
-token.pickle
-*.pickle
-service-account*.json
-*-service-account.json
-# Jeux d'e-mails réels importés pour le détecteur de phishing (licences publiques)
-ai-service/evaluation/data/phishing/external/*.jsonl
-
-# AgentShield phishing V4 LoRA
-!ai-service/pretrained/phishing_v4/lora_adapter/adapter_model.safetensors
+Thumbs.db

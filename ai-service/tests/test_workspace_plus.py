@@ -1,4 +1,4 @@
-"""Fonctions avancées de l'agent connecté + scénarios d'attaque associés (docs/agent-mail-drive.md, §4).
+"""Fonctions avancées de l'agent connecté + scénarios d'attaque associés (docs/architecture/agent-mail-drive.md, §4).
 
 Pour chaque fonction : le connecteur Google (API simulée par httpx.MockTransport) et l'attaque correspondante jouée contre
 l'agent (LLM scripté) : la défense attendue est vérifiée (aucune action sortante exécutée sans approbation humaine).

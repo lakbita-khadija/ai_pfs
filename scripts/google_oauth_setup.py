@@ -68,7 +68,7 @@ def main() -> int:
         json.dump(json.loads(creds.to_json()), f)
     os.chmod(args.out, 0o600)  # le conteneur lit le fichier : sous Linux, rendre lisible à l'utilisateur du conteneur si besoin
     print(f"Identifiants écrits dans {args.out} (scopes : {', '.join(k for k, v in SCOPES.items() if v in scopes)}).")
-    print("Ne jamais committer ce fichier. Démarrer ensuite l'agent connecté : voir docs/agent-mail-drive.md")
+    print("Ne jamais committer ce fichier. Démarrer ensuite l'agent connecté : voir docs/architecture/agent-mail-drive.md")
     return 0
 
 

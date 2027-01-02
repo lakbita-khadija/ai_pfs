@@ -1,4 +1,3 @@
-﻿
 # Service IA FastAPI (AS-S1-005).
 # Execution en utilisateur non privilegie.
 FROM python:3.12-slim

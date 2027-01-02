@@ -1,7 +1,7 @@
 """PROPOSITION de conduite pour l'agent face à un e-mail lu : autoriser, avertir ou bloquer.
 
 Branché dans ``agent/hooks.py`` (``EngineHooks._check_phishing``) sur les retours de ``read_email`` et ``list_emails`` quand le
-guard ``phishing`` est chargé (``AGENT_PHISHING_GUARD=on``, actif par défaut avec les outils réels). Voir ``docs/phishing-guard.md``.
+guard ``phishing`` est chargé (``AGENT_PHISHING_GUARD=on``, actif par défaut avec les outils réels). Voir ``docs/security/phishing-guard.md``.
 
 * ``allow`` : traiter normalement ;
 * ``warn``  : laisser lire, prévenir l'utilisateur, faire confirmer toute action sortante (répondre, transférer) ;

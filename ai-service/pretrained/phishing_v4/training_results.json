@@ -276,7 +276,7 @@
           }
         }
       },
-      "adapter": "C:\\Users\\HP\\ai_pfs_benchmarks\\phishing_v4_training_20261215_164332\\adapter_epoch_1"
+      "adapter": "phishing_v4_training_20261215_164332/adapter_epoch_1"
     },
     {
       "epoch": 2,
@@ -414,7 +414,7 @@
           }
         }
       },
-      "adapter": "C:\\Users\\HP\\ai_pfs_benchmarks\\phishing_v4_training_20261215_164332\\adapter_epoch_2"
+      "adapter": "phishing_v4_training_20261215_164332/adapter_epoch_2"
     }
   ]
 }

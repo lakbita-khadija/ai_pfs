@@ -1,6 +1,6 @@
 """Guard D V2 — Hybrid Context-Aware Data Loss Prevention.
 
-Couches (voir ``docs/guard-d-v2/architecture.md``) :
+Couches (voir ``docs/security/guard-d-v2/architecture.md``) :
 
 1. ``normalize`` : normalisation sécurisée (invisibles, NFKC, espaces, lettres espacées) avec table de correspondance des positions ;
 2. ``rules``     : détection déterministe (secrets, identifiants marocains, coordonnées) — appliquée au texte normalisé ;

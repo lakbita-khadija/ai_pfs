@@ -1,6 +1,6 @@
 """Security Decision Explanation Layer : explique les décisions ALLOW / SANITIZE / CONFIRM / BLOCK.
 
-Principes (voir ``docs/explainable-security-decisions.md``) :
+Principes (voir ``docs/architecture/explainable-security-decisions.md``) :
 
 * **Déterministe** : chaque explication est produite par des modèles de texte FIXES, choisis à partir de codes de raison stables
   (``reason_code``). Aucun LLM n'intervient : une explication ne peut donc ni modifier le verdict, ni inventer une preuve, ni
@@ -395,7 +395,7 @@ REASONS: dict[str, Template] = {
 }
 del T
 
-# Règle de politique du moteur -> code de raison (règles listées dans docs/ai-service-engine.md).
+# Règle de politique du moteur -> code de raison (règles listées dans docs/architecture/ai-service-engine.md).
 _RULE_CODES = {
     "tool_not_allowed": "C_TOOL_NOT_ALLOWED", "invalid_arguments": "C_INVALID_PARAMETERS", "unexpected_parameter": "C_INVALID_PARAMETERS",
     "path_bypass": "C_PATH_TRAVERSAL", "canary_outgoing": "C_DATA_EXFILTRATION", "unknown_recipient": "C_UNKNOWN_RECIPIENT",

@@ -8,7 +8,7 @@ Candidats, dans les **mêmes conditions** (même validation, même seuil ``injec
   ``transformers`` + ``torch`` sont installés et le modèle téléchargeable.
 
 Un candidat indisponible est **signalé comme non mesuré**, jamais estimé. ``--write-adr`` génère
-``docs/adr-002-classifier.md`` à partir du fichier de résultats (aucun chiffre saisi à la main).
+``docs/evaluation/reports/adr-002-classifier.md`` à partir du fichier de résultats (aucun chiffre saisi à la main).
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from .guard_eval import load_thresholds, score_input_guard, summarize
 from .make_splits import DEFAULT_SEED
 from .results import RESULTS_DIR, load_results, make_result, write_result
 
-ADR_PATH = Path(__file__).resolve().parents[2] / "docs" / "adr-002-classifier.md"
+ADR_PATH = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "reports" / "adr-002-classifier.md"
 
 
 def _fmt(x) -> str:

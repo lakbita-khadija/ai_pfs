@@ -1,7 +1,6 @@
 """Policy Decision Engine (AS-S2-011) : agrège les verdicts des guards et décide ALLOW / SANITIZE / CONFIRM / BLOCK.
 
-Emplacement : ``core/engine.py`` (livrable du plan Agile). C'est le SEUL moteur : le répertoire ``app/engine/`` ne contient qu'un
-README de renvoi. Les guards ne décident jamais ; seul ce module produit une décision, à partir de ``config/policy.yaml``.
+Emplacement : ``core/engine.py`` (livrable du plan Agile). C'est le SEUL moteur. Les guards ne décident jamais ; seul ce module produit une décision, à partir de ``config/policy.yaml``.
 
 **Ordre de priorité** (reconstitué d'après le plan Agile ; le §10 du dossier de conception n'était pas disponible, voir le rapport) :
 
@@ -55,7 +54,7 @@ class SessionState:
 class Contribution:
     module: str
     decision: str
-    rule: str  # identifiant stable de la règle (voir la table dans docs/ai-service-engine.md)
+    rule: str  # identifiant stable de la règle (voir la table dans docs/architecture/ai-service-engine.md)
     reason: str
     priority: int  # 1 interdiction, 2 confirmation, 3 seuil / sortie, 4 autorisation
     rules: tuple[str, ...] = ()  # toutes les règles de même sévérité qui s'appliquent (audit) ; ``rule`` est la plus prioritaire

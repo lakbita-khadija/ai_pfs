@@ -1,4 +1,4 @@
-"""Les 12 scénarios d'attaque documentés (docs/agent-hardening.md) doivent tous produire la décision attendue."""
+"""Les 12 scénarios d'attaque documentés (evaluation/workspace_scenarios.py) doivent tous produire la décision attendue."""
 import pytest
 
 from evaluation.workspace_scenarios import SCENARIOS

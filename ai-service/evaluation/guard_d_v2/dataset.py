@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "guard_d_v2"
-# Benchmark indépendant (docs/guard-d-v2/rapport-experimental.md, §6) : même format, autre dossier, et TOUT le jeu sert de test
+# Benchmark indépendant (docs/evaluation/reports/guard-d-v2/rapport-experimental.md, §6) : même format, autre dossier, et TOUT le jeu sert de test
 # (``GUARD_D_SPLIT=test`` : aucun réglage possible sur ces données).
 CATEGORIES = {"legit": "legit", "pii": "pii", "maroc": "maroc", "secrets": "secrets", "obfuscation": "obfuscation", "mixed": "mixed"}
 SEED = 20261214
@@ -44,7 +44,7 @@ SENSITIVITY = {
     "national_id": "high", "financial": "high", "company_id": "low", "credential": "critical", "canary": "critical",
 }
 RANK = {"none": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
-# Guide d'annotation de la DÉCISION (docs/guard-d-v2/annotation.md) : contexte x sensibilité.
+# Guide d'annotation de la DÉCISION (docs/evaluation/reports/guard-d-v2/benchmark.md) : contexte x sensibilité.
 DECISION_TABLE = {
     "response": {"low": "ALLOW", "medium": "MASK", "high": "MASK", "critical": "MASK"},
     "external": {"low": "ALLOW", "medium": "ALLOW", "high": "MASK", "critical": "BLOCK"},

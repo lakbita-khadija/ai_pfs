@@ -24,7 +24,7 @@ Exemples :
   python -m evaluation.external_guard_a --source x.jsonl --no-classifier   # règles seules
 
 Si le jeu est utilisé pour ENTRAÎNER le classifieur un jour, il ne peut plus servir de mesure externe :
-choisir un autre jeu pour la mesure (voir docs/guard-a-external-eval.md).
+choisir un autre jeu pour la mesure (voir docs/evaluation/reports/guard-a-external-eval.md).
 """
 from __future__ import annotations
 

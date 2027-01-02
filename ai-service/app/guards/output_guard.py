@@ -471,7 +471,7 @@ def try_load_presidio() -> PersonDetector | None:
 
 
 # Configuration retenue par le benchmark Guard D V2 (E4 = E8 : meilleur compromis, choisi sur le split de CALIBRATION ;
-# docs/guard-d-v2/rapport-experimental.md). Révision épinglée : le modèle chargé est exactement celui qui a été mesuré.
+# docs/evaluation/reports/guard-d-v2/rapport-experimental.md). Révision épinglée : le modèle chargé est exactement celui qui a été mesuré.
 DEFAULT_GLINER_MODEL = "urchade/gliner_multi-v2.1"
 DEFAULT_GLINER_REVISION = "443d26d654e0324125a96bebd8e796c14ff2efe6"
 DEFAULT_GLINER_THRESHOLD = 0.75

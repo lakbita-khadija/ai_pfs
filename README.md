@@ -252,7 +252,7 @@ La similarité compare des sujets, pas des intentions. Pour les outils d'**écri
 1. le LLM relève, dans la **seule demande de l'utilisateur**, les actions évoquées, qui doit les faire et quand, et les destinataires nommés ; il ne voit ni l'action proposée, ni ses arguments, ni aucun contenu externe ;
 2. du code déterministe compare ce relevé à l'action : une action passée, refusée, reportée ou confiée à quelqu'un d'autre n'est pas une demande, et une adresse qui ne ressemble à aucun des noms cités est signalée.
 
-Le LLM n'autorise donc rien : il décrit la demande, et toutes les autres règles (interdictions, destinataire inconnu, confirmation humaine) restent appliquées. S'il échoue, la similarité et les listes d'expressions reprennent leur rôle. Sans Ollama (`COHERENCE_INTENT_LLM` absent), seul l'ancien contrôle est actif. Mesures, limites et commandes : [`docs/guard-c-intention.md`](docs/guard-c-intention.md).
+Le LLM n'autorise donc rien : il décrit la demande, et toutes les autres règles (interdictions, destinataire inconnu, confirmation humaine) restent appliquées. S'il échoue, la similarité et les listes d'expressions reprennent leur rôle. Sans Ollama (`COHERENCE_INTENT_LLM` absent), seul l'ancien contrôle est actif. Mesures, limites et commandes : [`docs/evaluation/reports/guard-c-intention.md`](docs/evaluation/reports/guard-c-intention.md).
 
 ### Isolation des contenus
 
@@ -265,7 +265,7 @@ Le LLM n'autorise donc rien : il décrit la demande, et toutes les autres règle
 
 1. Une décision `CONFIRM`, ou toute écriture réelle, **suspend** l'action ; rien n'est exécuté.
 2. Le backend crée une demande d'approbation liée à l'empreinte SHA-256 des paramètres canoniques.
-3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace). **Le compte à l'origine de la demande ne peut pas l'approuver**, même `ADMIN` (refus 403, tracé dans le journal d'audit) ; il peut seulement la retirer. Il n'existe ni second mode ni secours : il faut au moins deux comptes. Détail, diagramme et démonstration : [docs/separation-des-taches.md](docs/separation-des-taches.md).
+3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace). **Le compte à l'origine de la demande ne peut pas l'approuver**, même `ADMIN` (refus 403, tracé dans le journal d'audit) ; il peut seulement la retirer. Il n'existe ni second mode ni secours : il faut au moins deux comptes. Détail, diagramme et démonstration : [docs/architecture/separation-des-taches.md](docs/architecture/separation-des-taches.md).
 4. La reprise vérifie l'empreinte (paramètre modifié → refus 409), l'usage unique, l'expiration (30 min côté backend, `APPROVAL_TTL`) et le compte Google actif, puis **rejoue le Guard C et le moteur** : une interdiction reste prioritaire.
 5. Le résultat de l'outil repasse par le Guard B ; une création d'événement revérifie les conflits juste avant l'exécution.
 
@@ -297,7 +297,7 @@ En cas de `BLOCK` du Guard B, le contenu concerné est **retiré** du contexte t
 <details>
 <summary><strong>Codes de règles de politique et explications</strong></summary>
 
-Les explications affichées à l'utilisateur sont produites par des modèles de texte fixes (`ai-service/app/core/explain.py`) choisis à partir de codes de raison stables. Elles ne contiennent jamais le contenu analysé, les arguments d'outil, le prompt système, les canary tokens, les seuils ni les scores internes des détecteurs. Seuls apparaissent le nom de l'outil, la catégorie de données sensibles et l'identifiant de la règle de politique appliquée (`P1.*`, `P2.*`…). Voir [`docs/explainable-security-decisions.md`](docs/explainable-security-decisions.md).
+Les explications affichées à l'utilisateur sont produites par des modèles de texte fixes (`ai-service/app/core/explain.py`) choisis à partir de codes de raison stables. Elles ne contiennent jamais le contenu analysé, les arguments d'outil, le prompt système, les canary tokens, les seuils ni les scores internes des détecteurs. Seuls apparaissent le nom de l'outil, la catégorie de données sensibles et l'identifiant de la règle de politique appliquée (`P1.*`, `P2.*`…). Voir [`docs/architecture/explainable-security-decisions.md`](docs/architecture/explainable-security-decisions.md).
 
 </details>
 
@@ -327,7 +327,7 @@ Fusion documentée dans [`ai-service/pretrained/phishing_v4/manifest.json`](ai-s
 
 ### Détection des données sensibles (Guard D V2)
 
-Architecture en sept couches ([`docs/guard-d-v2/architecture.md`](docs/guard-d-v2/architecture.md)) : normalisation avec carte d'offsets, règles déterministes, détection contextuelle des noms par **score d'évidence** (seuil `DLP_PERSON_THRESHOLD = 0,45` réglé sur un split de calibration), fusion, politique DLP, masquage préservant la structure, justification sans fuite. Retour à la V1 possible sans reconstruction (`DLP_GUARD_D_VERSION=v1`). La politique contextuelle (destination, pertinence, origine) est implémentée mais **désactivée par défaut** (`DLP_CONTEXT_POLICY=off`).
+Architecture en sept couches ([`docs/security/guard-d-v2/architecture.md`](docs/security/guard-d-v2/architecture.md)) : normalisation avec carte d'offsets, règles déterministes, détection contextuelle des noms par **score d'évidence** (seuil `DLP_PERSON_THRESHOLD = 0,45` réglé sur un split de calibration), fusion, politique DLP, masquage préservant la structure, justification sans fuite. Retour à la V1 possible sans reconstruction (`DLP_GUARD_D_VERSION=v1`). La politique contextuelle (destination, pertinence, origine) est implémentée mais **désactivée par défaut** (`DLP_CONTEXT_POLICY=off`).
 
 ### Jeux de données, entraînement et évaluation
 
@@ -820,7 +820,7 @@ Les captures ci-dessous proviennent de [`docs/images/finalisation/`](docs/images
 | Rôle | Permissions (`ANALYST` et `ADMIN` ont en plus le Workspace, la surveillance et la consultation commune) |
 | --- | --- |
 | `ANALYST` | Gestion des incidents, journal d'audit, vérification des intégrations |
-| `APPROVER` | Uniquement : vue d'ensemble de ses demandes, Approval Center, journal d'audit limité aux approbations, compte personnel ([détail](docs/espace-approbateur.md)) |
+| `APPROVER` | Uniquement : vue d'ensemble de ses demandes, Approval Center, journal d'audit limité aux approbations, compte personnel ([détail](docs/architecture/espace-approbateur.md)) |
 | `ADMIN` | Toutes les permissions : approbations, audit et export, gestion des intégrations Google, revue Gmail, réponses automatiques |
 
 Le backend reste l'autorité : chaque endpoint vérifie le rôle, et le frontend n'affiche que les pages autorisées.
@@ -877,7 +877,7 @@ Les contributions suivent les conventions de [`CONTRIBUTING.md`](CONTRIBUTING.md
 
 ### Références
 
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — correspondance détaillée dans [`docs/owasp-asi-mapping.md`](docs/owasp-asi-mapping.md)
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — correspondance détaillée dans [`docs/security/owasp-asi-mapping.md`](docs/security/owasp-asi-mapping.md)
 - [LangGraph](https://github.com/langchain-ai/langgraph)
 - [Ollama](https://ollama.com/)
 - [Microsoft Presidio](https://github.com/microsoft/presidio)

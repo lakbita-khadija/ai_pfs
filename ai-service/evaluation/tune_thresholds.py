@@ -37,7 +37,7 @@ from .synthetic import build_guard_b_cases
 
 GRID = [round(0.05 * i, 2) for i in range(1, 20)]  # 0,05 … 0,95
 BLOCK_FLOOR = 0.80
-DOCS_DIR = Path(__file__).resolve().parents[2] / "docs" / "tuning"
+DOCS_DIR = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "reports" / "tuning"
 
 
 def collect_scores(use_classifier: bool) -> tuple[list[int], list[float], str | None]:

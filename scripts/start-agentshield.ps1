@@ -95,14 +95,21 @@ foreach ($name in @("AI_SERVICE_KEY", "POSTGRES_PASSWORD")) {
 
 # --- Mode connecté : jeton OAuth et confinement Drive ------------------------------------------------------
 if ($Mode -eq "connected") {
-  $token = Join-Path $Root "local-credentials\google\token.json"
-  if (-not (Test-Path $token)) {
-    Fail "jeton Google absent ($token). Lancez d'abord : python scripts\google_oauth_setup.py (compte de TEST uniquement)."
-  }
-  try {
-    $json = Get-Content $token -Raw -Encoding UTF8 | ConvertFrom-Json
+  # Deux façons de connecter le compte : depuis l'interface (client OAuth « Application Web » + clé de chiffrement),
+  # ou par token.json en mode laboratoire (GOOGLE_LAB_TOKEN_FALLBACK=true).
+  $tokenDir = Join-Path $Root "local-credentials\google"
+  if (-not (Test-Path $tokenDir)) { New-Item -ItemType Directory -Force -Path $tokenDir | Out-Null }
+  $token = Join-Path $tokenDir "token.json"
+  $webClient = (Get-Setting "GOOGLE_OAUTH_CLIENT_ID") -and (Get-Setting "GOOGLE_OAUTH_CLIENT_SECRET") -and (Get-Setting "GOOGLE_TOKEN_ENCRYPTION_KEY")
+  if (Test-Path $token) {
+    try { $json = Get-Content $token -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Fail "token.json illisible (JSON invalide) : relancez scripts\google_oauth_setup.py." }
     if (-not $json.refresh_token) { Fail "token.json ne contient pas de refresh_token : relancez scripts\google_oauth_setup.py." }
-  } catch { Fail "token.json illisible (JSON invalide) : relancez scripts\google_oauth_setup.py." }
+    if (-not $webClient -and (Get-Setting "GOOGLE_LAB_TOKEN_FALLBACK") -ne "true") { Warn "token.json est présent mais ne sera pas utilisé : ajoutez GOOGLE_LAB_TOKEN_FALLBACK=true dans .env." }
+  } elseif ($webClient) {
+    Info "Aucun token.json : connectez le compte de TEST dans Paramètres > Intégrations (compte admin)."
+  } else {
+    Fail "compte Google non configuré. Renseignez GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET et GOOGLE_TOKEN_ENCRYPTION_KEY dans .env, ou créez token.json avec scripts\google_oauth_setup.py (voir docs/installation/google-oauth.md)."
+  }
   if (-not (Get-Setting "AGENT_DRIVE_FOLDER_ID")) { Warn "AGENT_DRIVE_FOLDER_ID est vide : l'agent n'est pas confiné à un dossier Drive (recommandé : l'identifiant d'un dossier de test)." }
   if (-not (Get-Setting "AGENT_SEND_ALLOWLIST")) { Warn "AGENT_SEND_ALLOWLIST est vide : après approbation, l'envoi réel vers n'importe quel destinataire est possible. Limitez-le à vos adresses de test." }
 }

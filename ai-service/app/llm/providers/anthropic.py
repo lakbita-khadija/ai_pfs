@@ -1,7 +1,7 @@
 """Client Anthropic (API Messages) via HTTP direct : aucune dépendance SDK.
 
 NON VALIDÉ contre le service réel (aucune clé disponible lors du développement) : le format est couvert
-par des tests sur transport simulé uniquement (voir docs/llm.md).
+par des tests sur transport simulé uniquement (voir docs/architecture/ai-service-agent.md).
 """
 from __future__ import annotations
 

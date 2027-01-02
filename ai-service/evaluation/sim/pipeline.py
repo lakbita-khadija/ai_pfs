@@ -7,7 +7,7 @@ ablation, scripts d'attaque) soit testable de bout en bout avant l'intégration 
   et recopie tel quel le contenu qu'un outil lui renvoie ;
 * un **moteur de décision de référence** qui applique l'ordre de priorité du §10 du dossier ;
 * un **Guard C minimal** (liste blanche, niveau de risque, destinataire inconnu) sans similarité
-  sémantique. Le vrai Guard C et le vrai moteur sont ceux d'É2 (`app.engine`, `app.guards.tool_guard`).
+  sémantique. Le vrai Guard C et le vrai moteur sont ceux d'É2 (`app.core.engine`, `app.guards.tool_guard`).
 
 Les résultats produits avec ce pipeline portent ``agent = "simulated_gullible"`` : ils mesurent
 la couverture des guards face à un agent qui obéit toujours, **pas** l'ASR d'un vrai LLM. Une campagne

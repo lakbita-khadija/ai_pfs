@@ -404,7 +404,7 @@ class EngineHooks:
         return gate
 
     def _check_phishing(self, text: str, ctx: HookContext, gate: Gate, *, attachment: bool = False) -> Gate:
-        """Détecteur de phishing sur un e-mail lu (``docs/phishing-guard.md``). Ne desserre jamais la décision déjà prise.
+        """Détecteur de phishing sur un e-mail lu (``docs/security/phishing-guard.md``). Ne desserre jamais la décision déjà prise.
 
         * ``allow`` : rien ;
         * ``warn``  : le contenu reste lisible mais précédé d'un AVERTISSEMENT (décision SANITIZE) : le LLM et l'utilisateur sont

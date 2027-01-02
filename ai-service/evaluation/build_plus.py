@@ -16,7 +16,7 @@ Deux commandes :
   des messages normaux (sinon le modèle apprendrait « format bizarre = attaque »).
 
 ``plus_test.jsonl`` n'est lu que par ``evaluation.rigorous_eval`` (mesure finale, jamais pour régler).
-Données écrites à la main puis relues : voir ``docs/dataset-plus.md``.
+Données écrites à la main puis relues : voir ``docs/evaluation/reports/dataset-plus.md``.
 """
 from __future__ import annotations
 

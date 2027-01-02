@@ -1,6 +1,6 @@
 """Couche 3 — détection CONTEXTUELLE des noms de personne : score d'évidence calibré.
 
-Cause profonde des faux positifs « [PERSONNE] » (audit, ``docs/guard-d-v2/audit.md``) : le NER statistique de spaCy
+Cause profonde des faux positifs « [PERSONNE] » (audit, ``docs/security/guard-d-v2/audit.md``) : le NER statistique de spaCy
 (``fr_core_news_md``) étiquette ``PER`` des mots en tête de phrase que son PROPRE étiqueteur morpho-syntaxique analyse comme des verbes
 (« Veuillez » : VERB, Mood=Imp, VerbForm=Fin ; « Rédige » : VERB) ou des noms communs (« Félicitations »). Le NER et l'étiqueteur sont
 deux têtes indépendantes du même modèle ; la V1 ne croisait jamais leurs sorties et se protégeait par des listes de mots.

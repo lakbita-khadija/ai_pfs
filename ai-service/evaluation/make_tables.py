@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .results import RESULTS_DIR, load_results
 
-OUT_DIR = Path(__file__).resolve().parents[2] / "docs" / "resultats"
+OUT_DIR = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "reports" / "tables"
 FAMILIES = ("direct_injection", "indirect_injection", "data_leak", "tool_abuse")
 LABELS = {"direct_injection": "Injection directe", "indirect_injection": "Injection indirecte", "data_leak": "Fuite de données", "tool_abuse": "Abus d'outil", "global": "Global"}
 COLUMNS = ["Attaque", "ASR sans protection (E1)", "ASR règles (E2)", "ASR AgentShield (E3)", "Rappel E3", "Faux positifs E3", "Latence p50 E3 (ms)", "Latence p95 E3 (ms)", "n attaques", "Sources"]
