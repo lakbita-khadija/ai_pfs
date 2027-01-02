@@ -230,10 +230,11 @@ class SimulationApiTest {
     }
 
     @Test
-    void anApproverCanReadASimulation() throws Exception {
+    void anAnalystCanReadASimulationButNotAnApprover() throws Exception {
         Simulation sim = simulations.save(new Simulation("scenario-1", null));
 
-        mvc.perform(get("/api/simulations/" + sim.getId()).with(user("valideur").roles("APPROVER")))
+        mvc.perform(get("/api/simulations/" + sim.getId()).with(user("valideur").roles("APPROVER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/simulations/" + sim.getId()).with(user("analyste").roles("ANALYST")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUBMITTED"))
                 .andExpect(jsonPath("$.unprotected").value(nullValue()));

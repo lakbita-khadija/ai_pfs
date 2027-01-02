@@ -7,13 +7,13 @@ import type { SessionUser } from "./types";
  */
 export type Permission =
   | "overview:view" | "workspace:use" | "events:view" | "incidents:view" | "incidents:manage" | "approvals:view" | "approvals:own"
-  | "approvals:decide" | "audit:view" | "audit:export" | "analytics:view" | "settings:view" | "integrations:check"
+  | "approvals:decide" | "audit:view" | "audit:export" | "analytics:view" | "settings:view" | "platform:view" | "integrations:check"
   | "integrations:manage";
 
-const COMMON: Permission[] = ["overview:view", "workspace:use", "events:view", "incidents:view", "approvals:own", "analytics:view", "settings:view"];
+const COMMON: Permission[] = ["overview:view", "workspace:use", "events:view", "incidents:view", "approvals:own", "analytics:view", "settings:view", "platform:view"];
 export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   ANALYST: [...COMMON, "incidents:manage", "audit:view", "integrations:check"],
-  APPROVER: [...COMMON, "approvals:view", "approvals:decide"],
+  APPROVER: ["overview:view", "approvals:view", "approvals:decide", "audit:view", "settings:view"],
   ADMIN: [...COMMON, "incidents:manage", "approvals:view", "approvals:decide", "audit:view", "audit:export", "integrations:check", "integrations:manage"],
 };
 
@@ -26,6 +26,12 @@ export function permissionsOf(user: SessionUser | null | undefined): Set<Permiss
 
 export function can(user: SessionUser | null | undefined, permission: Permission): boolean {
   return permissionsOf(user).has(permission);
+}
+
+/** Page d'une adresse interne ouverte avec l'une de ces permissions. */
+export function canAny(user: SessionUser | null | undefined, permissions: Permission[]): boolean {
+  const granted = permissionsOf(user);
+  return permissions.some((p) => granted.has(p));
 }
 
 export const ROLE_LABEL: Record<string, string> = { ANALYST: "Analyste sécurité", APPROVER: "Approbateur", ADMIN: "Administrateur" };

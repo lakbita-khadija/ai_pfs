@@ -59,7 +59,7 @@ class SecurityEventDetailApiTest {
         jdbc.update("UPDATE events SET excerpt = ?, reason = ? WHERE id = ?",
                 "voici sk-FAKE-1234", "cle sk-FAKE-1234", saved.getId());
 
-        for (String role : new String[] {"ANALYST", "APPROVER", "ADMIN"}) {
+        for (String role : new String[] {"ANALYST", "ADMIN"}) {
             mvc.perform(get("/api/security/events/" + saved.getId()).with(user("u").roles(role)))
                     .andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("sk-FAKE-1234"))))

@@ -24,18 +24,24 @@ public final class Permissions {
     public static final String AUDIT_VIEW = "audit:view";
     public static final String AUDIT_EXPORT = "audit:export";
     public static final String ANALYTICS_VIEW = "analytics:view";
+    /** Parametres personnels du compte. */
     public static final String SETTINGS_VIEW = "settings:view";
+    /** Etat des services, integrations, modeles IA, politiques et reponses automatiques (lecture). */
+    public static final String PLATFORM_VIEW = "platform:view";
     public static final String INTEGRATIONS_CHECK = "integrations:check";
     /** Connecter / deconnecter le compte Google de l'agent (compte unique de l'instance) : administrateur seulement. */
     public static final String INTEGRATIONS_MANAGE = "integrations:manage";
 
+    /** Communes aux comptes qui utilisent ou surveillent l'agent (ANALYST, ADMIN). */
     private static final List<String> COMMON = List.of(OVERVIEW_VIEW, WORKSPACE_USE, EVENTS_VIEW, INCIDENTS_VIEW,
-            APPROVALS_OWN, ANALYTICS_VIEW, SETTINGS_VIEW);
+            APPROVALS_OWN, ANALYTICS_VIEW, SETTINGS_VIEW, PLATFORM_VIEW);
     private static final Map<Role, List<String>> BY_ROLE = new EnumMap<>(Role.class);
 
     static {
         BY_ROLE.put(Role.ANALYST, concat(COMMON, INCIDENTS_MANAGE, AUDIT_VIEW, INTEGRATIONS_CHECK));
-        BY_ROLE.put(Role.APPROVER, concat(COMMON, APPROVALS_VIEW, APPROVALS_DECIDE));
+        // Moindre privilege : l'approbateur examine et decide. Ni agent, ni surveillance, ni configuration ; son journal d'audit est
+        // limite par le serveur aux demandes d'approbation (AuditLogController).
+        BY_ROLE.put(Role.APPROVER, List.of(OVERVIEW_VIEW, APPROVALS_VIEW, APPROVALS_DECIDE, AUDIT_VIEW, SETTINGS_VIEW));
         BY_ROLE.put(Role.ADMIN, concat(COMMON, INCIDENTS_MANAGE, APPROVALS_VIEW, APPROVALS_DECIDE, AUDIT_VIEW, AUDIT_EXPORT,
                 INTEGRATIONS_CHECK, INTEGRATIONS_MANAGE));
     }

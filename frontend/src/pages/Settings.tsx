@@ -45,12 +45,12 @@ function Tree({ data }: { data: unknown }) {
 }
 
 type TabId = "profile" | "integrations" | "autoreplies" | "ai" | "security" | "preferences";
-const TABS: { id: TabId; label: string }[] = [
+const TABS: { id: TabId; label: string; platform?: boolean }[] = [
   { id: "profile", label: "Profil" },
-  { id: "integrations", label: "Intégrations Google" },
-  { id: "autoreplies", label: "Réponses automatiques" },
-  { id: "ai", label: "Intelligence artificielle" },
-  { id: "security", label: "Sécurité et politiques" },
+  { id: "integrations", label: "Intégrations Google", platform: true },
+  { id: "autoreplies", label: "Réponses automatiques", platform: true },
+  { id: "ai", label: "Intelligence artificielle", platform: true },
+  { id: "security", label: "Sécurité et politiques", platform: true },
   { id: "preferences", label: "Préférences" },
 ];
 
@@ -58,7 +58,7 @@ const PERMISSION_LABEL: Record<string, string> = {
   "overview:view": "Consulter la vue d'ensemble", "workspace:use": "Utiliser l'AI Agent Workspace", "events:view": "Consulter les événements de sécurité",
   "incidents:view": "Consulter les menaces et incidents", "incidents:manage": "Ouvrir et suivre des incidents", "approvals:own": "Suivre ses propres demandes d'approbation", "approvals:view": "Consulter les demandes d'approbation",
   "approvals:decide": "Approuver ou rejeter les actions", "audit:view": "Consulter le journal d'audit", "audit:export": "Exporter le journal d'audit",
-  "analytics:view": "Consulter les analyses de détection", "settings:view": "Consulter les paramètres", "integrations:check": "Vérifier les intégrations",
+  "analytics:view": "Consulter les analyses de détection", "settings:view": "Gérer ses paramètres personnels", "platform:view": "Consulter les intégrations, les modèles et les politiques", "integrations:check": "Vérifier les intégrations",
   "integrations:manage": "Connecter ou déconnecter le compte Google de l'agent",
 };
 
@@ -68,17 +68,20 @@ const PERMISSION_LABEL: Record<string, string> = {
  */
 export default function Settings() {
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "profile") as TabId;
+  const { user } = useAuth();
+  const platform = can(user, "platform:view");
+  const tabs = TABS.filter((t) => platform || !t.platform); // sans cette permission : paramètres personnels uniquement
+  const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "profile") as TabId;
   return (
     <div className="ds-page">
-      <PageHeader eyebrow="Administration" title="Paramètres" lead="Compte, état réel des intégrations, configuration de l'IA et politiques de sécurité en vigueur (lecture seule)." />
-      <Tabs label="Sections des paramètres" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} tabs={TABS} />
+      <PageHeader eyebrow={platform ? "Administration" : "Paramètres"} title={platform ? "Paramètres" : "Mon compte"} lead={!platform ? "Votre identité, vos autorisations et vos préférences d'affichage." : "Compte, état réel des intégrations, configuration de l'IA et politiques de sécurité en vigueur (lecture seule)."} />
+      <Tabs label="Sections des paramètres" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} tabs={tabs} />
       {tab === "profile" && <Profile />}
       {tab === "integrations" && <IntegrationsTab />}
       {tab === "autoreplies" && <AutoRepliesTab />}
       {tab === "ai" && <AiTab />}
       {tab === "security" && <SecurityTab />}
-      {tab === "preferences" && <Preferences />}
+      {tab === "preferences" && <Preferences platform={platform} />}
     </div>
   );
 }
@@ -92,13 +95,13 @@ function Profile() {
       <Card className="span-6" title="Compte" subtitle="Identité de la session en cours">
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
           <span className="ds-avatar" style={{ width: 44, height: 44, fontSize: 15 }} aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</span>
-          <div><strong style={{ fontSize: 15 }}>{user.username}</strong><div className="muted" style={{ fontSize: 12.5 }}>{ROLE_LABEL[role] ?? user.role}</div></div>
+          <div><strong style={{ fontSize: 15 }}>{user.username}</strong><div style={{ marginTop: 4 }}><Badge tone="confirm">{ROLE_LABEL[role] ?? user.role}</Badge></div></div>
         </div>
         <DL items={[["Identifiant", user.username], ["Rôle", ROLE_LABEL[role] ?? user.role], ["Adresse e-mail", user.email ?? null], ["Session", "Cookie sécurisé HttpOnly (aucun jeton côté navigateur)"]]} />
       </Card>
       <Card className="span-6" title="Autorisations" subtitle="Accordées par le serveur pour votre rôle">
         <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 13 }}>
-          {[...permissionsOf(user)].map((p) => <li key={p}>{PERMISSION_LABEL[p] ?? p}</li>)}
+          {[...permissionsOf(user)].map((p) => <li key={p}>{p === "audit:view" && !can(user, "platform:view") ? "Consulter le journal d'audit des demandes d'approbation" : PERMISSION_LABEL[p] ?? p}</li>)}
         </ul>
         <p className="muted" style={{ margin: "12px 0 0", fontSize: 12.5 }}>Les rôles sont attribués par un administrateur côté serveur ; ils ne sont pas modifiables ici.</p>
       </Card>
@@ -312,7 +315,7 @@ function SecurityTab() {
   );
 }
 
-function Preferences() {
+function Preferences({ platform }: { platform: boolean }) {
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const onTheme = (t: Theme) => { setTheme(t); saveTheme(t); applyTheme(t); };
   const options: { id: Theme; label: string; Icon: LucideIcon }[] = [{ id: "light", label: "Clair", Icon: Sun }, { id: "dark", label: "Sombre", Icon: Moon }, { id: "system", label: "Système", Icon: Laptop }];
@@ -326,7 +329,7 @@ function Preferences() {
         ))}
       </div>
       <p className="muted" style={{ margin: "12px 0 0", fontSize: 12.5 }}>
-        <Cpu size={12} aria-hidden="true" /> Les autres réglages (seuils, outils autorisés, destinataires) relèvent de la configuration serveur et ne sont pas modifiables ici.
+        {platform && <><Cpu size={12} aria-hidden="true" /> Les autres réglages (seuils, outils autorisés, destinataires) relèvent de la configuration serveur et ne sont pas modifiables ici.</>}
       </p>
     </Card>
   );

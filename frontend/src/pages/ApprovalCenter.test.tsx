@@ -134,10 +134,14 @@ describe("Approval Center", () => {
 
   it("contexte pour l'approbateur : demandeur, demande initiale et alertes des Guards", async () => {
     renderApp("/approvals", routes([approval({ initialRequest: "Envoie le rapport au client",
-      guardAlerts: [{ module: "C", stage: "tool_call", decision: "CONFIRM", attackType: "none", riskLevel: "high", reasonCode: "C_UNKNOWN_RECIPIENT" }] })]));
+      guardDecisions: [{ module: "D", stage: "tool_call", decision: "ALLOW", attackType: "data_leak", riskLevel: "low", reasonCode: "D_OK" }, { module: "C", stage: "tool_call", decision: "CONFIRM", attackType: "none", riskLevel: "high", reasonCode: "C_UNKNOWN_RECIPIENT" }] })]));
     const panel = await open();
     expect(await within(panel).findByText("Envoie le rapport au client")).toBeInTheDocument();
-    expect(within(panel).getByText("Guard C : À confirmer · Appel d'outil · gravité élevée · C_UNKNOWN_RECIPIENT")).toBeInTheDocument();
+    const verdicts = within(panel).getByRole("list", { name: "Décisions des Guards" });
+    expect(within(verdicts).getByText("Guard D").closest("li")).toHaveTextContent(/^Guard DAutoriséAppel d'outil$/); // jamais « fuite de données » si rien n'est détecté
+    expect(within(verdicts).getByText("Guard C")).toBeInTheDocument();
+    expect(within(verdicts).getByText("À confirmer")).toBeInTheDocument();
+    expect(within(verdicts).getByText("Appel d'outil · gravité élevée · C_UNKNOWN_RECIPIENT")).toBeInTheDocument();
     expect(within(panel).getByText("analyste")).toBeInTheDocument();
   });
 
@@ -154,9 +158,15 @@ describe("Approval Center", () => {
     expect(api.calls.some((c) => c.url.startsWith("/api/approvals"))).toBe(false);
   });
 
-  it("approbateur : bascule entre À traiter et Mes demandes", async () => {
+  it("approbateur : file à traiter seule, sans « Mes demandes »", async () => {
+    renderApp("/approvals", routes());
+    await screen.findByRole("table", { name: "Demandes de validation" });
+    expect(screen.queryByRole("tab", { name: "Mes demandes" })).not.toBeInTheDocument();
+  });
+
+  it("administrateur : bascule entre À traiter et Mes demandes", async () => {
     const user = userEvent.setup();
-    renderApp("/approvals", routes([approval()], { "GET /api/workspace/approvals": { body: pageOf([]) } }));
+    renderApp("/approvals", routes([approval()], { ...as(ADMIN_USER), "GET /api/workspace/approvals": { body: pageOf([]) } }));
     await user.click(await screen.findByRole("tab", { name: "Mes demandes" }));
     expect(await screen.findByText("Aucune demande")).toBeInTheDocument();
   });

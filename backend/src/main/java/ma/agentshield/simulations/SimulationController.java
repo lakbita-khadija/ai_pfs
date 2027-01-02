@@ -38,7 +38,7 @@ public class SimulationController {
 
     /** Roles : ANALYST, APPROVER, ADMIN. Un identifiant invalide ou inconnu donne 404. */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public SimulationView get(@PathVariable String id) {
         UUID uuid;
         try {

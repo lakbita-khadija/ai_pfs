@@ -15,7 +15,7 @@ public class OverviewController {
     public OverviewController(JdbcTemplate db) { this.db = db; }
 
     @GetMapping("/api/dashboard/overview")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> overview() {
         Map<String, Object> data = new LinkedHashMap<>();
         // Les verdicts ne représentent pas nécessairement des requêtes uniques.

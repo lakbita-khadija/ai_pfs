@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { LoginForm, type LoginFailure } from "../components/auth/LoginForm";
 import { loginSchema, safeRedirect, type LoginValues } from "../components/auth/loginSchema";
+import { afterLogin } from "../components/layout/navigation";
 import { ApiError } from "../services/http";
 import "./Login.css";
 
@@ -21,17 +22,16 @@ function classify(error: unknown): LoginFailure {
 /** Secure Access Portal : page indépendante du layout principal. */
 export default function Login() {
   const { user, login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [failure, setFailure] = useState<LoginFailure | null>(null);
   const destination = safeRedirect((location.state as { from?: string } | null)?.from);
-  if (user) return <Navigate to={destination} replace />;
+  // Connexion réussie ou session déjà ouverte : la page d'arrivée dépend du rôle renvoyé par le serveur.
+  if (user) return <Navigate to={afterLogin(user, destination)} replace />;
 
   async function onSubmit(values: LoginValues) {
     setFailure(null);
     try {
       await login(values.username, values.password); // AuthContext → POST /api/auth/login (cookie de session HttpOnly)
-      navigate(destination, { replace: true });
     } catch (error) {
       setFailure(classify(error));
     }

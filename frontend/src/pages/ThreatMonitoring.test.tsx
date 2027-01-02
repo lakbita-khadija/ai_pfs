@@ -51,9 +51,9 @@ describe("Threats & Incidents", () => {
     await waitFor(() => expect(api.calls.find((c) => c.method === "POST" && c.url === "/api/incidents/inc-1/status")?.body).toEqual({ status: "INVESTIGATING" }));
   });
 
-  it("un approbateur consulte les incidents sans pouvoir les modifier", async () => {
+  it("un compte en lecture seule consulte les incidents sans pouvoir les modifier", async () => {
     const user = userEvent.setup();
-    renderApp("/threats?tab=incidents", { ...routes(), ...as(APPROVER_USER), "GET /api/approvals": { body: pageOf([]) } });
+    renderApp("/threats?tab=incidents", { ...routes(), ...as({ ...APPROVER_USER, permissions: ["incidents:view"] }) });
     await user.click(await screen.findByRole("button", { name: "Voir l'incident inc-1" }));
     const panel = await screen.findByRole("dialog", { name: "Détail de l'incident" });
     await within(panel).findByText("Incident ouvert");

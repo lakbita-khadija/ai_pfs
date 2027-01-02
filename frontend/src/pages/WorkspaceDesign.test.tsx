@@ -37,7 +37,7 @@ const routes = (runs: unknown[], extra: Routes = {}): Routes => ({
   [`GET ${BASE}/c1/runs`]: { body: runs },
   ...extra,
 });
-const APPROVER = { "GET /api/auth/me": { body: { username: "valideur", role: "APPROVER" } } };
+const DECIDER = { "GET /api/auth/me": { body: { username: "admin", role: "ADMIN" } } };
 
 afterEach(() => {
   cleanup();
@@ -90,11 +90,11 @@ describe("Nouvelle interface du chat", () => {
     expect(within(card).getByText(/Seul un autre compte approbateur ou administrateur/)).toBeInTheDocument();
   });
 
-  it("approbateur : approuve depuis le chat avec l'empreinte exacte des paramètres", async () => {
+  it("administrateur : approuve la demande d'un autre compte depuis le chat avec l'empreinte exacte des paramètres", async () => {
     const user = userEvent.setup();
     let status = "PENDING";
     const { api } = renderApp("/workspace", routes([SEND_RUN], {
-      ...APPROVER,
+      ...DECIDER,
       "GET /api/approvals": { body: { items: [], page: 0, size: 1, total: 1 } },
       "GET /api/approvals/ap-9": () => ({ body: { ...APPROVAL, status } }),
       "POST /api/approvals/ap-9/approve": () => { status = "APPROVED"; return { body: { ...APPROVAL, status } }; },

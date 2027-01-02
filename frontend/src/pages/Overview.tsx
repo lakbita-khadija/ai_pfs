@@ -10,6 +10,7 @@ import { ATTACK_LABEL, ATTACK_LABEL_EN, GUARD_LABEL, GUARD_SHORT, formatDateTime
 import { useAsync } from "../hooks";
 import { useDataVersion } from "../lib/dataVersion";
 import { can } from "../permissions";
+import { ApproverOverview } from "./ApproverOverview";
 import { browserTimeZone, servicesService, summaryService } from "../services/api";
 import type { DashboardSummary, Integration, Range } from "../types";
 
@@ -32,6 +33,12 @@ const isoToLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6
  * Les simulations sont exclues par défaut. La comparaison affiche le volume précédent lorsqu’il est disponible.
  */
 export default function Overview() {
+  const { user } = useAuth();
+  // Sans accès aux événements de sécurité (approbateur) : vue centrée sur ses demandes, sans aucun appel aux données de surveillance.
+  return can(user, "events:view") || !can(user, "approvals:view") ? <SecurityOverview /> : <ApproverOverview />;
+}
+
+function SecurityOverview() {
   const { user } = useAuth();
   const [range, setRange] = useState<Range>("24h");
   const [custom, setCustom] = useState(() => ({ from: isoToLocal(new Date(Date.now() - 3 * 86400000)), to: isoToLocal(new Date()) }));

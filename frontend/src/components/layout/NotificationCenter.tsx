@@ -76,7 +76,7 @@ export function useUnreadCount(enabled = true) {
   return { count, setCount, refresh };
 }
 
-export function NotificationCenter({ canScan = false }: { canScan?: boolean }) {
+export function NotificationCenter({ canScan = false, approvalsOnly = false }: { canScan?: boolean; approvalsOnly?: boolean }) {
   const { count, setCount, refresh } = useUnreadCount(true);
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<NotificationGroup | "all">("all");
@@ -182,7 +182,7 @@ export function NotificationCenter({ canScan = false }: { canScan?: boolean }) {
               </div>
             </header>
             <nav className="ds-notif-filters" aria-label="Filtrer les notifications">
-              {GROUPS.map((g) => (
+              {GROUPS.filter((g) => !approvalsOnly || g.id === "all" || g.id === "approvals").map((g) => (
                 <button key={g.id} type="button" className={group === g.id ? "on" : ""} aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>
                   {g.label}
                   {g.id !== "all" && (byGroup[g.id] ?? 0) > 0 && <span className="n">{byGroup[g.id]}</span>}

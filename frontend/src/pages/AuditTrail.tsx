@@ -54,6 +54,8 @@ const localToIso = (v: string) => (v ? new Date(v).toISOString() : "");
 export default function AuditTrail() {
   const { user } = useAuth();
   const toast = useToast();
+  // Le périmètre est appliqué par le serveur d'après la session ; ici on ne fait que l'expliquer.
+  const scoped = !can(user, "platform:view");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ actor: "", action: "", outcome: "", decision: "", from: "", to: "" });
   const [q, setQ] = useState("");
@@ -99,13 +101,14 @@ export default function AuditTrail() {
       <PageHeader
         eyebrow="Analyse et traçabilité"
         title="Journal d'audit"
-        lead="Qui a fait quoi, quand, sur quelle ressource, avec quelle décision de sécurité et quel résultat."
+        lead={scoped ? "Traces des demandes d'approbation : qui a demandé, qui a décidé, et le résultat de l'exécution."
+          : "Qui a fait quoi, quand, sur quelle ressource, avec quelle décision de sécurité et quel résultat."}
         actions={<>
           <Button icon={RefreshCw} onClick={reload}>Actualiser</Button>
           {can(user, "audit:export") && <Button variant="primary" icon={Download} busy={exporting} onClick={() => void exportCsv()}>Exporter en CSV</Button>}
         </>}
       />
-      <Notice icon={Lock}>Journal en ajout seul : les traces de sécurité ne peuvent être ni modifiées ni supprimées, y compris par un administrateur. Les détails sont masqués (DLP) avant stockage.</Notice>
+      <Notice icon={Lock}>Journal en ajout seul : les traces de sécurité ne peuvent être ni modifiées ni supprimées, y compris par un administrateur. Les détails sont masqués (DLP) avant stockage.{scoped && " Votre rôle donne accès en lecture seule aux demandes d'approbation."}</Notice>
 
       <Card flush label="Entrées du journal">
         <div className="ds-toolbar" style={{ padding: "12px 16px", borderBottom: "1px solid var(--ds-line-2)" }}>
@@ -119,7 +122,7 @@ export default function AuditTrail() {
           {invalidRange && <span role="alert" style={{ color: "var(--ds-block)", fontSize: 12.5 }}>La date de début doit précéder la date de fin.</span>}
         </div>
         <Async state={state} onRetry={reload} rows={8} isEmpty={(d) => d.items.length === 0}
-          empty={<EmptyState icon={ScrollText} title="Aucune entrée pour ces critères">Les connexions, messages traités, décisions et exports sont enregistrés ici au fil de l'eau.</EmptyState>}>
+          empty={<EmptyState icon={ScrollText} title="Aucune entrée pour ces critères">{scoped ? "Les demandes, décisions et exécutions sont" : "Les connexions, messages traités, décisions et exports sont"} enregistrés ici au fil de l'eau.</EmptyState>}>
           {(d) => (
             <>
               <TableWrap label="Journal d'audit">

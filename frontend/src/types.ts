@@ -141,6 +141,8 @@ export interface Approval {
   approvalBlock?: ApprovalBlock | null;
   initialRequest?: string | null;
   guardAlerts?: GuardAlert[] | null;
+  /** Toutes les décisions des Guards et du moteur, ALLOW compris. */
+  guardDecisions?: GuardAlert[] | null;
 }
 
 export type ApprovalBlock = "OWN_REQUEST" | "EDITED_CONTENT" | "UNKNOWN_REQUESTER" | "NOT_AUTHORIZED";

@@ -106,7 +106,7 @@ class PremiumDashboardApiTest {
         // periode precedente (7 jours avant)
         event("old", "A", "none", "ALLOW", "low", now.minus(9, ChronoUnit.DAYS), false);
 
-        mvc.perform(get("/api/dashboard/summary").param("range", "7d").with(approver()))
+        mvc.perform(get("/api/dashboard/summary").param("range", "7d").with(analyst()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kpis.analyzedRequests").value(4))
                 .andExpect(jsonPath("$.kpis.blocked").value(1))
@@ -163,7 +163,7 @@ class PremiumDashboardApiTest {
         UUID first = event("corr-abc", "A", "direct_injection", "BLOCK", "high", now.minusSeconds(5), false);
         event("corr-abc", "ENGINE", "direct_injection", "BLOCK", "high", now.minusSeconds(4), false);
         event("autre", "D", "data_leak", "SANITIZE", "medium", now.minusSeconds(3), true);
-        mvc.perform(get("/api/security/events").param("search", "CORR-ABC").with(approver()))
+        mvc.perform(get("/api/security/events").param("search", "CORR-ABC").with(analyst()))
                 .andExpect(jsonPath("$.total").value(2));
         mvc.perform(get("/api/security/events").param("source", "simulation").with(analyst()))
                 .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].source").value("simulation"));
@@ -187,7 +187,8 @@ class PremiumDashboardApiTest {
                 .andExpect(jsonPath("$.items[0].details.note", not(containsString("sk-live-1234567890abcdef"))))
                 .andExpect(jsonPath("$.facets.actions", hasItem("WORKSPACE_RUN")));
         mvc.perform(get("/api/audit/log").param("decision", "ALLOW").with(admin())).andExpect(jsonPath("$.total").value(0));
-        mvc.perform(get("/api/audit/log").with(approver())).andExpect(status().isForbidden());
+        // l'approbateur ne voit rien hors des demandes d'approbation, meme en filtrant explicitement
+        mvc.perform(get("/api/audit/log").with(approver())).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
         mvc.perform(get("/api/audit/log/export").with(analyst())).andExpect(status().isForbidden());
         mvc.perform(get("/api/audit/log/export").with(admin())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("WORKSPACE_RUN")));
@@ -239,9 +240,9 @@ class PremiumDashboardApiTest {
         mvc.perform(post("/api/incidents/" + id + "/status").with(csrf()).with(analyst()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"CLOSED\",\"note\":\"Faux positif confirme\"}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.closedAt").isNotEmpty());
-        mvc.perform(get("/api/incidents").param("status", "CLOSED").with(approver()))
+        mvc.perform(get("/api/incidents").param("status", "CLOSED").with(analyst()))
                 .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.counts.CLOSED").value(1));
-        mvc.perform(get("/api/dashboard/summary").with(approver())).andExpect(jsonPath("$.kpis.openIncidents").value(0));
+        mvc.perform(get("/api/dashboard/summary").with(analyst())).andExpect(jsonPath("$.kpis.openIncidents").value(0));
         assertThat(db.queryForList("SELECT action FROM audit_log WHERE resource_type = 'incident' ORDER BY occurred_at", String.class))
                 .containsExactly("INCIDENT_OPENED", "INCIDENT_STATUS_CHANGED", "INCIDENT_NOTE_ADDED", "INCIDENT_STATUS_CHANGED");
     }

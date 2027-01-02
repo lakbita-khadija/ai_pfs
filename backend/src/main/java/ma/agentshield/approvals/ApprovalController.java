@@ -108,8 +108,9 @@ public class ApprovalController {
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String subject,
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 20000) String body) {}
 
+    /** Reserve a ADMIN : un APPROVER decide du contenu, il ne l'ecrit pas. */
     @PostMapping("/{id}/revise")
-    @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ApprovalView revise(@PathVariable String id, @Valid @RequestBody RevisionRequest body, Authentication authentication) {
         return decisions.revise(parse(id), body.parametersHash(), body.subject(), body.body(), authentication.getName());
     }

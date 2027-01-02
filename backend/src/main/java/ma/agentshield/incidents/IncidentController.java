@@ -64,7 +64,7 @@ public class IncidentController {
     public record Note(@NotBlank @Size(max = 2000) String body) { }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "") String status) {
         if (page < 0 || size < 1 || size > 100 || (!status.isEmpty() && !STATUSES.contains(status))) {
@@ -95,7 +95,7 @@ public class IncidentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> get(@PathVariable String id) {
         UUID uuid = parse(id);
         List<Map<String, Object>> rows = db.query(SELECT + " WHERE i.id = ?", (rs, n) -> row(rs), uuid);

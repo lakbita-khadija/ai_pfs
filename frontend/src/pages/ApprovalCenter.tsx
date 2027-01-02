@@ -3,13 +3,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
-  Async, Badge, Button, Card, Code, DL, Drawer, EmptyState, ErrorState, Kpi, Modal, Notice, PageHeader, Pagination, RiskBadge, SearchField,
+  Async, Badge, Button, Card, Code, DL, DecisionBadge, Drawer, EmptyState, ErrorState, Kpi, Modal, Notice, PageHeader, Pagination, RiskBadge, SearchField,
   Section, SelectField, TableWrap, Tabs, Timeline, useToast,
 } from "../components/ds";
 import {
   APPROVAL_STATUS_LABEL, INDEPENDENT_PENDING, approvalGate, EXECUTION_STATUS_LABEL, PARAM_LABEL, attachmentText, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, decisionErrorMessage, useApprovalsVersion,
 } from "../approvals/approvalsStore";
-import { ATTACK_LABEL, DECISION_LABEL, GUARD_SHORT, SEVERITY_LABEL, STAGE_LABEL, formatDateTime, formatRelative, shortId } from "../format";
+import { ATTACK_LABEL, GUARD_SHORT, SEVERITY_LABEL, STAGE_LABEL, formatDateTime, formatRelative, shortId } from "../format";
 import { useAsync } from "../hooks";
 import { useDataVersion } from "../lib/dataVersion";
 import { can } from "../permissions";
@@ -60,6 +60,8 @@ export default function ApprovalCenter() {
   const approver = can(user, "approvals:view");
   const [view, setView] = useState<"decide" | "mine">("decide");
   if (!approver) return <MyRequests />;
+  // Un approbateur n'utilise pas l'agent : il n'a pas de « Mes demandes ».
+  if (!can(user, "approvals:own")) return <DecisionQueue />;
   const switcher = (
     <Tabs label="Vue des demandes" value={view} onChange={setView} tabs={[{ id: "decide", label: "À traiter" }, { id: "mine", label: "Mes demandes" }]} />
   );
@@ -112,16 +114,16 @@ function MyRequests({ switcher }: { switcher?: ReactNode }) {
   );
 }
 
-function DecisionQueue({ switcher }: { switcher: ReactNode }) {
+function DecisionQueue({ switcher }: { switcher?: ReactNode }) {
   const { user } = useAuth();
   const canDecide = can(user, "approvals:decide");
-  const [tab, setTab] = useState<TabId>("PENDING");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [tool, setTool] = useState("");
   const [execution, setExecution] = useState("");
   const [page, setPage] = useState(0);
   const [params] = useSearchParams();
+  const [tab, setTab] = useState<TabId>(() => TABS.find((t) => t.id === params.get("status"))?.id ?? "PENDING"); // lien de la vue d'ensemble
   // Lien d'une notification (?id=<approbation>) : la demande concernée s'ouvre directement.
   const [selectedId, setSelectedId] = useState<string | null>(() => (/^[0-9a-f-]{36}$/i.test(params.get("id") ?? "") ? params.get("id") : null));
 
@@ -248,11 +250,24 @@ function StatusCell({ a }: { a: Approval }) {
 
 type Decision = "approve" | "reject";
 
-/** Verdict d'un Guard en clair : codes stables du backend, jamais un texte produit par le modèle. */
-function alertText(g: GuardAlert): string {
-  return [`${GUARD_SHORT[g.module] ?? g.module} : ${DECISION_LABEL[g.decision] ?? g.decision}`,
-    g.stage && STAGE_LABEL[g.stage], g.attackType && g.attackType !== "none" && (ATTACK_LABEL[g.attackType] ?? g.attackType),
-    g.riskLevel && `gravité ${(SEVERITY_LABEL[g.riskLevel] ?? g.riskLevel).toLowerCase()}`, g.reasonCode].filter(Boolean).join(" · ");
+/** Verdicts en clair : codes stables du backend, jamais un texte produit par le modèle. Un même verdict répété n'est affiché qu'une fois. */
+function GuardDecisions({ items }: { items: GuardAlert[] }) {
+  if (items.length === 0) return <p className="muted" style={{ margin: 0, fontSize: 13 }}>Aucune décision enregistrée pour cette demande.</p>;
+  const rows = [...new Map(items.map((g) => [JSON.stringify(g), g])).values()];
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6, fontSize: 13 }} aria-label="Décisions des Guards">
+      {rows.map((g, i) => (
+        <li key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <strong style={{ fontWeight: 560, minWidth: 64 }}>{GUARD_SHORT[g.module] ?? g.module}</strong>
+          <DecisionBadge decision={g.decision} />
+          <span className="muted">{[g.stage && (STAGE_LABEL[g.stage] ?? g.stage),
+            // Type, gravité et motif n'ont de sens que pour une alerte : un verdict ALLOW garde la catégorie testée, pas une détection.
+            ...(g.decision === "ALLOW" ? [] : [g.attackType && g.attackType !== "none" && (ATTACK_LABEL[g.attackType] ?? g.attackType),
+              g.riskLevel && `gravité ${(SEVERITY_LABEL[g.riskLevel] ?? g.riskLevel).toLowerCase()}`, g.reasonCode])].filter(Boolean).join(" · ")}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function ApprovalDetail({ id, mine = false, canDecide, onClose, onDecided }: { id: string; mine?: boolean; canDecide: boolean; onClose: () => void; onDecided: () => void }) {
@@ -342,10 +357,10 @@ function ApprovalDetail({ id, mine = false, canDecide, onClose, onDecided }: { i
               <Section title="Conséquences">
                 <Notice tone="warn">{CONSEQUENCE[x.toolName] ?? "L'outil sera exécuté avec les paramètres exacts ci-dessous."}</Notice>
               </Section>
-              {x.guardAlerts && (
-                <Section title="Alertes des Guards">
-                  {x.guardAlerts.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Aucune alerte enregistrée pour cette demande.</p>
-                    : <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{x.guardAlerts.map((g, i) => <li key={i}>{alertText(g)}</li>)}</ul>}
+              {(x.guardDecisions ?? x.guardAlerts) && (
+                <Section title="Risque et décisions des Guards">
+                  <p style={{ margin: "0 0 8px", fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>Risque de l'action <RiskBadge level={x.riskLevel} /></p>
+                  <GuardDecisions items={x.guardDecisions ?? x.guardAlerts ?? []} />
                 </Section>
               )}
               <Section title="Justification de la mise en attente">

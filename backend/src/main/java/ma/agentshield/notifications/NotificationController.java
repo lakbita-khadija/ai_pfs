@@ -34,7 +34,8 @@ public class NotificationController {
 
     @GetMapping("/api/notifications")
     public Map<String, Object> list(@RequestParam(required = false) String group, @RequestParam(defaultValue = "false") boolean unreadOnly,
-            @RequestParam(required = false) String before, @RequestParam(defaultValue = "30") int limit, Principal principal) {
+            @RequestParam(required = false) String before, @RequestParam(defaultValue = "30") int limit, Principal principal,
+            jakarta.servlet.http.HttpServletRequest request) {
         Instant cursor = null;
         if (before != null && !before.isBlank()) {
             try {
@@ -50,7 +51,9 @@ public class NotificationController {
             out.put("unread", page.unread());
             out.put("unreadByGroup", page.unreadByGroup());
             out.put("hasMore", page.hasMore());
-            out.put("watch", watch.status());
+            if (request.isUserInRole("ANALYST") || request.isUserInRole("ADMIN")) {
+                out.put("watch", watch.status()); // surveillance Gmail : hors perimetre d'un APPROVER
+            }
             return out;
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtre inconnu.");

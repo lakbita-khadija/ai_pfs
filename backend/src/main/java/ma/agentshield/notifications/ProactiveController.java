@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * qui voient deja les e-mails recus ({@code agentshield.mail-watch.mail-roles}) ; titres masques par le {@link SecretMasker}.
  */
 @RestController
-@PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+@PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
 public class ProactiveController {
 
     private static final Set<String> KINDS = Set.of("security", "meeting", "document", "reply", "calendar_conflict", "meeting_prep");

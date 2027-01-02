@@ -207,12 +207,16 @@ class ApprovalDecisionApiTest {
     void whoeverRewroteTheContentCannotApproveItAndTheOldFingerprintIsDead() throws Exception {
         UserAccount requester = account(Role.ADMIN);
         Approval first = emailBy(requester);
-        Approval edited = revise(first, approverAccount, "Texte de l'approbateur");
-        decide("approve", edited.getId(), first.getParametersHash(), approver()).andExpect(status().isConflict());
-        decide("approve", edited.getId(), edited.getParametersHash(), approver()).andExpect(status().isForbidden())
+        UserAccount editor = account(Role.ADMIN);
+        mvc.perform(post("/api/approvals/" + first.getId() + "/revise").with(csrf()).with(approver()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"parametersHash\":\"" + first.getParametersHash() + "\",\"subject\":\"Objet\",\"body\":\"x\"}"))
+                .andExpect(status().isForbidden()); // un APPROVER decide, il n'ecrit pas le contenu
+        Approval edited = revise(first, editor, "Texte d'un autre administrateur");
+        decide("approve", edited.getId(), first.getParametersHash(), as(editor)).andExpect(status().isConflict());
+        decide("approve", edited.getId(), edited.getParametersHash(), as(editor)).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(containsString("modifie le contenu")));
         edited = revise(edited, requester, "Texte du demandeur"); // une modification ulterieure ne blanchit pas la premiere
-        decide("approve", edited.getId(), edited.getParametersHash(), approver()).andExpect(status().isForbidden());
+        decide("approve", edited.getId(), edited.getParametersHash(), as(editor)).andExpect(status().isForbidden());
         decide("approve", edited.getId(), edited.getParametersHash(), as(requester)).andExpect(status().isForbidden());
         nothingResumed();
         decide("approve", edited.getId(), edited.getParametersHash(), as(account(Role.APPROVER))).andExpect(status().isOk());
@@ -282,7 +286,8 @@ class ApprovalDecisionApiTest {
                 .andExpect(jsonPath("$.initialRequest").value(containsString("Envoie le rapport")))
                 .andExpect(jsonPath("$.initialRequest").value(not(containsString("FAKE-1234"))))
                 .andExpect(jsonPath("$.guardAlerts.length()").value(1)).andExpect(jsonPath("$.guardAlerts[0].module").value("C"))
-                .andExpect(jsonPath("$.guardAlerts[0].reasonCode").value("C_UNKNOWN_RECIPIENT"));
+                .andExpect(jsonPath("$.guardAlerts[0].reasonCode").value("C_UNKNOWN_RECIPIENT"))
+                .andExpect(jsonPath("$.guardDecisions.length()").value(2)).andExpect(jsonPath("$.guardDecisions[0].decision").value("ALLOW"));
         approvals.deleteAll();
         jdbc.update("DELETE FROM workspace_runs WHERE id = ?", run);
     }

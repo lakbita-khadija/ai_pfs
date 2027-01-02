@@ -52,7 +52,17 @@ public class AuditLogController {
 
     record Filter(String where, List<Object> args) { }
 
-    private static Filter filter(String search, String actor, String action, String outcome, String decision, String from, String to) {
+    /**
+     * Perimetre de lecture, deduit de la session et jamais d'un parametre : ANALYST et ADMIN lisent tout le journal ; tout autre role
+     * (APPROVER) seulement les traces des demandes d'approbation.
+     */
+    private static String scope(Authentication authentication) {
+        boolean all = authentication.getAuthorities().stream().map(a -> a.getAuthority())
+                .anyMatch(a -> a.equals("ROLE_ANALYST") || a.equals("ROLE_ADMIN"));
+        return all ? " FROM audit_log WHERE 1=1" : " FROM audit_log WHERE resource_type = 'approval'";
+    }
+
+    private static Filter filter(String scope, String search, String actor, String action, String outcome, String decision, String from, String to) {
         if (search.length() > 200 || actor.length() > 100 || action.length() > 40) {
             throw badRequest();
         }
@@ -67,7 +77,7 @@ public class AuditLogController {
         if (f != null && t != null && !f.isBefore(t)) {
             throw badRequest();
         }
-        StringBuilder where = new StringBuilder(" FROM audit_log WHERE 1=1");
+        StringBuilder where = new StringBuilder(scope);
         List<Object> args = new ArrayList<>();
         if (!search.isEmpty()) {
             where.append(" AND strpos(lower(concat_ws(' ', id::text, actor, action, resource_type, resource_id, correlation_id)), lower(?)) > 0");
@@ -83,16 +93,17 @@ public class AuditLogController {
     }
 
     @GetMapping("/api/audit/log")
-    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
     public Map<String, Object> list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size,
             @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String actor,
             @RequestParam(defaultValue = "") String action, @RequestParam(defaultValue = "") String outcome,
             @RequestParam(defaultValue = "") String decision, @RequestParam(defaultValue = "") String from,
-            @RequestParam(defaultValue = "") String to) {
+            @RequestParam(defaultValue = "") String to, Authentication authentication) {
         if (page < 0 || size < 1 || size > MAX_SIZE) {
             throw badRequest();
         }
-        Filter f = filter(search, actor, action, outcome, decision, from, to);
+        String scope = scope(authentication);
+        Filter f = filter(scope, search, actor, action, outcome, decision, from, to);
         Long total = db.queryForObject("SELECT count(*)" + f.where(), Long.class, f.args().toArray());
         List<Object> args = new ArrayList<>(f.args());
         args.add(size);
@@ -116,8 +127,8 @@ public class AuditLogController {
                     return row;
                 }, args.toArray());
         Map<String, Object> facets = new LinkedHashMap<>();
-        facets.put("actions", db.queryForList("SELECT DISTINCT action FROM audit_log ORDER BY action LIMIT 100", String.class));
-        facets.put("actors", db.queryForList("SELECT DISTINCT actor FROM audit_log ORDER BY actor LIMIT 100", String.class));
+        facets.put("actions", db.queryForList("SELECT DISTINCT action" + scope + " ORDER BY action LIMIT 100", String.class));
+        facets.put("actors", db.queryForList("SELECT DISTINCT actor" + scope + " ORDER BY actor LIMIT 100", String.class));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", items);
         body.put("page", page);
@@ -133,7 +144,7 @@ public class AuditLogController {
             @RequestParam(defaultValue = "") String action, @RequestParam(defaultValue = "") String outcome,
             @RequestParam(defaultValue = "") String decision, @RequestParam(defaultValue = "") String from,
             @RequestParam(defaultValue = "") String to, Authentication authentication) {
-        Filter f = filter(search, actor, action, outcome, decision, from, to);
+        Filter f = filter(scope(authentication), search, actor, action, outcome, decision, from, to);
         List<Object> args = new ArrayList<>(f.args());
         args.add(MAX_EXPORT);
         List<Map<String, Object>> rows = db.queryForList("SELECT to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS timestamp,"

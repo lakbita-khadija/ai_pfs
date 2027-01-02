@@ -44,7 +44,7 @@ public class SecurityEventController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     @Transactional(readOnly = true)
     public SecurityEventPage list(
             @RequestParam(defaultValue = "0") int page,
@@ -128,7 +128,7 @@ public class SecurityEventController {
      * et re-masque ici par precaution. Id inconnu ou mal forme : 404.
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     @Transactional(readOnly = true)
     public SecurityEventView get(@PathVariable String id) {
         UUID uuid;
@@ -149,7 +149,7 @@ public class SecurityEventController {
      * chronologique. Liste (sans extrait). Un evenement sans correlation n'a pas d'evenement associe.
      */
     @GetMapping("/{id}/related")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     @Transactional(readOnly = true)
     public java.util.List<SecurityEventView> related(@PathVariable String id) {
         UUID uuid;

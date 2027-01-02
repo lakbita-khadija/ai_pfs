@@ -102,8 +102,8 @@ class OverviewApiTest {
     }
 
     @Test
-    void everyRoleCanReadButASessionIsRequired() throws Exception {
-        for (String role : new String[] {"ANALYST", "APPROVER", "ADMIN"}) {
+    void analystsAndAdminsCanReadButASessionIsRequired() throws Exception {
+        for (String role : new String[] {"ANALYST", "ADMIN"}) {
             mvc.perform(get("/api/dashboard/overview").with(user("u").roles(role))).andExpect(status().isOk());
         }
         mvc.perform(get("/api/dashboard/overview")).andExpect(status().isUnauthorized());

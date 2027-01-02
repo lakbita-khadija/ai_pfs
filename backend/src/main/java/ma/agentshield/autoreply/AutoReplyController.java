@@ -28,7 +28,7 @@ public class AutoReplyController {
 
     /** Lecture de la configuration : tous les roles (la page Parametres l'affiche ; seuls les administrateurs la modifient). */
     @GetMapping("/api/system/auto-replies")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> get() {
         return view(service.settings());
     }

@@ -125,7 +125,7 @@ class SystemReadApiTest {
     void thePolicyAndTheServicesRequireASession() throws Exception {
         mvc.perform(get("/api/policy")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/system/services")).andExpect(status().isUnauthorized());
-        for (String role : new String[] {"APPROVER", "ADMIN"}) {
+        for (String role : new String[] {"ANALYST", "ADMIN"}) {
             mvc.perform(get("/api/policy").with(user("u").roles(role))).andExpect(status().isOk());
         }
     }

@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ANALYST, renderApp } from "../test/utils";
+import { afterLogin } from "../components/layout/navigation";
+import { ADMIN_USER, ANALYST, APPROVER_USER, renderApp } from "../test/utils";
 import { loginSchema, safeRedirect } from "./Login";
 
 // Valeur assemblée à l'exécution : pas de mot de passe littéral dans le dépôt (scan de secrets).
@@ -103,6 +104,20 @@ describe("Login — Secure Access Portal (fixtures : fetch simulé, aucun vrai b
     expect(window.sessionStorage.length).toBe(0);
     expect(document.cookie).not.toMatch(/token|jwt/i);
     expect(api.calls.find((c) => c.url === "/api/auth/login")?.body).toEqual({ username: "analyste", password: TEST_PWD });
+  });
+
+  it("l'approbateur arrive sur l'Approval Center après connexion", async () => {
+    renderApp("/", { "POST /api/auth/login": { body: APPROVER_USER }, "GET /api/approvals": { body: { items: [], page: 0, size: 20, total: 0 } } }, { loggedIn: false });
+    await userEvent.type(await screen.findByLabelText("Username"), "valideur");
+    await userEvent.type(screen.getByLabelText("Password"), TEST_PWD);
+    await userEvent.click(screen.getByRole("button", SIGN_IN));
+    expect(await screen.findByRole("heading", { name: "Approval Center" })).toBeInTheDocument();
+  });
+
+  it("destination après connexion : page demandée si le rôle peut l'ouvrir, sinon page d'accueil du rôle", () => {
+    expect(afterLogin(APPROVER_USER, "/approvals?id=1")).toBe("/approvals?id=1");
+    for (const path of ["/", "/workspace", "/monitor?x=1", "/analytics"]) expect(afterLogin(APPROVER_USER, path)).toBe("/approvals");
+    for (const u of [ANALYST, ADMIN_USER]) { expect(afterLogin(u, "/")).toBe("/"); expect(afterLogin(u, "/monitor")).toBe("/monitor"); }
   });
 
   it("envoie les identifiants au contrat existant (POST /api/auth/login) et rien d'autre", async () => {

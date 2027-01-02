@@ -41,10 +41,12 @@ describe("Paramètres", () => {
     await waitFor(() => expect(api.calls.some((c) => c.method === "POST" && c.url === "/api/system/integrations/check")).toBe(true));
   });
 
-  it("l'approbateur ne voit pas le bouton de vérification", async () => {
-    renderApp("/settings?tab=integrations", { ...routes(), ...as(APPROVER_USER), "GET /api/approvals": { body: pageOf([]) } });
-    await screen.findByRole("group", { name: "Intégration Gmail" });
-    expect(screen.queryByRole("button", { name: "Vérifier maintenant" })).not.toBeInTheDocument();
+  it("l'approbateur n'a que ses paramètres personnels, même par lien direct vers les intégrations", async () => {
+    const { api } = renderApp("/settings?tab=integrations", { ...routes(), ...as(APPROVER_USER), "GET /api/approvals": { body: pageOf([]) } });
+    expect(await screen.findByRole("heading", { name: "Mon compte" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Profil", "Préférences"]);
+    expect(screen.queryByRole("group", { name: "Intégration Gmail" })).not.toBeInTheDocument();
+    expect(api.calls.some((c) => /\/api\/(system|policy)/.test(c.url))).toBe(false);
   });
 
   const uiAccount: GoogleAccount = { source: "ui", email: "agent.test@exemple.test", connectedAt: "2026-12-13T09:00:00Z", connectedBy: "admin",

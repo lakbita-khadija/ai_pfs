@@ -139,8 +139,8 @@ class SecurityEventsListApiTest {
     }
 
     @Test
-    void allThreeRolesCanReadButAnonymousCannot() throws Exception {
-        for (String role : List.of("ANALYST", "APPROVER", "ADMIN")) {
+    void analystsAndAdminsCanReadButAnonymousCannot() throws Exception {
+        for (String role : List.of("ANALYST", "ADMIN")) {
             mvc.perform(get("/api/security/events").with(user("u").roles(role))).andExpect(status().isOk());
         }
         mvc.perform(get("/api/security/events")).andExpect(status().isUnauthorized());

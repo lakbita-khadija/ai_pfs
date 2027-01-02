@@ -210,7 +210,7 @@ L'étape 3 envoie un vrai e-mail en mode connecté : n'utilisez qu'un destinatai
 | Envoi « Bloqué » | Adresse hors `AGENT_SEND_ALLOWLIST`, ou contenu bloqué par une garde | Lire le motif affiché ; ne pas contourner la garde |
 | Port 3000 ou 8080 déjà utilisé | Autre application | `netstat -ano | grep -E ':3000|:8080'` puis fermer l'application concernée |
 | Vieille interface dans le navigateur | Cache | Ctrl+F5 |
-| Une page affiche « Accès non autorisé pour votre rôle » | Page réservée (ex. Approval Center pour `approver`/`admin`, Journal d'audit pour `analyst`/`admin`) | Se connecter avec le bon compte ; ce n'est pas une panne |
+| Une page affiche « Accès non autorisé pour votre rôle » | Page réservée (ex. Workspace et supervision pour `analyst`/`admin`, pas pour `approver`) | Se connecter avec le bon compte ; ce n'est pas une panne |
 | Workspace : « Execution unavailable » | LLM simulé ou service IA indisponible : le backend refuse volontairement de montrer une réponse simulée | Démarrer Ollama et utiliser l'overlay `docker-compose.ollama.yml` |
 | Gmail/Drive « Non vérifié » | Jeton présent mais jamais testé | Paramètres → Intégrations Google → « Vérifier maintenant » |
 | Detection Analytics : section opérationnelle vide | Aucune activité réelle sur la période (les simulations sont exclues) | Utiliser le Workspace, ou élargir la période |

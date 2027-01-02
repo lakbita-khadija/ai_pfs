@@ -103,7 +103,7 @@ paths:
       operationId: getOverview
       summary: Vue d'ensemble de la securite
       description: L'`asr` vient des resultats d'evaluation mesures ; `null` tant qu'aucune campagne n'existe.
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200":
           description: Indicateurs agreges.
@@ -118,7 +118,7 @@ paths:
       tags: [security]
       operationId: listSecurityEvents
       summary: Evenements de securite (Threat Monitoring)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Size" }
@@ -147,7 +147,7 @@ paths:
       operationId: getSecurityEvent
       summary: Detail d'un evenement
       description: "`excerpt` est toujours masque (NF01), meme pour `ADMIN` : les secrets ne sont jamais ecrits en clair."
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -189,7 +189,7 @@ paths:
       tags: [simulations]
       operationId: getSimulation
       summary: Etat et resultat d'une simulation
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -305,7 +305,7 @@ paths:
       operationId: getAnalyticsMetrics
       summary: Resultats d'evaluation mesures
       description: "`status: not_available` tant qu'aucun fichier de resultats n'existe (jamais de chiffre invente)."
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200":
           description: Resultats mesures.
@@ -366,7 +366,7 @@ paths:
       operationId: getPolicy
       summary: Politique de securite en vigueur (lecture seule)
       description: Relaie `GET /internal/policy` du service IA.
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200":
           description: Politique.
@@ -403,7 +403,7 @@ paths:
       tags: [system]
       operationId: getServiceDetails
       summary: Sondes des composants (session requise)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200":
           description: Statuts observes, sans preuve d'inference.
@@ -422,7 +422,7 @@ paths:
         Calcule EN BASE sur les verdicts persistes. Requete analysee = identifiant de correlation distinct ; decision finale = la plus
         severe de ses verdicts. Evenements du banc de simulation exclus par defaut. `previous` : meme duree juste avant la periode
         (`available: false` si aucune donnee n'existe avant). `definitions` explique chaque KPI.
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { name: range, in: query, schema: { enum: [24h, 7d, 30d, custom], default: 7d } }
         - { name: from, in: query, description: "Requis si range=custom", schema: { type: string, format: date-time } }
@@ -444,7 +444,7 @@ paths:
       tags: [security]
       operationId: getRelatedSecurityEvents
       summary: Verdicts de la meme requete (meme identifiant de correlation)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -462,7 +462,7 @@ paths:
       tags: [incidents]
       operationId: listIncidents
       summary: Incidents (une detection n'est pas un incident)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Size" }
@@ -509,7 +509,7 @@ paths:
       tags: [incidents]
       operationId: getIncident
       summary: Detail d'un incident et sa chronologie
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -601,7 +601,7 @@ paths:
       tags: [approvals]
       operationId: listMyApprovals
       summary: Demandes d'approbation du compte connecte (suivi, sans droit de decision)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Size" }
@@ -645,8 +645,10 @@ paths:
       tags: [audit]
       operationId: listAuditLog
       summary: Journal d'audit des actions (lecture seule, pagination serveur)
-      description: Table en ajout seul (declencheur en base) ; aucun endpoint de modification ou de suppression.
-      x-roles: [ANALYST, ADMIN]
+      description: |
+        Table en ajout seul (declencheur en base) ; aucun endpoint de modification ou de suppression.
+        `APPROVER` : uniquement les traces des demandes d'approbation (`resourceType = approval`), perimetre impose par la session.
+      x-roles: [ANALYST, APPROVER, ADMIN]
       parameters:
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Size" }
@@ -698,7 +700,7 @@ paths:
       operationId: getIntegrations
       summary: Etat des integrations Google (sans appel a Google, sans secret)
       description: "NOT_VERIFIED tant qu'aucune verification n'a reussi : un service n'est jamais annonce connecte sur sa seule configuration."
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200":
           description: Etat des integrations.
@@ -895,7 +897,7 @@ paths:
       description: |
         Reserve aux roles `agentshield.mail-watch.mail-roles` (ADMIN par defaut) ; pour les autres roles, `available=false` et liste vide.
         Chaque suggestion est une demande a envoyer dans le chat (Guards et approbation habituels). E-mail signale : avertissement sans action.
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200": { description: "Suggestions (titres masques, jamais le corps d'un e-mail).", content: { application/json: { schema: { type: object } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -905,7 +907,7 @@ paths:
       tags: [system]
       operationId: autoRepliesGet
       summary: Configuration des reponses automatiques aux e-mails (lecture)
-      x-roles: [ANALYST, APPROVER, ADMIN]
+      x-roles: [ANALYST, ADMIN]
       responses:
         "200": { description: "Configuration, dernier balayage et categories disponibles.", content: { application/json: { schema: { $ref: "#/components/schemas/AutoReplySettings" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1108,7 +1110,7 @@ components:
             chaque endpoint controle lui-meme le role (`x-roles`).
           items:
             enum: ["overview:view", "workspace:use", "events:view", "incidents:view", "incidents:manage", "approvals:view",
-                   "approvals:decide", "approvals:own", "audit:view", "audit:export", "analytics:view", "settings:view", "integrations:check",
+                   "approvals:decide", "approvals:own", "audit:view", "audit:export", "analytics:view", "settings:view", "platform:view", "integrations:check",
                    "integrations:manage"]
 
     Decision:
@@ -1361,15 +1363,21 @@ components:
         guardAlerts:
           type: [array, "null"]
           description: Decisions des Guards et du moteur autres que ALLOW.
-          items:
-            type: object
-            properties:
-              module: { type: string }
-              stage: { type: [string, "null"] }
-              decision: { $ref: "#/components/schemas/Decision" }
-              attackType: { type: [string, "null"] }
-              riskLevel: { type: [string, "null"] }
-              reasonCode: { type: [string, "null"] }
+          items: { $ref: "#/components/schemas/GuardDecision" }
+        guardDecisions:
+          type: [array, "null"]
+          description: Toutes les decisions des Guards et du moteur pour cette demande, ALLOW compris.
+          items: { $ref: "#/components/schemas/GuardDecision" }
+
+    GuardDecision:
+      type: object
+      properties:
+        module: { type: string }
+        stage: { type: [string, "null"] }
+        decision: { $ref: "#/components/schemas/Decision" }
+        attackType: { type: [string, "null"] }
+        riskLevel: { type: [string, "null"] }
+        reasonCode: { type: [string, "null"] }
 
     ApprovalPage:
       allOf:

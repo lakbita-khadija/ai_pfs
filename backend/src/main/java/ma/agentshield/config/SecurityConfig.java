@@ -67,8 +67,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Un APPROVER decide, il n'ecrit pas le contenu (role controle avant la validation du corps).
+                        .requestMatchers("/api/approvals/*/revise").hasRole("ADMIN")
                         // Garde-fou en profondeur : la validation humaine n'est jamais ouverte a un ANALYST.
                         .requestMatchers("/api/approvals/**").hasAnyRole("APPROVER", "ADMIN")
+                        // Separation des taches : l'approbateur n'utilise pas l'agent (conversations, documents, brouillons).
+                        .requestMatchers("/api/workspace/**").hasAnyRole("ANALYST", "ADMIN")
                         // Le role est controle avant la validation du corps (sinon un role interdit obtiendrait un 400).
                         .requestMatchers(HttpMethod.POST, "/api/simulations/run").hasAnyRole("ANALYST", "ADMIN")
                         // Compte Google de l'agent (unique pour l'instance) : connexion et deconnexion reservees a l'ADMIN.

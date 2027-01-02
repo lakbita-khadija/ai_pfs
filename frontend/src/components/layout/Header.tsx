@@ -11,9 +11,10 @@ import { NotificationCenter } from "./NotificationCenter";
 type Health = { state: "up" | "degraded" | "down" | "unknown"; label: string };
 
 /** État global réel (GET /api/system/services, rafraîchi toutes les 60 s). En cas d'échec : « inconnu », jamais « opérationnel ». */
-function useHealth(): Health {
+function useHealth(enabled: boolean): Health {
   const [health, setHealth] = useState<Health>({ state: "unknown", label: "Vérification des services…" });
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     const load = () =>
       servicesService.get(controller.signal).then(
@@ -32,15 +33,17 @@ function useHealth(): Health {
       controller.abort();
       window.clearInterval(t);
     };
-  }, []);
+  }, [enabled]);
   return health;
 }
 
 export function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const item = currentItem(pathname);
-  const health = useHealth();
+  const item = currentItem(pathname, user);
+  // État des services et intégrations : hors du périmètre d'un approbateur (le backend les lui refuse aussi).
+  const platform = can(user, "platform:view");
+  const health = useHealth(platform);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -68,11 +71,11 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
         {item && <strong aria-current="page">{item.label}</strong>}
       </div>
       <div className="ds-topbar-spacer" />
-      <Link to="/settings?tab=ai" className="ds-health-pill" title={health.label} aria-label={`État de la plateforme : ${health.label}`}>
+      {platform && <Link to="/settings?tab=ai" className="ds-health-pill" title={health.label} aria-label={`État de la plateforme : ${health.label}`}>
         <span className={`ds-state ${health.state}`}><span className="ds-dot" aria-hidden="true" /></span>
         <span className="txt">{health.label}</span>
-      </Link>
-      {user && <NotificationCenter canScan={can(user, "integrations:manage")} />}
+      </Link>}
+      {user && <NotificationCenter canScan={can(user, "integrations:manage")} approvalsOnly={!platform} />}
       {user && (
         <div className="ds-user" ref={menuRef}>
           <button type="button" className="ds-user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`Menu utilisateur ${user.username}`}>
@@ -92,7 +95,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
               {can(user, "settings:view") && (
                 <>
                   <Link role="menuitem" to="/settings?tab=profile" onClick={() => setOpen(false)}><UserRound size={15} aria-hidden="true" />Mon profil</Link>
-                  <Link role="menuitem" to="/settings?tab=integrations" onClick={() => setOpen(false)}><Settings size={15} aria-hidden="true" />Intégrations et préférences</Link>
+                  <Link role="menuitem" to={platform ? "/settings?tab=integrations" : "/settings?tab=preferences"} onClick={() => setOpen(false)}><Settings size={15} aria-hidden="true" />{platform ? "Intégrations et préférences" : "Préférences"}</Link>
                 </>
               )}
               <button type="button" role="menuitem" className="danger" onClick={() => { setOpen(false); void logout(); }}>

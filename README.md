@@ -810,10 +810,10 @@ Les captures ci-dessous proviennent de [`docs/images/finalisation/`](docs/images
 
 ### Permissions et rôles
 
-| Rôle | Permissions spécifiques (en plus de la consultation commune) |
+| Rôle | Permissions (`ANALYST` et `ADMIN` ont en plus le Workspace, la surveillance et la consultation commune) |
 | --- | --- |
 | `ANALYST` | Gestion des incidents, journal d'audit, vérification des intégrations |
-| `APPROVER` | Consultation et décision des approbations |
+| `APPROVER` | Uniquement : vue d'ensemble de ses demandes, Approval Center, journal d'audit limité aux approbations, compte personnel ([détail](docs/espace-approbateur.md)) |
 | `ADMIN` | Toutes les permissions : approbations, audit et export, gestion des intégrations Google, revue Gmail, réponses automatiques |
 
 Le backend reste l'autorité : chaque endpoint vérifie le rôle, et le frontend n'affiche que les pages autorisées.

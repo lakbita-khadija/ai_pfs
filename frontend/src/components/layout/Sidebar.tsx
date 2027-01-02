@@ -4,7 +4,7 @@ import { usePendingApprovalsCount } from "../../approvals/approvalsStore";
 import { useAuth } from "../../auth/AuthContext";
 import { permissionsOf } from "../../permissions";
 import { BrandMark } from "../auth/BrandMark";
-import { NAV_GROUPS, NAV_ITEMS } from "./navigation";
+import { NAV_GROUPS, navItems } from "./navigation";
 
 interface Props {
   collapsed: boolean;
@@ -16,7 +16,7 @@ interface Props {
 export function Sidebar({ collapsed, onToggle, onNavigate }: Props) {
   const { user } = useAuth();
   const perms = permissionsOf(user);
-  const items = NAV_ITEMS.filter((i) => perms.has(i.permission));
+  const items = navItems(user);
   // Badge réel : nombre de demandes en attente renvoyé par le backend (approbateurs uniquement), jamais estimé.
   const pending = usePendingApprovalsCount(perms.has("approvals:view"));
   return (

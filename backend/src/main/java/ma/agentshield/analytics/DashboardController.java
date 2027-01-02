@@ -80,7 +80,7 @@ public class DashboardController {
     }
 
     @GetMapping("/api/dashboard/summary")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> summary(@RequestParam(defaultValue = "7d") String range,
             @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) String tz, @RequestParam(defaultValue = "false") boolean includeSimulations) {

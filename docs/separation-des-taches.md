@@ -80,7 +80,7 @@ sequenceDiagram
 - **Paramètres modifiés** : l'ancienne empreinte est refusée (409) et une nouvelle décision est nécessaire.
 - **Base** : migration `V8__approval_separation_of_duties.sql`. Les migrations V1 à V7 et les lignes existantes ne sont pas modifiées. La
   contrainte est `NOT VALID` : elle s'applique aux nouvelles écritures sans rejeter l'historique.
-- **Interface** : « Mes demandes » pour tous (suivi, sans bouton Approuver) ; « À traiter » pour les approbateurs, avec demandeur, demande
+- **Interface** : « Mes demandes » pour les comptes qui utilisent l'agent (suivi, sans bouton Approuver) ; « À traiter » pour les approbateurs (seule vue du rôle `APPROVER`, voir [espace-approbateur.md](espace-approbateur.md)), avec demandeur, demande
   initiale masquée, action, destination, contenu masqué, risque, alertes des Guards et justification. L'approbation se fait en deux clics.
 - **Retrait** : un demandeur `APPROVER` ou `ADMIN` peut retirer (rejeter) sa demande. Cela n'exécute jamais rien.
 
@@ -171,7 +171,7 @@ Ouvrez deux navigateurs, ou une fenêtre normale et une fenêtre privée, pour g
 
 1. Connecté en `admin`, dans AI Agent Workspace : « Envoie un e-mail à *votre adresse de test* avec pour objet Démonstration et pour contenu Bonjour. »
 2. La carte affiche « En attente d'une approbation indépendante », sans bouton Approuver. Même constat dans Approval Center > Mes demandes.
-3. Connecté en `approver`, dans Approval Center > À traiter : ouvrez la demande, vérifiez-la, cliquez sur Approuver puis sur Confirmer l'approbation.
+3. Connecté en `approver`, vous arrivez directement sur l'Approval Center : ouvrez la demande, vérifiez-la, cliquez sur Approuver puis sur Confirmer l'approbation.
 4. Vérifiez la réception de l'e-mail.
 5. En `admin`, ouvrez le Journal d'audit : la demande est au nom de `admin`, l'approbation au nom de `approver`. Le refus d'auto-approbation
    n'apparaît que si elle a été tentée par l'API (étape 3 du script), puisque l'interface ne propose pas le bouton.

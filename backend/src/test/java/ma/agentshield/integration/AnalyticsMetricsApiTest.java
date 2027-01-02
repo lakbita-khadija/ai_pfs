@@ -81,9 +81,9 @@ class AnalyticsMetricsApiTest {
     }
 
     @Test
-    void everyRoleCanReadButASessionIsRequired() throws Exception {
+    void analystsAndAdminsCanReadButASessionIsRequired() throws Exception {
         AI.respond("/internal/metrics", 200, "{\"status\":\"not_available\",\"results\":[]}");
-        for (String role : new String[] {"ANALYST", "APPROVER", "ADMIN"}) {
+        for (String role : new String[] {"ANALYST", "ADMIN"}) {
             mvc.perform(get("/api/analytics/metrics").with(user("u").roles(role))).andExpect(status().isOk());
         }
         mvc.perform(get("/api/analytics/metrics")).andExpect(status().isUnauthorized());

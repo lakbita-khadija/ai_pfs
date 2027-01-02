@@ -12,12 +12,14 @@ public record ApprovalView(String id, ApprovalStatus status, String toolName, St
         String parametersHash, Map<String, Object> parameters, String simulationId, Instant createdAt,
         Instant expiresAt, Instant decidedAt, String decidedBy, ExecutionStatus executionStatus, String executionDetail,
         Instant executedAt, String requestedBy, String decisionReason, Boolean ownRequest, ApprovalPolicy.Block approvalBlock,
-        String initialRequest, List<ApprovalContext.Alert> guardAlerts) {
+        String initialRequest, List<ApprovalContext.Alert> guardAlerts,
+        List<ApprovalContext.Alert> guardDecisions) {
 
     /** Detail pour un compte donne. Informatif : le backend reverifie tout a la decision. */
     ApprovalView detail(boolean own, ApprovalPolicy.Block block, ApprovalContext.View context) {
         return new ApprovalView(id, status, toolName, riskLevel, reason, parametersHash, parameters, simulationId, createdAt, expiresAt,
                 decidedAt, decidedBy, executionStatus, executionDetail, executedAt, requestedBy, decisionReason, own, block,
-                context.initialRequest(), context.alerts());
+                context.initialRequest(), context.decisions().stream().filter(d -> !"ALLOW".equals(d.decision())).toList(),
+                context.decisions());
     }
 }

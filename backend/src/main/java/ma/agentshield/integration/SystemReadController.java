@@ -35,7 +35,7 @@ public class SystemReadController {
     }
 
     @GetMapping("/api/system/services")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> services() {
         String database;
         try { db.queryForObject("SELECT 1", Integer.class); database = "UP"; }
@@ -102,7 +102,7 @@ public class SystemReadController {
 
     /** Etat des integrations Google SANS appel a Google : configuration et dernier resultat de verification connu. */
     @GetMapping("/api/system/integrations")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public Map<String, Object> integrations() {
         return integrationView(read("/internal/integrations"));
     }
@@ -171,11 +171,11 @@ public class SystemReadController {
     }
 
     @GetMapping("/api/analytics/metrics")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public JsonNode metrics() { return read("/internal/metrics"); }
 
     @GetMapping("/api/policy")
-    @PreAuthorize("hasAnyRole('ANALYST', 'APPROVER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public JsonNode policy() { return read("/internal/policy"); }
 
     private JsonNode read(String path) {
