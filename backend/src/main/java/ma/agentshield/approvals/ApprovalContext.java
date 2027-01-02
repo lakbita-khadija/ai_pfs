@@ -21,7 +21,11 @@ class ApprovalContext {
     public record Alert(String module, String stage, String decision, String attackType, String riskLevel, String reasonCode) {
     }
 
-    record View(String initialRequest, List<Alert> decisions) {
+    /** {@code fromDraft} : l'action vient du bouton Envoyer d'un brouillon ; {@code initialRequest} est alors la demande qui a produit ce brouillon. */
+    record View(String initialRequest, List<Alert> decisions, boolean fromDraft) {
+        View(String initialRequest, List<Alert> decisions) {
+            this(initialRequest, decisions, false);
+        }
     }
 
     private final JdbcTemplate db;
@@ -41,7 +45,7 @@ class ApprovalContext {
     View of(Approval a) {
         if (a.getRunId() != null) {
             return db.query("SELECT user_text, result_json FROM workspace_runs WHERE id = ?",
-                    rs -> rs.next() ? new View(masker.mask(rs.getString(1)), decisions(rs.getString(2))) : new View(null, List.of()), a.getRunId());
+                    rs -> rs.next() ? ofRun(a, masker.mask(rs.getString(1)), rs.getString(2)) : new View(null, List.of()), a.getRunId());
         }
         if (a.getSimulationId() != null) {
             String message = simulations.findById(a.getSimulationId()).flatMap(s -> scenarios.find(s.getScenarioId()))
@@ -53,14 +57,32 @@ class ApprovalContext {
         return new View(null, List.of());
     }
 
-    private List<Alert> decisions(String result) {
-        List<Alert> out = new ArrayList<>();
+    /**
+     * Un envoi lance depuis un brouillon a ses propres controles, faits au clic (Guards C et D, moteur). Ceux du message de chat ne
+     * portent que sur la redaction : seuls la requete (Guard A) et les contenus lus (Guard B) restent utiles, jamais leur decision finale.
+     */
+    private View ofRun(Approval a, String request, String result) {
         try {
-            for (JsonNode e : result == null ? json.createArrayNode() : json.readTree(result).path("events")) {
-                out.add(new Alert(text(e, "module"), text(e, "stage"), text(e, "decision"), text(e, "attackType"), text(e, "riskLevel"), text(e, "reasonCode")));
+            JsonNode stored = result == null ? json.createObjectNode() : json.readTree(result);
+            List<Alert> events = alerts(stored.path("events"));
+            if (!"send_email".equals(a.getToolName()) || !stored.path("composition").isObject()) {
+                return new View(request, events);
             }
+            List<Alert> out = new ArrayList<>(events.stream().filter(e -> "A".equals(e.module()) || "B".equals(e.module())).toList());
+            JsonNode send = stored.path("composition").path("send");
+            if (a.getId().toString().equals(send.path("approvalId").asText())) {
+                out.addAll(alerts(send.path("checks")));
+            }
+            return new View(request, out, true);
         } catch (Exception ex) {
-            return List.of(); // contexte d'aide seulement : la decision repose sur les parametres et leur empreinte
+            return new View(request, List.of()); // contexte d'aide seulement : la decision repose sur les parametres et leur empreinte
+        }
+    }
+
+    private static List<Alert> alerts(JsonNode events) {
+        List<Alert> out = new ArrayList<>();
+        for (JsonNode e : events) {
+            out.add(new Alert(text(e, "module"), text(e, "stage"), text(e, "decision"), text(e, "attackType"), text(e, "riskLevel"), text(e, "reasonCode")));
         }
         return out;
     }

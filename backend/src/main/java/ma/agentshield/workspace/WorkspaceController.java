@@ -448,6 +448,7 @@ public class WorkspaceController {
             try {
                 var approval=approvals.createPending("send_email",exact,risk,reason,null,null,user,id,runId);
                 send.put("status","PENDING_APPROVAL"); send.put("approvalId",approval.getId().toString());
+                send.set("checks",explanations.checks(raw.path("checks"))); // decisions de CET envoi, relues par l'Approval Center
             } catch(DuplicateApprovalException e){ throw new ResponseStatusException(HttpStatus.CONFLICT,"Une demande d'envoi est deja en attente pour ce brouillon."); }
         } else {
             send.put("status","BLOCKED");

@@ -143,6 +143,8 @@ export interface Approval {
   guardAlerts?: GuardAlert[] | null;
   /** Toutes les décisions des Guards et du moteur, ALLOW compris. */
   guardDecisions?: GuardAlert[] | null;
+  /** L'envoi vient du bouton « Envoyer » d'un brouillon : `initialRequest` est alors la demande qui a produit ce brouillon. */
+  fromDraft?: boolean | null;
 }
 
 export type ApprovalBlock = "OWN_REQUEST" | "EDITED_CONTENT" | "UNKNOWN_REQUESTER" | "NOT_AUTHORIZED";

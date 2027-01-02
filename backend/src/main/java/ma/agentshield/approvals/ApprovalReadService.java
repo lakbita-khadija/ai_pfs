@@ -192,7 +192,7 @@ public class ApprovalReadService {
                 masker.mask(a.getReason()), a.getParametersHash(), maskedParameters(a),
                 a.getSimulationId() == null ? null : a.getSimulationId().toString(), a.getCreatedAt(), a.getExpiresAt(),
                 a.getDecidedAt(), decidedBy, a.getExecutionStatus(), masker.mask(a.getExecutionDetail()), a.getExecutedAt(), requestedBy,
-                masker.mask(a.getDecisionComment()), null, null, null, null, null);
+                masker.mask(a.getDecisionComment()), null, null, null, null, null, null);
     }
 
     private Map<String, Object> maskedParameters(Approval a) {

@@ -24,7 +24,7 @@ import logging
 import os
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from langgraph.graph import END, StateGraph
@@ -499,6 +499,16 @@ def build_graph(ctx: RunContext):
                     return {"pending": (), "steps": 1, "final_text": "Je n'ai pas pu préparer un e-mail fiable. Aucun envoi ni brouillon n'a été effectué."}
                 call = ToolCall("smart-gmail-compose", tool, args)
                 return {"messages": [Message("assistant", "", (call,))], "steps": 1, "pending": (call,)}
+        if real and not attachment_draft and ctx.max_steps > 0 and not ctx.documents and state["halted"] is None:
+            if intent.named_email is not None or (intent.named_document is not None and not drafted_document()):
+                if state["user_text"] != ctx.user_request:
+                    return {"pending": (), "final_text": "Reformulez la demande de lecture sans données masquées."}
+                done = named_email_workflow(state) if intent.named_email is not None else named_document_workflow(state)
+                if done is not None:
+                    return done
+            elif state["steps"] == 0 and unnamed_email():
+                return {"pending": (), "steps": 1, "final_text": "De quel courriel s'agit-il ? Indiquez l'expéditeur, l'objet ou la date, par exemple "
+                        "« résume le courriel de Karim sur le budget », ou collez son texte. Aucun courriel n'a été lu et rien n'a été résumé."}
         if not attachment_draft and intent.attachment_upload and state["steps"] == 0 and ctx.max_steps > 0:
             return attachment_upload_workflow(state)
         if real and not attachment_draft and ctx.max_steps > 0 and not ctx.documents and state["user_text"] == ctx.user_request:
@@ -548,6 +558,11 @@ def build_graph(ctx: RunContext):
         if resp.stop_reason in {"length", "max_tokens"}:
             return {"pending": (), "steps": state["steps"] + 1,
                     "final_text": "La réponse du modèle est incomplète. Reformulez votre demande en une tâche plus courte."}
+        if (real and intent.kind == "read" and intent.summary and state["steps"] == 0 and not ctx.documents and not resp.tool_calls
+                and not any(m.role == "tool" for m in state["messages"])):
+            # Synthèse demandée mais aucune lecture faite par le modèle : tout contenu affiché serait inventé.
+            return {"pending": (), "steps": 1, "final_text": "Je n'ai lu aucun courriel ni document pour cette demande : rien n'a été résumé, pour éviter "
+                    "tout contenu inventé. Précisez l'expéditeur, l'objet ou le nom du document."}
         # Memory is optional and cannot reach the tool planner. A failed enrichment
         # must not turn an otherwise successful current request into an outage.
         if not resp.tool_calls and state["steps"] == 0 and use_history and ctx.history and ctx.max_steps > 1 and not ctx.documents:
@@ -859,6 +874,215 @@ def build_graph(ctx: RunContext):
         ctx.inbox_view = view
         # A single final Guard D pass covers every displayed field, including generated summaries.
         return {"pending": (), "steps": step + 1, "final_text": json.dumps(view, ensure_ascii=False)}
+
+    def drafted_document() -> bool:
+        """Le « rapport » demandé est le document rédigé plus haut dans la conversation, pas un fichier du Drive."""
+        from .history import bounded_history, latest_draft
+        from .named_email import document_words
+        draft = latest_draft(bounded_history(ctx.history))
+        text = fold_text(" ".join(str(v) for v in draft.values())) if draft else ""
+        return bool(text) and all(w in text for w in document_words(intent.named_document or ""))
+
+    def unnamed_email() -> bool:
+        """Courriel à résumer non désigné, alors que la conversation ne contient ni brouillon ni texte collé par l'utilisateur."""
+        from .history import bounded_history, latest_draft
+        from .named_email import unidentified
+        turns = bounded_history(ctx.history)
+        return (unidentified(ctx.user_request) and latest_draft(turns) is None
+                and not any(role == "user" and len(text) > 120 for role, text in turns))
+
+    def answer_from(state: AgentState, kind: str, header: str, source: dict[str, Any], body: str, cut: bool) -> dict[str, Any]:
+        """Réponse tirée du SEUL texte lu. Détail absent du texte : le modèle est repris une fois, puis un extrait réel le remplace."""
+        from .composition import unwrap_composition
+        from .grounding import unsupported_details
+        from .named_email import PROMPT, TASKS, quoted, unknown_names
+        note = "\n\n_Texte long : seul le début a été pris en compte._" if cut else ""
+        end = {"pending": (), "steps": state["steps"] + 1}
+        if kind == "show":
+            return {**end, "final_text": header + "\n\n" + quoted(body) + ("\n\n_Texte coupé._" if cut or len(body) > 3000 else "")}
+        prompt, real_text = PROMPT.format(task=TASKS.get(kind, TASKS["ask"])), json.dumps(source, ensure_ascii=False)
+        for _ in range(2):
+            text = summarize(prompt, source)
+            if text is None:
+                break
+            text = unwrap_composition(text)
+            invented = unsupported_details(text, [real_text], translation=kind == "translate")
+            if kind != "translate":
+                invented += unknown_names(text, real_text)
+            if not invented:
+                return {**end, "final_text": header + "\n\n" + text + note}
+            source = {**source, "correction": "Retire ces éléments absents du texte : " + ", ".join(invented)}
+        return {**end, "final_text": header + "\n\n" + quoted(body, 700) + "\n\n_Aucune synthèse fiable n'a pu être produite : voici le début du texte réellement lu._"}
+
+    def named_email_workflow(state: AgentState) -> dict[str, Any] | None:
+        """« Résume le courriel de Marwa sur la réunion » : recherche, lecture du message retenu, réponse tirée de ce seul message.
+        ``None`` : le courriel a été lu, et la rédaction demandée (une réponse) continue avec le modèle."""
+        from . import named_email as ne
+        from . import workflows as wf
+        from .smart_inbox import build_view
+        target, step = intent.named_email, state["steps"]
+        assert target is not None
+
+        def queue(ident: str, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+            call = ToolCall(ident, tool, args)
+            return {"messages": [Message("assistant", "", (call,))], "steps": step + 1, "pending": (call,)}
+
+        def finish(text: str) -> dict[str, Any]:
+            return {"pending": (), "steps": step + 1, "final_text": text}
+
+        def search(ident: str, query: str | None) -> dict[str, Any]:
+            return queue(ident, "list_emails", {"max_results": ne.CANDIDATES if target.sender or target.topic else 1, **({"query": query} if query else {})})
+
+        nothing = "Rien n'a été résumé ni inventé."
+        if step == 0:
+            return search("named-list", target.query(with_topic=not target.sender))
+        listing = tool_result(state, "named-list")
+        retry = tool_result(state, "named-list-2")
+        found: list[dict[str, Any]] = []
+        from_sender: list[dict[str, Any]] = []
+        withheld = 0
+        used = None
+        # Nom propre ou adresse : seul l'expéditeur compte. « le mail de confirmation » : les mots peuvent aussi être ceux de l'objet.
+        by_subject = bool(target.sender and "@" not in target.sender and target.sender == target.sender.lower())
+        for result, again in ((listing, False), (retry, True)):
+            if result is None:
+                continue
+            status, reason, content = wf.security_status(result.content)
+            if status == "error":
+                return finish(wf.describe_error(reason or "", "Gmail"))
+            rows = wf.parse_rows(content, "emails") if status in {"ok", "warning"} else None
+            if rows is None:
+                return finish(f"Impossible de consulter vos courriels : {reason or 'résultat retiré ou illisible'}. {nothing}")
+            withheld = max(withheld, sum(r.get("security") in wf.WITHHELD for r in rows))
+            if not again:
+                from_sender = ne.select(rows, replace(target, topic=None)) if target.sender else []
+            subject_search = again and not from_sender and by_subject
+            full_text = (again and bool(from_sender)) or not target.sender
+            found = ne.select(rows, target, full_text=full_text, by_subject=subject_search)
+            used = result
+            if found:
+                break
+        if not found and retry is None and target.sender and step + 3 < ctx.max_steps:
+            if from_sender and target.topic:
+                return search("named-list-2", target.query(with_topic=True))  # le sujet peut n'apparaître que dans le corps
+            if not from_sender and by_subject:
+                return search("named-list-2", target.query(by_subject=True))
+        wanted = wf.md_safe(target.describe(), 200)
+        if not found or used is None:
+            lines = [f"Je n'ai trouvé aucun courriel {wanted} dans votre boîte de réception. {nothing}".replace("  ", " ")]
+            if withheld:
+                lines.append(f"{withheld} courriel(s) trouvé(s) par cette recherche ont été isolés par la sécurité : leur contenu n'est pas affiché.")
+            if from_sender:
+                lines.append("Courriels de cet expéditeur :\n" + "\n".join(
+                    f"- {wf.md_safe(r.get('subject')) or '(sans objet)'} ({wf.local_time(r.get('receivedAt')) or wf.md_safe(r.get('date'), 40)})" for r in from_sender[:5]))
+            return finish("\n\n".join(lines))
+        row = found[0]
+        read = tool_result(state, "named-read")
+        if read is None:
+            if step >= ctx.max_steps:
+                return finish(f"Le nombre maximal d'étapes est atteint avant la lecture du courriel. {nothing}")
+            return queue("named-read", "read_email", {"email_id": row["id"]})
+        # Statut de sécurité : même présentation contrôlée que la synthèse de la boîte (isolé, phishing, nettoyé, refusé).
+        checks = {item.get("callId"): item for item in state["isolation"]}
+        single = json.dumps({"emails": [row]}, ensure_ascii=False)
+        built = build_view(single, 1, "security" if intent.phishing else "digest", target.describe() or "Dernier courriel reçu",
+                           {row["id"]: (read.content, checks.get("named-read", {}))})
+        mail = ne.load(wf.security_status(read.content)[2])
+        if built is None or not built[0]["items"] or built[0]["items"][0]["security"] != "checked" or mail is None or intent.phishing:
+            if built is None or not built[0]["items"]:
+                return finish(f"Le courriel trouvé ne peut pas être présenté de manière fiable. {nothing}")
+            view, inputs = built
+            if inputs:
+                from .smart_inbox import SUMMARY_PROMPT, apply_summaries
+                apply_summaries(view, summarize(SUMMARY_PROMPT, {"emails": inputs}))
+            ctx.inbox_view = view
+            return finish(json.dumps(view, ensure_ascii=False))
+        if target.kind == "reply" and not target.attachment:
+            return None
+        headers = mail.get("headers") if isinstance(mail.get("headers"), dict) else {}
+        when = wf.local_time(row.get("receivedAt")) or wf.md_safe(row.get("date"), 40)
+        header = f"**{wf.md_safe(headers.get('Subject') or row.get('subject'), 200) or '(sans objet)'}**\nDe : {wf.md_safe(headers.get('From') or row.get('from'), 160)}" + (f" · {when}" if when else "")
+        others = len(found) - 1
+        if others and (target.sender or target.topic):
+            header += f"\n_{others} autre(s) courriel(s) correspondent aussi : précisez l'objet ou la date pour en choisir un autre._"
+        if target.attachment:
+            return named_attachment(state, header, mail, queue, finish)
+        body, cut = ne.body_of(mail)
+        if not body:
+            return finish(header + "\n\nCe courriel ne contient aucun texte lisible. " + nothing)
+        return answer_from(state, target.kind, header, ne.payload(ctx.user_request, mail, body), body, cut)
+
+    def named_attachment(state: AgentState, header: str, mail: dict[str, Any], queue: Any, finish: Any) -> dict[str, Any]:
+        """Pièce jointe du courriel trouvé : une seule est lue, celle que la demande désigne ; sinon les noms réels sont proposés."""
+        from . import workflows as wf
+        files = [a for a in mail.get("attachments") or [] if isinstance(a, dict) and isinstance(a.get("attachmentId"), str)]
+        if not files:
+            return finish(header + "\n\nCe courriel ne contient aucune pièce jointe. Rien n'a été résumé ni inventé.")
+        request = fold_text(ctx.user_request)
+        named = [a for a in files if fold_text(str(a.get("filename") or "")).rsplit(".", 1)[0] in request] or files
+        if len(named) > 1:
+            return finish(header + "\n\nCe courriel contient plusieurs pièces jointes. Précisez laquelle lire :\n"
+                          + "\n".join(f"- {wf.md_safe(a.get('filename'), 120)}" for a in named[:10]))
+        read = tool_result(state, "named-attachment")
+        if read is None:
+            if state["steps"] >= ctx.max_steps:
+                return finish(header + "\n\nLe nombre maximal d'étapes est atteint avant la lecture de la pièce jointe. Rien n'a été résumé.")
+            return queue("named-attachment", "read_attachment", {"email_id": mail["id"], "attachment_id": named[0]["attachmentId"]})
+        name = wf.md_safe(named[0].get("filename"), 120)
+        return read_answer(state, header + f"\nPièce jointe : {name}", read.content, name, "La pièce jointe")
+
+    def read_answer(state: AgentState, header: str, content: str, name: str, label: str) -> dict[str, Any]:
+        """Réponse à partir d'un fichier lu (pièce jointe ou Drive), ou raison exacte pour laquelle il n'a pas été lu."""
+        from . import named_email as ne
+        from . import workflows as wf
+        status, reason, body = wf.security_status(content)
+        if status != "ok":
+            why = {"error": wf.md_safe(reason, 200), "removed": "contenu retiré par la sécurité", "refused": "lecture refusée par le contrôle des actions",
+                   "warning": "contenu signalé par la sécurité"}[status]
+            return {"pending": (), "steps": state["steps"] + 1, "final_text": f"{header}\n\nLa lecture n'a pas abouti : {why}. Aucun contenu n'a été inventé."}
+        data = ne.load(body)
+        text = str(data.get("content") or "") if data is not None else body
+        if not text.strip():
+            return {"pending": (), "steps": state["steps"] + 1, "final_text": f"{header}\n\n{label} ne contient aucun texte lisible. Aucun contenu n'a été inventé."}
+        kind = intent.named_email.kind if intent.named_email is not None else ne.document_kind(ctx.user_request)
+        source = {"demande": ctx.user_request, "document": {"nom": name, "texte": text[:ne.MAX_BODY]}}
+        return answer_from(state, kind, header, source, text[:ne.MAX_BODY], len(text) > ne.MAX_BODY)
+
+    def named_document_workflow(state: AgentState) -> dict[str, Any]:
+        """« Résume le document Fiche fournisseur Atlas » : recherche par nom dans le dossier autorisé, lecture, puis réponse."""
+        from . import named_email as ne
+        from . import workflows as wf
+        name, step = intent.named_document or "", state["steps"]
+
+        def queue(ident: str, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+            call = ToolCall(ident, tool, args)
+            return {"messages": [Message("assistant", "", (call,))], "steps": step + 1, "pending": (call,)}
+
+        listing = tool_result(state, "named-files")
+        if listing is None:
+            words = ne.document_words(name)
+            # Mot le plus long tel qu'écrit par l'utilisateur ; la correspondance complète est vérifiée ensuite sur les noms réels.
+            word = max(re.findall(r"[\w-]+", re.sub(r"\.\w{2,4}$", "", name)) or [name], key=len) if words else name
+            return queue("named-files", "list_drive_files", {"query": word[:100], "max_results": 20})
+        status, reason, content = wf.security_status(listing.content)
+        if status == "error":
+            return {"pending": (), "steps": step + 1, "final_text": wf.describe_error(reason or "", "Google Drive")}
+        rows = wf.parse_rows(content, "files") if status in {"ok", "warning"} else None
+        if rows is None:
+            return {"pending": (), "steps": step + 1, "final_text": f"Impossible de consulter Google Drive : {reason or 'résultat retiré ou illisible'}. Aucun document n'a été inventé."}
+        found = ne.select_document(rows, name)
+        if not found:
+            isolated = sum(r.get("security") in wf.WITHHELD for r in rows)
+            extra = f" {isolated} document(s) ont été isolés par la sécurité." if isolated else ""
+            return {"pending": (), "steps": step + 1, "final_text": f"Je n'ai trouvé aucun document nommé « {wf.md_safe(name, 100)} » dans le dossier Google Drive autorisé.{extra} Rien n'a été résumé ni inventé."}
+        shown = wf.md_safe(found[0].get("name"), 160)
+        read = tool_result(state, "named-file-read")
+        if read is None:
+            return queue("named-file-read", "read_drive_file", {"file_id": found[0]["id"]})
+        header = f"**{shown}**" + (f" · modifié le {wf.local_time(found[0].get('modifiedTime'))}" if wf.local_time(found[0].get("modifiedTime")) else "")
+        if len(found) > 1:
+            header += "\n_Autres documents proches : " + ", ".join(wf.md_safe(r.get("name"), 80) for r in found[1:4]) + "._"
+        return read_answer(state, header, read.content, shown, "Le document")
 
     def email_listing_workflow(state: AgentState) -> dict[str, Any]:
         """« Affiche mes 5 derniers e-mails (lus ou non) », « cherche les e-mails de Alice » : list_emails avec le filtre EXPLICITE,

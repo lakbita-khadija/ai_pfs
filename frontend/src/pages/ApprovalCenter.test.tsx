@@ -164,6 +164,20 @@ describe("Approval Center", () => {
     expect(within(panel).getAllByText("analyste").length).toBeGreaterThan(0);
   });
 
+  it("envoi depuis un brouillon : contrôles de l'envoi, origine expliquée, moteur jamais « autorisé » pour une action suspendue", async () => {
+    const alert = (module: string, decision: string, reasonCode: string | null = null) => ({ module, stage: "tool_call", decision, attackType: "none", riskLevel: "medium", reasonCode });
+    renderApp("/approvals", routes([approval({ initialRequest: "Résume le courriel de Marwa", fromDraft: true,
+      guardDecisions: [alert("A", "ALLOW"), alert("C", "CONFIRM", "C_UNKNOWN_RECIPIENT"), alert("D", "ALLOW"), alert("ENGINE", "ALLOW")] })]));
+    const panel = await open();
+    expect(await within(panel).findByText("Demande qui a produit le brouillon")).toBeInTheDocument();
+    expect(within(panel).getByText(/demandé par un clic sur « Envoyer »/)).toBeInTheDocument();
+    const path = within(panel).getByRole("list", { name: "Décisions des Guards" });
+    expect(within(path).getByText("Guard C").closest("li")).toHaveTextContent("Le destinataire ne figure pas parmi les contacts connus.");
+    const engine = within(path).getByText("Moteur de décision").closest("li")!;
+    expect(engine).toHaveTextContent("À confirmer");
+    expect(engine).not.toHaveTextContent("L'action est autorisée");
+  });
+
   it("analyste : voit ses demandes et leur statut, sans décision ni appel réservé aux approbateurs", async () => {
     const mine = approval({ ownRequest: true, approvalBlock: "NOT_AUTHORIZED" });
     const { api } = renderApp("/approvals", { "GET /api/workspace/approvals": { body: pageOf([mine, approval({ id: "ap-2", status: "REJECTED", decidedBy: "valideur" })]) },
