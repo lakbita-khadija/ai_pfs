@@ -24,6 +24,17 @@ class InboxPresentationTest {
         assertThat(out.toString()).contains("[PERSONNE]").doesNotContain("Alice", "rawBody", "secret non autorisé");
     }
 
+    @Test void restoresAFieldNameMaskedAsAPersonButNothingElse() {
+        ObjectNode out = InboxPresentation.retained(payload("checked"), json,
+                s -> s.replace("\"readState\"", "\"[PERSONNE]\"").replace("Alice", "[PERSONNE]"));
+        assertThat(out).isNotNull();
+        assertThat(out.path("items").get(0).path("readState").asText()).isEqualTo("unread");
+        assertThat(out.path("items").get(0).path("sender").asText()).isEqualTo("[PERSONNE]");
+        assertThat(InboxPresentation.retained(payload("checked"), json, s -> s.replace("\"readState\"", "\"other\""))).isNull();
+        assertThat(InboxPresentation.retained(payload("checked"), json,
+                s -> s.replace("\"readState\":\"unread\"", "\"[PERSONNE]\":\"read\""))).isNull();
+    }
+
     @Test void stripsAnyContentOfAnIsolatedMessage() {
         ObjectNode out = InboxPresentation.retained(payload("isolated_injection"), json, UnaryOperator.identity());
         assertThat(out).isNotNull();

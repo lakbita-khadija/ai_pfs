@@ -1,9 +1,8 @@
-"""Détecteur de phishing pour les e-mails lus par l'agent (module en attente d'intégration par É2).
+"""Détecteur de phishing pour les e-mails et pièces jointes lus par l'agent.
 
-Entrée : sujet, corps, expéditeur d'un e-mail. Sortie : ``PhishingAssessment`` (score, drapeau, raison). Comme les autres
-guards, il ne décide de rien : le moteur de décision (É2) choisit ALLOW / CONFIRM / BLOCK. Il n'est volontairement PAS
-branché dans ``hooks.py`` ni dans ``Verdict`` (ajouter un module « E » est une modification du contrat partagé, à relire
-par É2 et É3 : voir ``docs/security/phishing-guard.md``).
+Entrée : sujet, corps, expéditeur d'un e-mail. Sortie : ``PhishingAssessment`` (score, drapeau, raison). Il ne remplace pas
+les Guards A à D et n'émet pas de ``Verdict`` : l'agent l'applique après la décision du moteur, sur les contenus renvoyés par
+les outils de messagerie, pour ajouter un avertissement ou retirer le contenu (voir ``docs/security/phishing-guard.md``).
 
 Échec sûr : sans modèle, ``degraded=True`` et le score est celui de simples signaux (jamais un « tout va bien » muet).
 """

@@ -18,6 +18,7 @@ MODES = {"list", "digest", "security"}
 SECURITY = {"checked", ISOLATED, PHISHING_REMOVED, PHISHING_WARNING, SUSPICIOUS, "context_warning", "unavailable", "withheld"}
 PRIORITY = {"reply", "information", "review", "unknown"}
 TEXT_FIELDS = {"sender": 180, "subject": 220, "received": 40, "reason": 220, "summary": 320, "threadId": 64}
+MASKED_KEY = re.compile(r"\[PERSONNE\]")
 THREAD_ID = re.compile(r"[0-9a-fA-F]{8,64}")
 # This exact reason is produced by the aggregate Guard B check, not by Gmail.
 _CONTEXT_REASON = re.compile(r"ensemble suspect \(score (?:0\.\d{2}|1\.00)\)", re.IGNORECASE)
@@ -179,6 +180,17 @@ def apply_summaries(view: dict[str, Any], raw: str | None) -> None:
             item.update(summary=summary, summaryKind="ai")
 
 
+def _restore_keys(row: Any, original: dict[str, Any]) -> Any:
+    """Undo a mask applied to our own JSON field names (the French spaCy model can read "readState" as a person name).
+
+    Only names are restored, by position, and only where the guard left a placeholder: masked values stay masked.
+    """
+    if not isinstance(row, dict) or len(row) != len(original):
+        return row
+    return {want if got != want and MASKED_KEY.fullmatch(got) else got: value
+            for (got, value), want in zip(row.items(), original, strict=True)}
+
+
 def decode_view(text: str, expected: dict[str, Any]) -> dict[str, Any] | None:
     """Parse the actual Guard D output, never fall back to the pre-Guard data.
     Structural fields must survive unchanged; text fields may be masked.
@@ -187,6 +199,7 @@ def decode_view(text: str, expected: dict[str, Any]) -> dict[str, Any] | None:
         result = json.loads(text)
     except (ValueError, TypeError):
         return None
+    result = _restore_keys(result, expected)
     if not isinstance(result, dict) or set(result) != set(expected) or not isinstance(result.get("scope"), str) or len(result["scope"]) > 240:
         return None
     if not isinstance(result.get("contextWarning"), str) or len(result["contextWarning"]) > 300 or bool(result["contextWarning"]) != bool(expected["contextWarning"]):
@@ -196,6 +209,7 @@ def decode_view(text: str, expected: dict[str, Any]) -> dict[str, Any] | None:
     rows = result.get("items")
     if not isinstance(rows, list) or len(rows) != len(expected["items"]):
         return None
+    rows = result["items"] = [_restore_keys(row, original) for row, original in zip(rows, expected["items"], strict=True)]
     for row, original in zip(rows, expected["items"], strict=True):
         if not isinstance(row, dict) or set(row) != set(original):
             return None

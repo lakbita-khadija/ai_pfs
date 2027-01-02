@@ -10,6 +10,7 @@ import java.util.function.UnaryOperator;
 /** Projection of the post-Guard-D, real Gmail response. Never accepts arbitrary tool output. */
 final class InboxPresentation {
     private InboxPresentation() {}
+    private static final String MASKED_NAME = "[PERSONNE]";
     private static final Set<String> MODES = Set.of("list", "digest", "security");
     private static final Set<String> SECURITY = Set.of("checked", "isolated_injection", "phishing_removed",
             "phishing_warning", "suspicious_content", "context_warning", "unavailable", "withheld");
@@ -25,7 +26,7 @@ final class InboxPresentation {
         try {
             ObjectNode original = project(raw, json);
             if (original == null) return null;
-            ObjectNode cleaned = project(json.readTree(dlp.apply(original.toString())), json);
+            ObjectNode cleaned = project(restoreKeys(json.readTree(dlp.apply(original.toString())), original, json), json);
             if (cleaned == null || !original.path("mode").equals(cleaned.path("mode"))
                     || !original.path("requested").equals(cleaned.path("requested"))
                     || original.path("items").size() != cleaned.path("items").size()) return null;
@@ -42,6 +43,26 @@ final class InboxPresentation {
         } catch (Exception ignored) {
             return null; // fail closed, never return the unmasked original
         }
+    }
+
+    /**
+     * The person detector can read one of our own JSON field names (readState) as a name and mask it. Restores the names only, by
+     * position, and only where the placeholder stands: masked values stay masked, any other difference still discards the view.
+     */
+    private static JsonNode restoreKeys(JsonNode cleaned, JsonNode original, ObjectMapper json) {
+        if (cleaned.isArray() && original.isArray() && cleaned.size() == original.size()) {
+            var out = json.createArrayNode();
+            for (int i = 0; i < cleaned.size(); i++) out.add(restoreKeys(cleaned.get(i), original.get(i), json));
+            return out;
+        }
+        if (!cleaned.isObject() || !original.isObject() || cleaned.size() != original.size()) return cleaned;
+        ObjectNode out = json.createObjectNode();
+        var names = original.fieldNames();
+        for (var field : cleaned.properties()) {
+            String name = names.next();
+            out.set(MASKED_NAME.equals(field.getKey()) ? name : field.getKey(), restoreKeys(field.getValue(), original.path(name), json));
+        }
+        return out;
     }
 
     private static ObjectNode project(JsonNode raw, ObjectMapper json) {

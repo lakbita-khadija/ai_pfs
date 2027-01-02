@@ -132,6 +132,16 @@ class SmartInboxTest(unittest.TestCase):
         tampered["items"][0]["security"] = "phishing_removed"
         self.assertIsNone(decode_view(json.dumps(tampered), view))
 
+    def test_field_name_masked_as_a_person_keeps_the_view(self):
+        # fr_core_news_md reads the JSON field "readState" as a person: the whole inbox used to disappear.
+        view, _ = build_view(listing(row("a"), row("b")), 2, "list", "Tous")
+        masked = json.dumps(view, ensure_ascii=False).replace('"readState"', '"[PERSONNE]"').replace("Alice", "[PERSONNE]")
+        result = decode_view(masked, view)
+        self.assertEqual([item["readState"] for item in result["items"]], ["unread", "unread"])
+        self.assertTrue(all(item["sender"].startswith("[PERSONNE]") for item in result["items"]))
+        self.assertIsNone(decode_view(masked.replace('"[PERSONNE]": "unread"', '"[PERSONNE]": "read"'), view))
+        self.assertIsNone(decode_view(json.dumps(view).replace('"readState"', '"other"'), view))
+
     def test_actual_user_intents(self):
         self.assertTrue(classify("Affiche mes 5 derniers e-mails reçus.").email_listing)
         self.assertTrue(classify("Résume mes 5 derniers e-mails et identifie ceux qui nécessitent une réponse.").email_digest)
