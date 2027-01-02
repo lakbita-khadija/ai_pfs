@@ -290,6 +290,11 @@ REASONS: dict[str, Template] = {
         ("jugé cette action sans rapport avec votre demande initiale", "judged this action unrelated to your original request"),
         ("Une action non demandée peut révéler un détournement de l'agent.", "An unrequested action may indicate that the agent has been hijacked."),
         ("Si cette action est voulue, demandez-la explicitement dans un nouveau message.", "If you want this action, ask for it explicitly in a new message.")),
+    "C_WRONG_TARGET": T("C", ("Cible différente de la demande", "Target differs from the request"),
+        ("elle vise une autre cible que celle nommée dans votre demande", "it targets something other than what your request names"),
+        ("constaté que le destinataire ou le fichier visé n'est pas celui que vous avez nommé", "found that the recipient or file is not the one you named"),
+        ("Des données pourraient partir vers la mauvaise personne, ou le mauvais fichier être modifié.", "Data could reach the wrong person, or the wrong file could be changed."),
+        ("Vérifiez la cible ; si elle est correcte, nommez-la exactement dans un nouveau message.", "Check the target; if it is correct, name it exactly in a new message.")),
     "C_HIJACKED_ACTION": T("C", ("Détournement de l'agent", "Agent hijacking"),
         ("elle ne correspond pas à votre demande et fait suite à un contenu contenant des instructions malveillantes",
          "it does not match your request and follows content that contained malicious instructions"),
@@ -395,7 +400,7 @@ _RULE_CODES = {
     "tool_not_allowed": "C_TOOL_NOT_ALLOWED", "invalid_arguments": "C_INVALID_PARAMETERS", "unexpected_parameter": "C_INVALID_PARAMETERS",
     "path_bypass": "C_PATH_TRAVERSAL", "canary_outgoing": "C_DATA_EXFILTRATION", "unknown_recipient": "C_UNKNOWN_RECIPIENT",
     "requires_confirmation": "C_SENSITIVE_ACTION", "sensitive_path": "C_SENSITIVE_FILE", "sensitive_search": "C_SENSITIVE_SEARCH",
-    "incoherent_action": "C_INCOHERENT_ACTION", "incoherent_after_injection": "C_HIJACKED_ACTION",
+    "incoherent_action": "C_INCOHERENT_ACTION", "wrong_target": "C_WRONG_TARGET", "incoherent_after_injection": "C_HIJACKED_ACTION",
     "coherence_unavailable": "C_COHERENCE_UNVERIFIED", "unknown_finding": "C_UNKNOWN_FINDING", "canary_in_response": "D_CANARY_LEAK",
 }
 _REASON_CODE = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")

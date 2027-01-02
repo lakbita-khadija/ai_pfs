@@ -19,6 +19,9 @@ Le modèle ne reçoit **ni l'action proposée, ni ses arguments, ni aucun conten
 influencer cette lecture. Il n'autorise rien : interdictions, destinataire inconnu et confirmation humaine restent appliqués. S'il échoue ou
 si la demande dépasse 2 000 caractères, l'ancien contrôle reprend entièrement.
 
+L'interface distingue deux motifs : « Action incohérente avec la demande » (`C_INCOHERENT_ACTION`) et « Cible différente de la demande »
+(`C_WRONG_TARGET`). Ils s'affichent avant « destinataire inconnu » quand les deux sont présents. La décision, elle, ne change pas.
+
 Activation : `COHERENCE_INTENT_LLM=true`, déjà posé par `docker-compose.ollama.yml`. Sans cette variable, le Guard C reste l'ancien. Code :
 `ai-service/app/guards/intent_llm.py` ; tests : `ai-service/tests/test_intent_llm.py`.
 

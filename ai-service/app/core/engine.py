@@ -122,7 +122,7 @@ class PolicyDecisionEngine:
                 if decision == "BLOCK":
                     rule = "P1.incoherent_after_injection" if session.indirect_injection_detected else "P1.incoherent_action"
                 else:
-                    rule = "P2.incoherent_action"
+                    rule = "P2.wrong_target" if finding.get("about") == "target" else "P2.incoherent_action"
                 cands.append(Contribution("C", decision, rule, finding.get("detail", ""), self._class_of(decision)))
             elif kind in mapping:
                 decision, priority, rule = mapping[kind]
@@ -132,7 +132,10 @@ class PolicyDecisionEngine:
         if not cands:
             return Contribution("C", "ALLOW", "A.tool_ok", v.reason, 4, ("A.tool_ok",)), False
         top = max(SEVERITY[c.decision] for c in cands)
-        tied = sorted((c for c in cands if SEVERITY[c.decision] == top), key=lambda c: c.priority)  # tri stable : ordre des constats conservé
+        # À décision et priorité égales, « non demandée » puis « autre cible » passent devant : c'est ce que l'approbateur doit voir en premier,
+        # avant un destinataire inconnu ou une confirmation systématique. La décision ne change pas.
+        first = {"P2.incoherent_action": 0, "P2.wrong_target": 1}
+        tied = sorted((c for c in cands if SEVERITY[c.decision] == top), key=lambda c: (c.priority, first.get(c.rule, 2)))
         best = tied[0]
         reason = "; ".join(dict.fromkeys(c.reason for c in tied))
         escalated = any(c.rule == "P1.incoherent_after_injection" for c in tied)

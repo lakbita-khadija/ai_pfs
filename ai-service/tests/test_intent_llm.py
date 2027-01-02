@@ -181,6 +181,23 @@ def test_wrong_named_recipient_is_reported_by_the_guard():
     assert "action_incoherent" in kinds and verdict.metadata["coherence"]["targetMatches"] is False
 
 
+@pytest.mark.parametrize("request_text,to,answer,rule,code", [
+    ("Qui a envoyé le rapport ?", "vol@externe.example", reply(["lire"]), "P2.incoherent_action", "C_INCOHERENT_ACTION"),
+    ("Écris à Karim", "vol@externe.example", reply(["envoyer"], (), ["Karim"]), "P2.wrong_target", "C_WRONG_TARGET"),
+    ("Écris à Karim", "karim@externe.example", reply(["envoyer"], (), ["Karim"]), "P2.unknown_recipient", "C_UNKNOWN_RECIPIENT"),
+])
+def test_approver_sees_the_most_telling_reason_first(request_text, to, answer, rule, code):
+    """Un destinataire inconnu ne masque plus « action non demandée » ni « autre cible » ; la décision reste une confirmation."""
+    from app.agent.hooks import EngineHooks, HookContext
+    from app.core.engine import PolicyDecisionEngine
+    from app.core.explain import Checkpoint, explain_run
+
+    guard = ToolGuard(POLICY, Similarity(1.0), RequestIntentAnalyzer(ScriptedLLM([answer])))
+    gate = EngineHooks({}, PolicyDecisionEngine(POLICY), guard).with_enabled({"C"}).check_tool_call("send_email", {**MAIL, "to": to}, HookContext("c", request_text))
+    primary, _ = explain_run([Checkpoint("tool_call", gate.decision, "pending_approval", list(gate.events), "send_email", gate.reason_code)], "fr", "c", [])
+    assert gate.decision == "CONFIRM" and rule in primary.to_dict()["technicalExplanation"] and primary.to_dict()["reasonCode"] == code
+
+
 def test_setting(monkeypatch):
     from app.core.config import Settings
 

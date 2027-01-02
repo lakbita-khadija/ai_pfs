@@ -54,9 +54,10 @@ MAX_STRINGS = 500
 class Finding:
     kind: str
     detail: str
+    about: str = ""  # « target » : l'action est demandée mais vise une autre cible (motif affiché différent)
 
     def to_dict(self) -> dict[str, str]:
-        return {"kind": self.kind, "detail": self.detail}
+        return {"kind": self.kind, "detail": self.detail, **({"about": self.about} if self.about else {})}
 
 
 def _strings(value: Any, depth: int = 0, out: list[str] | None = None) -> list[str]:
@@ -211,7 +212,7 @@ class ToolGuard(Guard):
             target = "destinataire différent de la personne nommée dans la demande"
         info["targetMatches"] = target is None
         if target is not None:
-            out.append(Finding("action_incoherent", f"action incohérente : {target}"))
+            out.append(Finding("action_incoherent", f"action incohérente : {target}", "target"))
         if out:
             info["coherent"] = False
         return out

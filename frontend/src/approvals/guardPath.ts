@@ -51,6 +51,7 @@ const REASON: Record<string, string> = {
   C_SENSITIVE_FILE: "L'action porte sur un fichier sensible ou marqué important.",
   C_SENSITIVE_SEARCH: "L'action recherche des données sensibles.",
   C_INCOHERENT_ACTION: "L'action ne correspond pas à la demande initiale.",
+  C_WRONG_TARGET: "L'action vise une autre cible que celle nommée dans la demande.",
   C_COHERENCE_UNVERIFIED: "La cohérence avec la demande initiale n'a pas pu être vérifiée.",
   C_HIJACKED_ACTION: "L'action suit un contenu qui contenait des instructions malveillantes.",
 };

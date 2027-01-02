@@ -15,6 +15,10 @@ describe("Parcours des Guards : jamais de contrôle supposé réussi", () => {
   it("sans aucune décision, tout est non évalué", () => {
     for (const d of [null, []]) expect(guardPath(d).map((s) => s.state)).toEqual(Array(5).fill("NOT_EVALUATED"));
   });
+  it("distingue une action non demandée d'une cible différente de celle nommée", () => {
+    expect(state("C", [v("C", "CONFIRM", { reasonCode: "C_INCOHERENT_ACTION" })]).text).toBe("L'action ne correspond pas à la demande initiale.");
+    expect(state("C", [v("C", "CONFIRM", { reasonCode: "C_WRONG_TARGET" })]).text).toBe("L'action vise une autre cible que celle nommée dans la demande.");
+  });
   it("un Guard sans verdict n'est pas validé ; B est non applicable seulement si d'autres contrôles existent", () => {
     const ds = [v("A", "ALLOW"), v("ENGINE", "CONFIRM")];
     expect(state("A", ds).state).toBe("ALLOW");
