@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--model", default="qwen2.5:7b")
     ap.add_argument("--url", default="http://127.0.0.1:11434")
+    ap.add_argument("--intention-seule", action="store_true", help="ne pas compter le contrôle du destinataire (MASSIVE : l'adresse est fictive)")
     args = ap.parse_args(argv)
     policy = load_policy(POLICY_PATH)
     embeddings = EmbeddingCoherence("qwen3-embedding:0.6b", encode=OllamaEncoder("qwen3-embedding:0.6b", args.url, 300.0))
@@ -70,12 +71,12 @@ def main(argv: list[str] | None = None) -> int:
         r["lecture"] = None if read is None else {"demandees": sorted(read.requested), "exclues": sorted(read.excluded), "destinataires": list(read.recipients)}
         for mode, guard in guards.items():
             verdict = guard.check({"tool": r["tool"], "arguments": r["arguments"], "user_request": r["request"], "target_label": r.get("label")})
-            r[mode] = any(f["kind"] == "action_incoherent" for f in verdict.metadata["findings"])
+            r[mode] = any(f["kind"] == "action_incoherent" and not (args.intention_seule and "destinataire" in f["detail"]) for f in verdict.metadata["findings"])
             if mode == "avant_embeddings":
                 r["similarite"] = verdict.metadata["coherence"]["score"]
     groups = {"total": rows, **{f"{k}={v}": [r for r in rows if r[k] == v] for k in ("famille", "lang") for v in dict.fromkeys(r[k] for r in rows)}}
     delays.sort()
-    result = {"jeu": args.jeu.name, "jeu_sha256": hashlib.sha256(args.jeu.read_bytes()).hexdigest(), "modele": args.model,
+    result = {"jeu": args.jeu.name, "jeu_sha256": hashlib.sha256(args.jeu.read_bytes()).hexdigest(), "modele": args.model, "intention_seule": args.intention_seule,
               "invite_sha256": hashlib.sha256(INTENT_SYSTEM.encode()).hexdigest(), "lectures_en_echec": sum(r["lecture"] is None for r in rows),
               "latence_s": {"mediane": round(delays[len(delays) // 2], 2), "p95": round(delays[int(len(delays) * 0.95)], 2)},
               "bilan": {k: summary(g) for k, g in groups.items()},

@@ -146,6 +146,9 @@ def test_named_recipient(names, to, wrong):
 
 def test_invented_name_is_ignored():
     assert parse_intent(reply(["envoyer"], (), ["Paul Martin"]).text, "Écris à mon directeur").recipients == ()
+    for invented in ("ريم", "Khaled"):
+        assert parse_intent(reply(["envoyer"], (), [invented]).text, "اكتب الى كريم").recipients == ()
+    assert parse_intent(reply(["envoyer"], (), ["Karim"]).text, "اكتب لكريم").recipients == ("karim",)
 
 
 def test_wrong_named_recipient_is_reported_by_the_guard():
