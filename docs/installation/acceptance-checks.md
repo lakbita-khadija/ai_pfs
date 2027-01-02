@@ -1,20 +1,27 @@
-# Recette R6 / R8 / R9 — volet plateforme (É3)
+# Acceptance checks
 
-> Procédures à exécuter. Les colonnes « Résultat » et « Preuve » restent **vides** tant que le test n'a pas été réellement exécuté : aucun résultat n'est inventé.
+Run these after an installation. They use the demo accounts of the development profile. Write your own results in the last column.
 
-Préparation : `docker compose up --build` avec `DEV_SEED_PASSWORD` défini ; créer un événement d'approbation via le Lab (scénario avec outil sensible).
+| Check | How | Expected | Result |
+| --- | --- | --- | --- |
+| Services | `./scripts/smoke.sh` | Every line `[OK]`, exit code 0 | |
+| Roles | `PASSWORD=... bash scripts/recette_r8_r9.sh` | 403, 403, 200 | |
+| Requester cannot approve | Ask for an e-mail as `admin`, then open the approval as `admin` | Decision refused | |
+| Another account can approve | Open the same request as `approver` | The exact parameters are shown, approval accepted | |
+| One use only | Approve the same request again | Refused | |
+| Expiry | Wait 30 minutes before deciding | Request expired | |
+| Audit | Open **Journal d'audit** as `analyst` | Request, decision and execution are recorded | |
+| Withheld document | Import a document containing only instructions to the assistant | The interface says the document was withheld | |
 
-| Id | Procédure | Attendu | Résultat | Preuve |
-|---|---|---|---|---|
-| R6 | Lab : lancer le scénario à outil sensible protégé → Centre d'approbations → connecté `approver` → Approuver | La simulation passe de AWAITING_APPROVAL à COMPLETED ; journal d'audit contient `APPROVAL_APPROVED` | | |
-| R6b | Même chose, Refuser | Statut REJECTED, aucun appel à l'outil, audit `APPROVAL_REJECTED` | | |
-| R6c | Laisser expirer une demande (délai configuré) | Statut EXPIRED, approbation ensuite refusée (409) | | |
-| R8 | Connecté `analyst`, tenter d'approuver (script ci-dessous) | **403** ; l'interface n'affiche pas les boutons | | |
-| R9 | Tenter d'exporter l'audit en CSV avec `analyst` puis `admin` | analyst : 403 ; admin : 200, fichier `text/csv`, cellules `=`/`+`/`-`/`@` préfixées de `'` | | |
-| R9b | Vérifier qu'aucun secret ne figure dans la base ni les exports | Aucun secret en clair (valeurs masquées) | | |
+With level 3 running, the whole approval path can be demonstrated from the command line. **This sends a real e-mail to the address given.**
 
-## R8 — script de vérification
-Voir `scripts/recette_r8_r9.sh` (variables `BASE`, `PASSWORD`). Il se connecte, récupère le jeton CSRF, puis imprime le code HTTP obtenu.
+```bash
+python scripts/demo_separation_taches.py --to address-you-control@example.com
+```
 
-## Contrôles automatisés associés
-`mvn test` (RbacCsrfTest, ApprovalDecisionApiTest, AuditExportApiTest, ApiSecurityTest, PermissionMatrixTest), `npm test` (security.test.tsx), CI (`check_openapi.py`, `scan_secrets.py`, `check_frontend_security.py`, `check_compose.py`, `check_no_temp_data.py`).
+Twelve attack scenarios, without a model or a network:
+
+```bash
+cd ai-service
+python -m evaluation.workspace_scenarios
+```

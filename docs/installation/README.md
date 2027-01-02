@@ -1,36 +1,125 @@
-# Installation et démarrage (AS-S4-029)
+# Installation guide
 
-## Prérequis
-Docker Desktop (Engine running) ≥ 4.x, Git. Pour développer : JDK 21, Maven 3.9, Node 22, Python 3.12.
+Three levels, each building on the previous one. Start with level 1: it needs no model and no account.
 
-## Démarrage complet (Docker Compose)
+| Level | Compose files | What you get |
+| --- | --- | --- |
+| 1. Lab | `docker-compose.yml` | Whole platform with a deterministic stand-in for the model. The AI service has no outbound access |
+| 2. Local model | adds `docker-compose.ollama.yml` | Real answers from Qwen2.5:7b |
+| 3. Connected | adds `docker-compose.real-tools.yml` and `docker-compose.connected.yml` | Gmail, Drive and Calendar with a test account |
+
+## 1. Requirements
+
+| | Level 1 | Levels 2 and 3 |
+| --- | --- | --- |
+| Memory | 8 GB | 16 GB |
+| Free disk | 30 GB during the build | 36 GB, models included |
+| Processor | 4 cores | 4 cores, a GPU is strongly recommended |
+| Software | Docker with Compose v2, Git | Same, and [Ollama](https://ollama.com/download) |
+
+These are estimates drawn from a run on a 4-core, 16 GB Linux machine without a GPU. There, the AI service used about 2.2 GB of memory
+and Qwen about 6.8 GB. On Windows, use Docker Desktop with WSL 2 and give it enough memory.
+
+The first build needs access to Docker Hub, PyPI, `download.pytorch.org`, `huggingface.co`, GitHub, Maven Central and npm.
+
+## 2. Get the code
+
 ```bash
-cp .env.example .env
-# Éditer .env : AI_SERVICE_KEY, POSTGRES_PASSWORD, et pour une démo DEV_SEED_PASSWORD (comptes analyst/approver/admin).
-docker compose up --build
+git clone https://github.com/fatima-ezzahra-kasraoui/ai_pfs.git
+cd ai_pfs
 ```
-- Application : http://localhost:3000 (nginx sert l'interface et proxifie `/api` vers le backend).
-- Backend (debug local uniquement) : http://127.0.0.1:8080/api/system/health.
-- `ai-service` et `postgres` ne sont jamais publiés sur l'hôte.
-- Serveur de développement Vite en plus : `docker compose --profile dev up` → http://localhost:5173.
 
-Premier démarrage : le service IA construit son image (modèles spaCy) — compter plusieurs minutes. Le cache des modèles Hugging Face est conservé dans le volume `hf_cache`.
+## 3. Configure
 
-## Comptes de démonstration
-Créés **uniquement en profil `dev`** quand `DEV_SEED_PASSWORD` est défini : `analyst`, `approver`, `admin`, tous avec ce mot de passe. En recette/production, aucun compte n'est créé automatiquement.
+```powershell
+Copy-Item .env.example .env     # Windows PowerShell
+```
 
-## Recette / production
-- `SPRING_PROFILES_ACTIVE=prod` (cookie de session `Secure`, derrière HTTPS), `AI_ENV=recette` ou `production`, `AI_STUB=false`.
-- Vérifications : `python scripts/check_compose.py`, `python scripts/check_no_temp_data.py frontend/dist`.
-
-## Tests
 ```bash
-cd backend && mvn test          # Docker requis (Testcontainers)
-cd frontend && npm ci && npm test && npx tsc -b && npx eslint src
-cd ai-service && pytest
+cp .env.example .env            # Linux, macOS
 ```
 
-## Dépannage
-- `mvn test` : erreurs « Could not find a valid Docker environment » → démarrer Docker Desktop (`docker ps`).
-- 403 sur les actions POST : le cookie `XSRF-TOKEN` doit être renvoyé dans l'en-tête `X-XSRF-TOKEN` (le frontend le fait).
-- Port 3000/8080 occupé : modifier le mapping dans `docker-compose.yml`.
+Replace the three `change-me` values. To generate a random value:
+
+```powershell
+-join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+```
+
+```bash
+openssl rand -hex 24
+```
+
+`.env` is ignored by Git. Choose `POSTGRES_PASSWORD` before the first start: changing it later does not change the password stored in the
+database volume.
+
+## 4. Start
+
+**Level 1**
+
+```bash
+docker compose up -d --build
+```
+
+**Level 2.** Start Ollama, download the two models, then start the stack.
+
+```bash
+ollama pull qwen2.5:7b
+ollama pull qwen3-embedding:0.6b
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d --build
+```
+
+On Linux, Ollama listens only on the loopback address by default, which containers cannot reach. Set `OLLAMA_HOST=0.0.0.0` in its service
+and block port 11434 from the outside with your firewall.
+
+**Level 3.** Follow the [Google OAuth guide](google-oauth.md) first, then:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml -f docker-compose.real-tools.yml -f docker-compose.connected.yml up -d --build
+```
+
+On Windows, `scripts/start-agentshield.ps1 -Mode lab`, `-Mode ollama` or `-Mode connected` runs the same commands after checking the
+configuration.
+
+## 5. Check
+
+```bash
+docker compose ps
+curl http://localhost:8080/api/system/health
+./scripts/smoke.sh
+```
+
+| Address | Content |
+| --- | --- |
+| <http://localhost:3000> | Application |
+| <http://localhost:8080/api/system/health> | Backend health |
+| <http://localhost:8025> | Mailpit, level 3 or local mail mode |
+
+[Acceptance checks](acceptance-checks.md) go further: roles, separation of duties, export.
+
+## 6. Accounts
+
+`analyst`, `approver` and `admin` are created at start-up with the password `DEV_SEED_PASSWORD`, only with `SPRING_PROFILES_ACTIVE=dev`. To
+see an approval from both sides, sign in with two accounts in two different browsers or private windows.
+
+For any use beyond a demonstration, set `SPRING_PROFILES_ACTIVE=prod` and serve the application over HTTPS. No account is then created
+automatically.
+
+## 7. Stop and restart
+
+```bash
+docker compose stop        # stop
+docker compose up -d       # start again, with the same -f options as before
+docker compose down        # remove containers, keep data
+```
+
+`docker compose down -v` also deletes the database and the encrypted Google token.
+
+## Developing without Docker images
+
+| Part | Commands |
+| --- | --- |
+| Frontend | `cd frontend`, `npm ci`, `npm run dev` |
+| AI service | `cd ai-service`, `pip install -r requirements.txt`, `pytest` |
+| Backend | `cd backend`, `mvn verify` (Docker needed for Testcontainers) |
+
+Problems: see [troubleshooting](troubleshooting.md).

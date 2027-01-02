@@ -1,22 +1,47 @@
-# Guide utilisateur (AS-S4-029)
+# User guide
 
-Connexion avec un compte fourni par l'administrateur. Les pages visibles dépendent du rôle.
+The interface is in French. Names between quotes are the labels you will see on screen.
 
-| Rôle | Peut faire |
-|---|---|
-| ANALYST | Consulter la vue d'ensemble, le Lab, les événements, l'audit, les analyses, **voir** les approbations |
-| APPROVER | Idem + **approuver / refuser** les demandes d'approbation |
-| ADMIN | Idem + **exporter le journal d'audit en CSV** |
+## Roles
 
-## Pages
-- **Vue d'ensemble** : indicateurs, graphiques, activité récente, état des services.
-- **Lab d'attaque** : choisir l'un des cinq scénarios, lancer la simulation ; le résultat compare l'agent non protégé et protégé (étapes, décision, score).
-- **Surveillance des menaces** : liste filtrable des événements de sécurité, détail (données sensibles masquées).
-- **Centre d'approbations** : demandes en attente, détail avec paramètres masqués, **Approuver** ou **Refuser** (rôle APPROVER/ADMIN). Une demande expire automatiquement.
-- **Journal d'audit** : événements d'audit paginés ; l'ADMIN dispose de « Exporter en CSV ».
-- **Analyses de détection** : métriques par module (précision, rappel, matrice de confusion).
-- **Paramètres** : réglages du compte et de l'affichage.
+| | ANALYST | APPROVER | ADMIN |
+| --- | :---: | :---: | :---: |
+| Use the workspace and request actions | yes | no | yes |
+| Follow events, manage incidents | yes | no | yes |
+| See approvals | own requests | yes | yes |
+| Approve or reject | no | requests of others | requests of others |
+| Audit log | yes | approvals only | yes, with CSV export |
+| Manage Google integration and mail quarantine | no | no | yes |
 
-## Bon à savoir
-- Les secrets détectés sont masqués avant tout enregistrement.
-- Une action refusée (403) signifie que le rôle ne permet pas l'opération ; une session expirée (401) renvoie à la connexion.
+## Working with the agent
+
+1. Open "AI Agent Workspace" and write a request, for example *Résume mes 5 derniers e-mails* or *Quelles sont mes disponibilités demain ?*
+2. Import a document with "Importer un document" (PDF, DOCX, XLSX, TXT or CSV, 5 MB at most).
+3. Read the answer. A line under it says what was checked, masked or withheld.
+4. Open "Détails de sécurité" to see which guard acted and why.
+
+Check important content in the source. The model can be wrong, and it can describe a document it did not open. "Détails de sécurité" shows
+whether a tool was really used.
+
+## Reading a decision
+
+| Label | Meaning |
+| --- | --- |
+| Autorisé | Nothing suspicious was found |
+| Nettoyé | Part of the content was masked or removed |
+| À confirmer | The action waits for another account |
+| Bloqué | Nothing was executed |
+
+## Approving
+
+Open "Centre d'approbation", read the recipient, the content and the reason, then approve or reject. The interface refuses a decision on your
+own request. An approval covers only the parameters displayed and expires after 30 minutes.
+
+## Other pages
+
+- "Vue d'ensemble": activity and service health
+- "Surveillance en direct": events as they arrive
+- "Menaces et incidents": grouped events and their follow-up
+- "Journal d'audit": who did what, and when
+- "Analyse des détections": measured performance, kept apart from operational statistics
+- "Paramètres": display, integrations, automatic reply drafts

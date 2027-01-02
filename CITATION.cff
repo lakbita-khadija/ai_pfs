@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below and name the commit or release you used."
+type: software
+title: "AgentShield AI: Securing Tool-Using AI Agents Through Multi-Layered Protection, Intent Verification and Human Oversight"
+abstract: >-
+  AgentShield AI is a platform for using a tool-connected AI agent inside an organisation. It combines four security guards, a phishing
+  detector, a deterministic decision engine, intent verification and independent human approval.
+authors:
+  - family-names: Kasraoui
+    given-names: Fatima Ezzahra
+    affiliation: "National School of Applied Sciences of Marrakech, Cadi Ayyad University"
+  - family-names: Lakbita
+    given-names: Khadija
+    affiliation: "National School of Applied Sciences of Marrakech, Cadi Ayyad University"
+  - family-names: Sas
+    given-names: Houda
+    affiliation: "National School of Applied Sciences of Marrakech, Cadi Ayyad University"
+repository-code: "https://github.com/fatima-ezzahra-kasraoui/ai_pfs"
+keywords:
+  - AI agents
+  - prompt injection
+  - data loss prevention
+  - phishing detection
+  - human oversight
