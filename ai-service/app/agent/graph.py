@@ -1313,6 +1313,11 @@ def execute_tool(ctx: RunContext, call: ToolCall, events: list[Event], executed:
                 cstatus = "content_flagged" if cgate.reason_code == "B_PHISHING_WARNING" else "content_sanitized"
             if cgate.isolation is None:
                 info.update(sanitized=1) if cgate.reason_code != "B_PHISHING_WARNING" else info.update(phishingFlagged=1)
+                if cgate.reason_code != "B_PHISHING_WARNING":
+                    from .isolation import suspicious_reason
+                    flagged = next((e for e in cgate.events if e.module == "B" and e.decision == "SANITIZE"), None)
+                    if flagged is not None:
+                        info["reason"] = suspicious_reason((flagged.verdict or {}).get("metadata"), flagged.score, full_read=True)
         trace["content"] = _checkpoint(ctx, "tool_content", cgate.decision, cstatus, events[cstart:], call.name, ccode)
         trace["isolation"] = info
         # Noms de fichiers Drive : retenus seulement s'ils ont franchi le Guard B sans réserve (liste : éléments transmis seulement).

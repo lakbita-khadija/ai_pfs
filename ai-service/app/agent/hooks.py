@@ -281,7 +281,7 @@ class EngineHooks:
                 if decision == "ALLOW":
                     kept.append(row)
                 elif decision == "SANITIZE":
-                    kept.append(iso.sanitized_row(key, row, f"contenu suspect neutralisé (score {v.score:.2f})"))
+                    kept.append(iso.sanitized_row(key, row, iso.suspicious_reason(v.metadata, v.score)))
                     counts["sanitized"] += 1
                     changed = True
                 else:  # BLOCK (ou toute autre décision) : élément isolé, verdict individuel conservé

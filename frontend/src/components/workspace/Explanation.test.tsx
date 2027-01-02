@@ -120,7 +120,7 @@ describe("Explainable Security Decisions : Security Inspector", () => {
     });
     render(<ChatMessage run={{ id: "r1", status: "COMPLETED", message: "Mes 5 derniers e-mails", result: run }} selected={false} onInspect={() => {}} />);
     expect(screen.getByText("Planning des congés")).toBeInTheDocument();
-    expect(screen.getByText(/4 éléments analysés : 3 autorisés et 1 isolé \(injection\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/4 contrôles de contenu : 3 transmis et 1 isolé \(injection\)\./)).toBeInTheDocument();
     expect(screen.queryByText(/a été bloquée/)).not.toBeInTheDocument();
     render(<ExplanationPanel result={run} />);
     expect(screen.getAllByText(/Contenu partiellement isolé/).length).toBeGreaterThan(0);
