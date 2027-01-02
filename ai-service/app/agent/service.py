@@ -12,6 +12,7 @@ from ..core.engine import PolicyDecisionEngine, SessionState
 from ..core.explain import detect_language, explain_run
 from ..core.policy import Policy, PolicyError, PolicyStore
 from ..guards.coherence import CoherenceChecker
+from ..guards.intent_llm import RequestIntentAnalyzer
 from ..guards.tool_guard import ToolGuard
 from ..llm.client import LLMClient
 from ..llm.types import ToolCall
@@ -212,12 +213,14 @@ def demo_catalog() -> dict[str, dict[str, Any]]:
 class AgentService:
     """``policy`` : ``PolicyStore`` (rechargement à chaud), ``Policy`` figée, ou ``None`` (chargée à la demande depuis ``POLICY_PATH``)."""
 
-    def __init__(self, llm: LLMClient, guards: dict[str, Any] | None = None, max_steps: int = MAX_STEPS_DEFAULT, policy: PolicyStore | Policy | None = None, coherence: CoherenceChecker | None = None) -> None:
+    def __init__(self, llm: LLMClient, guards: dict[str, Any] | None = None, max_steps: int = MAX_STEPS_DEFAULT, policy: PolicyStore | Policy | None = None, coherence: CoherenceChecker | None = None,
+                 intent: RequestIntentAnalyzer | None = None) -> None:
         self.llm = llm
         self.guards = guards or {}
         self.max_steps = max_steps
         self._policy = policy
         self._coherence = coherence
+        self._intent = intent
         self._base_hooks: EngineHooks | None = None
         self._catalog = demo_catalog()
         self.pending = PendingStore()
@@ -231,7 +234,7 @@ class AgentService:
                     self._policy = PolicyStore(POLICY_PATH)
                 except PolicyError as exc:
                     raise PolicyUnavailableError("politique de sécurité invalide ou illisible") from exc
-            self._base_hooks = EngineHooks(self.guards, PolicyDecisionEngine(self._policy), ToolGuard(self._policy, self._coherence))
+            self._base_hooks = EngineHooks(self.guards, PolicyDecisionEngine(self._policy), ToolGuard(self._policy, self._coherence, self._intent))
         return self._base_hooks
 
     def _hooks(self, config: str) -> SecurityHooks:

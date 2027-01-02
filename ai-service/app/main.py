@@ -12,6 +12,7 @@ from .api import agent, approvals, attachments, autoreply, documents, errors, he
 from .core.config import POLICY_PATH, Settings
 from .core.policy import PolicyStore
 from .guards.coherence import default_checker
+from .guards.intent_llm import RequestIntentAnalyzer
 from .llm import LLMConfigError, build_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -53,7 +54,8 @@ def create_app(settings: Settings | None = None, guards: dict | None = None, res
         client = llm if llm is not None else build_client(settings.llm)
         judge = client if settings.coherence_llm_judge and not client.simulated else None
         coherence = default_checker(settings.coherence_embedding_model, judge, provider=settings.coherence_embedding_provider, base_url=settings.coherence_embedding_url, timeout_s=settings.coherence_embedding_timeout_s)
-        app.state.agent = AgentService(client, app.state.guards, max_steps=settings.agent_max_steps, policy=app.state.policy, coherence=coherence)
+        app.state.agent = AgentService(client, app.state.guards, max_steps=settings.agent_max_steps, policy=app.state.policy, coherence=coherence,
+                                       intent=RequestIntentAnalyzer(client) if settings.coherence_intent_llm and not client.simulated else None)
         app.state.llm_info = {"provider": client.name, "simulated": client.simulated}
     except LLMConfigError as exc:
         # Échec fermé limité à l'agent : les guards restent disponibles. Le message ne contient jamais de secret.

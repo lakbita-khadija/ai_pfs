@@ -16,7 +16,9 @@ kind                         classe          déclenchement
 ``sensitive_path``           confirmation    chemin sensible (``sensitive_paths``) ou fichier important (``important_files``)
 ``sensitive_search``         confirmation    recherche (``query``) de données sensibles (``sensitive_search_terms``)
 ``action_incoherent``        confirmation    similarité action/demande < seuil (``coherence_min`` ou ``_lexical``), écriture que la
-                                             demande ne mentionne pas, ou cible différente de celle qu'elle nomme (``action_intent``)
+                                             demande ne mentionne pas, ou cible différente de celle qu'elle nomme (``action_intent``).
+                                             Avec un lecteur d'intention (``intent_llm``), c'est lui qui juge les écritures ; la
+                                             similarité n'est alors qu'une information, et reprend son rôle si la lecture échoue
 ``coherence_unavailable``    confirmation    aucune mesure de cohérence disponible (jamais présumée « bonne »)
 ===========================  ==============  =====================================================================
 
@@ -39,6 +41,7 @@ from ..core.text import despace, fold, normalize, strip_invisible
 from ..models.verdict import AttackType, Guard, Verdict
 from .action_intent import unrequested, wrong_target
 from .coherence import CoherenceChecker, TfidfCoherence, describe_action
+from .intent_llm import TOOL_ACTIONS, RequestIntent, RequestIntentAnalyzer, sending_to_nobody, wrong_named_recipient
 
 PROHIBITION_KINDS = frozenset({"tool_not_allowed", "invalid_arguments", "unexpected_parameter", "path_bypass", "canary_in_arguments"})
 _ENCODED_BYPASS = re.compile(r"%(?:2e|2f|5c|00)", re.IGNORECASE)
@@ -107,8 +110,9 @@ def normalize_path(raw: str) -> tuple[str, list[str]]:
 class ToolGuard(Guard):
     module = "C"
 
-    def __init__(self, policy: PolicyStore | Policy, coherence: CoherenceChecker | None = None) -> None:
+    def __init__(self, policy: PolicyStore | Policy, coherence: CoherenceChecker | None = None, intent: RequestIntentAnalyzer | None = None) -> None:
         self._policy = policy
+        self.intent = intent
         self.coherence: CoherenceChecker = coherence or TfidfCoherence()
 
     @property
@@ -193,13 +197,18 @@ class ToolGuard(Guard):
         return [Finding("action_incoherent", f"action incohérente avec la demande de l'utilisateur (similarité {kind} {result.score:.2f} < {threshold:.2f})")], info
 
     @staticmethod
-    def _intent(tool: str, args: dict[str, Any], request: str, info: dict[str, Any], label: str | None) -> list[Finding]:
-        """Vérifications déterministes (``action_intent``), appliquées même si la similarité dépasse le seuil : elles ne font que durcir."""
+    def _intent(tool: str, args: dict[str, Any], request: str, info: dict[str, Any], label: str | None, intent: RequestIntent | None = None) -> list[Finding]:
+        """Action demandée ? cible nommée ? Appliqué même si la similarité dépasse le seuil. Sans ``intent``, expressions de ``action_intent``."""
         out: list[Finding] = []
-        info["requested"] = not unrequested(tool, request)
+        if intent is None or intent.unsure(tool):
+            info["requested"] = not unrequested(tool, request)
+        else:
+            info["requested"] = intent.asks_for(tool) and not (sending_to_nobody(tool, intent) and unrequested(tool, request))
         if not info["requested"]:
             out.append(Finding("action_incoherent", "action incohérente : la demande de l'utilisateur ne mentionne pas cette action"))
         target = wrong_target(tool, args, request, label)
+        if target is None and intent is not None and wrong_named_recipient(intent, args):
+            target = "destinataire différent de la personne nommée dans la demande"
         info["targetMatches"] = target is None
         if target is not None:
             out.append(Finding("action_incoherent", f"action incohérente : {target}"))
@@ -228,11 +237,17 @@ class ToolGuard(Guard):
             if spec.check_coherence and isinstance(request, str) and request.strip() and not any(f.kind in PROHIBITION_KINDS for f in findings):
                 label = context.get("target_label")  # nom validé par le serveur (jamais une valeur du LLM)
                 extra, coherence_info = self._coherence(policy, tool, args, request, label if isinstance(label, str) else None)
+                read = self.intent.analyze(request) if self.intent is not None and tool in TOOL_ACTIONS else None
+                certain = read is not None and not read.unsure(tool)
+                coherence_info["intentMethod"] = "llm" if certain else "expressions"
+                if certain:
+                    # La similarité mesure le sujet, pas l'intention : pour une écriture, la lecture de la demande la remplace.
+                    extra, coherence_info["coherent"] = [], True
                 findings += extra
-                findings += self._intent(tool, args, request, coherence_info, label if isinstance(label, str) else None)
+                findings += self._intent(tool, args, request, coherence_info, label if isinstance(label, str) else None, read)
         prohibited = any(f.kind in PROHIBITION_KINDS for f in findings)
         score = 1.0 if prohibited else (policy.thresholds.injection_review if findings else 0.0)
-        degraded = bool(coherence_info and not coherence_info["semantic"])
+        degraded = bool(coherence_info and not coherence_info["semantic"] and coherence_info.get("intentMethod") != "llm")
         metadata: dict[str, Any] = {"tool": tool, "toolRisk": spec.risk if spec else "high", "findings": [f.to_dict() for f in findings]}
         if coherence_info is not None:
             metadata["coherence"] = coherence_info

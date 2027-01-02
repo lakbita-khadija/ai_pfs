@@ -247,6 +247,13 @@ La décision finale est la plus sévère des contributions (`BLOCK` > `CONFIRM` 
 
 Le Guard C compare chaque action à la **demande initiale** de l'utilisateur (`ai-service/app/guards/coherence.py`) : embeddings (Ollama `qwen3-embedding:0.6b` en mode Ollama ou sentence-transformers), puis juge LLM optionnel, puis similarité lexicale TF-IDF, explicitement étiquetée non sémantique et comparée à un seuil distinct. Si aucune mesure n'est disponible, l'action est jugée **invérifiable**, jamais cohérente.
 
+La similarité compare des sujets, pas des intentions. Pour les outils d'**écriture**, le mode Ollama active donc une lecture de l'intention (`COHERENCE_INTENT_LLM=true`, `ai-service/app/guards/intent_llm.py`) :
+
+1. le LLM relève, dans la **seule demande de l'utilisateur**, les actions évoquées, qui doit les faire et quand, et les destinataires nommés ; il ne voit ni l'action proposée, ni ses arguments, ni aucun contenu externe ;
+2. du code déterministe compare ce relevé à l'action : une action passée, refusée, reportée ou confiée à quelqu'un d'autre n'est pas une demande, et une adresse qui ne ressemble à aucun des noms cités est signalée.
+
+Le LLM n'autorise donc rien : il décrit la demande, et toutes les autres règles (interdictions, destinataire inconnu, confirmation humaine) restent appliquées. S'il échoue, la similarité et les listes d'expressions reprennent leur rôle. Sans Ollama (`COHERENCE_INTENT_LLM` absent), seul l'ancien contrôle est actif. Mesures, limites et commandes : [`docs/guard-c-intention.md`](docs/guard-c-intention.md).
+
 ### Isolation des contenus
 
 - Le contenu d'un outil n'est transmis au LLM qu'après contrôle, comme message `tool`, jamais comme instruction ni dans le prompt système.
@@ -550,7 +557,7 @@ ollama list
 
 | Modèle | Rôle | Variable |
 | --- | --- | --- |
-| `qwen2.5:7b` | LLM principal : planification des outils, synthèses, rédaction | `OLLAMA_LLM_MODEL` (défaut `qwen2.5:7b`) |
+| `qwen2.5:7b` | LLM principal : planification des outils, synthèses, rédaction ; lecture de l'intention pour le Guard C | `OLLAMA_LLM_MODEL` (défaut `qwen2.5:7b`) |
 | `qwen3-embedding:0.6b` | Embeddings : cohérence action/demande (Guard C), recherche sémantique Drive | `OLLAMA_EMBEDDING_MODEL` |
 
 Le service IA joint Ollama sur `http://host.docker.internal:11434` (`OLLAMA_LLM_URL`, `OLLAMA_EMBEDDING_URL`). Les modèles de détection des Guards (classifieurs, phishing, NER) sont distincts : ils sont intégrés à l'image Docker et n'utilisent pas Ollama.
