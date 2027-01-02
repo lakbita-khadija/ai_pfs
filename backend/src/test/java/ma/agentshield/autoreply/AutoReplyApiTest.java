@@ -266,7 +266,7 @@ class AutoReplyApiTest {
     }
 
     @Test
-    void approvingFromTheWorkspaceSendsOnceAndShowsSentOnlyAfterGmailConfirms() throws Exception {
+    void approvingByAnotherAccountSendsOnceAndShowsSentOnlyAfterGmailConfirms() throws Exception {
         String m = id();
         ITEMS.set(List.of(draft(m, "th-" + m, "Bonjour,\n\nVous trouverez ci-joint le rapport.\n\nCordialement,", true)));
         scan();
@@ -278,7 +278,10 @@ class AutoReplyApiTest {
         AI.respond("/internal/approvals/" + approvalId + "/resume", 200,
                 "{\"verdict\":{\"module\":\"ENGINE\",\"decision\":\"CONFIRM\",\"score\":0.5,\"attackType\":\"none\",\"riskLevel\":\"medium\",\"reason\":\"ok\",\"correlationId\":\"c\"},"
                         + "\"result\":{\"tool\":\"reply_email\",\"status\":\"executed\",\"executed\":true,\"simulated\":false,\"output\":{\"status\":\"sent\",\"id\":\"18c2f0aa\",\"threadId\":\"th-" + m + "\"}}}");
+        // Le proprietaire de la reponse automatique (ADMIN) ne peut pas approuver sa propre demande.
         mvc.perform(post("/api/approvals/" + approvalId + "/approve").with(csrf()).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"parametersHash\":\"" + hash(approvalId) + "\"}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/approvals/" + approvalId + "/approve").with(csrf()).with(approver()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"parametersHash\":\"" + hash(approvalId) + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.executionStatus").value("EXECUTED"));
         JsonNode resumed = JSON.readTree(AI.received("/internal/approvals/" + approvalId + "/resume").get(0));
         assertThat(resumed.path("tool").asText()).isEqualTo("reply_email");
@@ -288,7 +291,7 @@ class AutoReplyApiTest {
         assertThat(sent.path("status").asText()).isEqualTo("SENT");
         assertThat(sent.path("executionDetail").asText()).contains("18c2f0aa").contains("fil d'origine");
         // Jamais deux envois ; plus aucune modification possible.
-        mvc.perform(post("/api/approvals/" + approvalId + "/approve").with(csrf()).with(admin()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/approvals/" + approvalId + "/approve").with(csrf()).with(approver()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"parametersHash\":\"" + hash(approvalId) + "\"}")).andExpect(status().isConflict());
         assertThat(AI.received("/internal/approvals/" + approvalId + "/resume")).hasSize(1);
         edit(sent, "Autre contenu", sent.path("version").asInt(), 409);

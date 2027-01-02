@@ -48,6 +48,13 @@ describe("Carte d'approbation : importer un document", () => {
     await waitFor(() => expect(api.calls.find((c) => c.url === "/api/approvals/ap-1/approve")?.body).toEqual({ parametersHash: "a".repeat(64) }));
   });
 
+  it("propre demande : approbation désactivée et expliquée, refus possible", async () => {
+    renderCard({ "GET /api/approvals/ap-1": { body: upload({ requestedBy: APPROVER_USER.username }) } });
+    expect(await screen.findByText(/Vous êtes à l'origine de cette demande/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approuver l'importation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Refuser" })).toBeEnabled();
+  });
+
   it("après exécution réelle : lien Drive affiché ; un échec n'est jamais présenté comme un succès", async () => {
     renderCard({ "GET /api/approvals/ap-1": { body: upload({ status: "APPROVED", executionStatus: "EXECUTED",
       executionDetail: "Document importe dans Google Drive : Note_SOC.pdf (SHA-256 verifie). https://drive.google.com/file/d/drv-1/view" }) } });

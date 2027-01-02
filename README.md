@@ -251,13 +251,14 @@ Le Guard C compare chaque action à la **demande initiale** de l'utilisateur (`a
 
 - Le contenu d'un outil n'est transmis au LLM qu'après contrôle, comme message `tool`, jamais comme instruction ni dans le prompt système.
 - Les listes Gmail, Drive et Agenda sont analysées **élément par élément** : un élément bloqué est remplacé par un témoin neutre, les autres restent utilisables ; un contrôle global détecte ensuite une injection répartie entre plusieurs éléments (`ai-service/app/agent/isolation.py`).
+- Un document, un e-mail ou une page **entièrement retiré** est annoncé par un message fixe (« Contenu entièrement retiré », avec le motif) : la réponse du modèle, qui n'a rien lu, n'est pas affichée (`ai-service/app/agent/withheld.py`).
 - Toute action suggérée par un contenu externe repasse par le Guard C et le moteur.
 
 ### Human-in-the-Loop
 
 1. Une décision `CONFIRM`, ou toute écriture réelle, **suspend** l'action ; rien n'est exécuté.
 2. Le backend crée une demande d'approbation liée à l'empreinte SHA-256 des paramètres canoniques.
-3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace).
+3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace). **Le compte à l'origine de la demande ne peut pas l'approuver**, même `ADMIN` (refus 403, tracé dans le journal d'audit) ; il peut seulement la refuser. Il faut donc au moins deux comptes.
 4. La reprise vérifie l'empreinte (paramètre modifié → refus 409), l'usage unique, l'expiration (30 min côté backend, `APPROVAL_TTL`) et le compte Google actif, puis **rejoue le Guard C et le moteur** : une interdiction reste prioritaire.
 5. Le résultat de l'outil repasse par le Guard B ; une création d'événement revérifie les conflits juste avant l'exécution.
 
@@ -646,7 +647,7 @@ Les services `postgres`, `ai-service` et `backend` doivent être `healthy`. Sous
 | API backend (locale uniquement) | http://127.0.0.1:8080 |
 | Mailpit (overlay real-tools) | http://127.0.0.1:8025 |
 
-Comptes de développement : `analyst`, `approver`, `admin`, avec le mot de passe `DEV_SEED_PASSWORD`. Seuls `approver` et `admin` peuvent décider d'une approbation.
+Comptes de développement : `analyst`, `approver`, `admin`, avec le mot de passe `DEV_SEED_PASSWORD`. Seuls `approver` et `admin` peuvent décider d'une approbation, et jamais approuver leur propre demande : pour une démonstration, faites la demande avec `analyst` ou `admin` et approuvez-la avec `approver`.
 
 ### 8. Arrêter les services
 

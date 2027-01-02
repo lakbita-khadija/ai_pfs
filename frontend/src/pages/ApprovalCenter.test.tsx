@@ -116,6 +116,14 @@ describe("Approval Center", () => {
     expect(await screen.findByText("Impossible de charger les données.")).toBeInTheDocument();
   });
 
+  it("le demandeur ne peut pas approuver sa propre demande, mais peut la refuser", async () => {
+    renderApp("/approvals", { ...routes([approval({ requestedBy: ADMIN_USER.username })]), ...as(ADMIN_USER) });
+    const panel = await open();
+    expect(await within(panel).findByText(/un autre compte approbateur ou administrateur doit l'approuver/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Approuver" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Rejeter" })).toBeEnabled();
+  });
+
   it("l'administrateur peut aussi décider", async () => {
     renderApp("/approvals", { ...routes(), ...as(ADMIN_USER) });
     const panel = await open();

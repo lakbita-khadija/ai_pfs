@@ -1,6 +1,6 @@
 import { CalendarCheck, Check, FileText, Loader2, MailWarning, PenLine, Reply, Send, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { approvalsStore, canApprove, decisionErrorMessage, useApprovalsVersion } from "../../approvals/approvalsStore";
+import { approvalsStore, canApprove, decisionErrorMessage, isOwnRequest, OWN_REQUEST_NOTE, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
 import { SEVERITY_LABEL, formatDateTime } from "../../format";
 import { useAsync } from "../../hooks";
@@ -107,8 +107,10 @@ export function AutoReplyCard({ card, onEdit }: Props) {
   const pending = status === "PENDING_APPROVAL";
   const decidable = pending && approver && !!approval && approval.status === "PENDING" && !busy;
 
+  const own = isOwnRequest(user, approval); // le backend refuse l'auto-approbation (403)
+
   async function approve() {
-    if (!approval || !decidable) return;
+    if (!approval || !decidable || own) return;
     setBusy("approve");
     setSending(true);
     setError("");
@@ -262,7 +264,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
             {pending && approver && (
               <>
                 <button type="button" className="ws-btn ws-btn-ghost" disabled={!decidable} onClick={() => setConfirmReject(true)}><X aria-hidden="true" size={14} /> Refuser</button>
-                <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable} onClick={() => void approve()}
+                <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable || own} onClick={() => void approve()}
                   title="Une seule approbation : la demande est la même que dans l'Approval Center">
                   <Send aria-hidden="true" size={14} /> {busy === "approve" ? "Envoi…" : "Approuver et envoyer"}
                 </button>
@@ -271,6 +273,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
           </>
         )}
       </div>
+      {pending && approver && own && <p className="ws-approval-note">{OWN_REQUEST_NOTE}</p>}
       {pending && !approver && (
         <p className="ws-approval-note">Seul un approbateur (rôle APPROVER ou ADMIN) peut approuver ou refuser cette réponse. Elle reste en attente d'ici là.</p>
       )}

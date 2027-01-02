@@ -16,6 +16,11 @@ class ApprovalSimulations {
         this.simulations = simulations;
     }
 
+    /** Compte qui a lance la simulation ; {@code null} si la demande n'en vient pas ou si le compte est inconnu. */
+    UUID createdBy(UUID simulationId) {
+        return simulationId == null ? null : simulations.findById(simulationId).map(s -> s.getCreatedBy()).orElse(null);
+    }
+
     void complete(UUID simulationId, Instant now) {
         if (simulationId == null) {
             return;

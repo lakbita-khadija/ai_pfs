@@ -7,7 +7,7 @@ import {
   Section, SelectField, TableWrap, Tabs, Timeline, useToast,
 } from "../components/ds";
 import {
-  APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, attachmentText, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, decisionErrorMessage, useApprovalsVersion,
+  APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, attachmentText, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, decisionErrorMessage, isOwnRequest, OWN_REQUEST_NOTE, useApprovalsVersion,
 } from "../approvals/approvalsStore";
 import { formatDateTime, formatRelative, shortId } from "../format";
 import { useAsync } from "../hooks";
@@ -191,6 +191,7 @@ type Decision = "approve" | "reject";
 
 function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; canDecide: boolean; onClose: () => void; onDecided: () => void }) {
   const toast = useToast();
+  const { user } = useAuth();
   const version = useApprovalsVersion();
   const { state, reload } = useAsync((signal) => approvalsService.get(id, signal), [id, version]);
   const history = useAsync((signal) => approvalsService.history(id, signal), [id, version]);
@@ -229,6 +230,7 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
   };
 
   const a = state.status === "ready" ? state.data : null;
+  const own = isOwnRequest(user, a);
   return (
     <Drawer
       label="Détail de la demande"
@@ -238,7 +240,7 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
       footer={a && a.status === "PENDING" && canDecide ? (
         <>
           <Button variant="danger" icon={Ban} onClick={() => { setError(null); setPending("reject"); }}>Rejeter</Button>
-          <Button variant="success" icon={ThumbsUp} onClick={() => { setError(null); setPending("approve"); }}>Approuver</Button>
+          <Button variant="success" icon={ThumbsUp} disabled={own} onClick={() => { setError(null); setPending("approve"); }}>Approuver</Button>
         </>
       ) : undefined}
     >
@@ -254,6 +256,7 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
                 <StatusCell a={x} />
                 <RiskBadge level={x.riskLevel} />
               </div>
+              {own && canDecide && x.status === "PENDING" && <Notice>{OWN_REQUEST_NOTE}</Notice>}
               {error && <div role="alert" className="ds-error"><TriangleAlert size={16} aria-hidden="true" /><div><strong>{error}</strong></div></div>}
               <Section title="Action exacte">
                 <DL items={[

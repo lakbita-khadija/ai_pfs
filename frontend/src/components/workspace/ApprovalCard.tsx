@@ -1,7 +1,7 @@
 import { CalendarCheck, CalendarPlus, Check, ExternalLink, FileUp, Forward, Mail, PenLine, ShieldCheck, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, UPLOAD_TOOL, approvalsStore, attachmentText, canApprove, decisionErrorMessage, driveLink, uploadSummary, useApprovalsVersion } from "../../approvals/approvalsStore";
+import { APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, TOOL_ACTION_LABEL, TOOL_APP, UPLOAD_TOOL, approvalsStore, attachmentText, canApprove, decisionErrorMessage, driveLink, isOwnRequest, OWN_REQUEST_NOTE, uploadSummary, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
 import { SEVERITY_LABEL, formatDateTime } from "../../format";
 import { useAsync } from "../../hooks";
@@ -135,6 +135,7 @@ export function ApprovalCard({ action }: { action: PendingAction }) {
 }
 
 function Decide({ approval, onRevised }: { approval: Approval; onRevised?: () => void }) {
+  const own = isOwnRequest(useOptionalUser(), approval); // le backend refuse l'auto-approbation (403) : on l'annonce avant le clic
   const [pending, setPending] = useState<"approve" | "reject" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +176,8 @@ function Decide({ approval, onRevised }: { approval: Approval; onRevised?: () =>
   return (
     <div className="ws-approval-actions">
       {error && <p role="alert" className="ws-approval-error">{error}</p>}
-      {saved ? <p role="status">Modification enregistrée et réanalysée. Vérifiez le nouveau contenu ci-dessus avant de l’approuver.</p> : editing ? (
+      {own && <p className="ws-approval-note" style={{ width: "100%" }}>{OWN_REQUEST_NOTE}</p>}
+      {saved ? <p role="status">Modification enregistrée et réanalysée. Vérifiez le nouveau contenu ci-dessus avant {own ? "de la faire approuver" : "de l’approuver"}.</p> : editing ? (
         <div className="ws-approval-confirm" style={{ width: "100%" }}>
           <label>Objet<input style={{ width: "100%" }} value={subject} maxLength={200} disabled={busy} onChange={e => setSubject(e.target.value)} /></label>
           <label>Contenu<textarea style={{ width: "100%", minHeight: 220 }} value={body} maxLength={20000} disabled={busy} onChange={e => setBody(e.target.value)} /></label>
@@ -185,7 +187,7 @@ function Decide({ approval, onRevised }: { approval: Approval; onRevised?: () =>
       ) : !pending ? (
         <>
           {editable && <button type="button" className="ws-btn ws-btn-ghost" onClick={() => setEditing(true)}><PenLine size={15} /> Modifier</button>}
-          <button type="button" className="ws-btn ws-btn-primary" onClick={() => setPending("approve")}><Check aria-hidden="true" size={15} /> {upload ? "Approuver l'importation" : ["send_email", "reply_email", "reply_all_email", "forward_email"].includes(approval.toolName) ? "Approuver et envoyer" : "Approuver"}</button>
+          <button type="button" className="ws-btn ws-btn-primary" disabled={own} onClick={() => setPending("approve")}><Check aria-hidden="true" size={15} /> {upload ? "Approuver l'importation" : ["send_email", "reply_email", "reply_all_email", "forward_email"].includes(approval.toolName) ? "Approuver et envoyer" : "Approuver"}</button>
           <button type="button" className="ws-btn ws-btn-ghost" onClick={() => setPending("reject")}><X aria-hidden="true" size={15} /> Refuser</button>
         </>
       ) : (

@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Decision humaine sur une action CONFIRM (AS-S3-013, F08). Une action n'est reprise que si : la demande existe, elle
  * est encore en attente et non expiree, l'empreinte lue par l'approbateur est celle enregistree, les parametres
  * conserves correspondent encore a cette empreinte, et UNE SEULE decision a reussi (prise en charge atomique).
+ * Separation des roles : le demandeur d'une action ne peut pas l'approuver, meme ADMIN (il peut la refuser).
  * Aucun appel de reprise n'est fait pour un refus. Jamais de parametres ni de secret dans les journaux.
  */
 @Service
@@ -185,6 +186,13 @@ public class ApprovalDecisionService {
         return reads.find(id).orElseThrow(ApprovalController::notFound);
     }
 
+    static final String SELF_APPROVAL = "Vous etes a l'origine de cette demande : un autre compte APPROVER ou ADMIN doit l'approuver.";
+
+    /** Demandeur : compte du Workspace (ou proprietaire de la reponse automatique), sinon compte qui a lance la simulation. */
+    private boolean isRequester(Approval approval, UUID account) {
+        return account.equals(approval.getRequestedBy()) || account.equals(simulations.createdBy(approval.getSimulationId()));
+    }
+
     private ApprovalView decide(UUID id, boolean approve, String parametersHash, String comment, String username) {
         UUID approver = users.findByUsername(username).map(u -> u.getId())
                 .orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
@@ -204,6 +212,10 @@ public class ApprovalDecisionService {
         }
         Map<String, Object> arguments = null;
         if (approve) {
+            if (isRequester(approval, approver)) {
+                trace(username, "APPROVAL_APPROVED", "DENIED", id, "reason", "Auto-approbation refusee");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, SELF_APPROVAL);
+            }
             arguments = verifiedArguments(approval);
         }
 

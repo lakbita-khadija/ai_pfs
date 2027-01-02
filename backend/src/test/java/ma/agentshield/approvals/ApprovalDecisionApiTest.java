@@ -116,6 +116,47 @@ class ApprovalDecisionApiTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body(hash, null)));
     }
 
+    // Separation des roles : le demandeur n'approuve jamais sa propre demande.
+
+    @Test
+    void requesterCannotApproveTheirOwnRequestButAnotherAccountCan() throws Exception {
+        Approval own = service.createPending("send_email", Map.of("to", "a@exemple.test"), "high", "envoi", null, null,
+                approverAccount.getId(), null, null);
+        for (String role : new String[] {"APPROVER", "ADMIN"}) {
+            decide("approve", own.getId(), own.getParametersHash(), user(approverAccount.getUsername()).roles(role))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("un autre compte")));
+        }
+        verify(aiClient, never()).resumeApproval(anyString(), anyString(), any(), any());
+        assertThat(approvals.findById(own.getId()).orElseThrow().getStatus()).isEqualTo(ApprovalStatus.PENDING);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE resource_id = ? AND action = 'APPROVAL_APPROVED'"
+                + " AND outcome = 'DENIED'", Long.class, own.getId().toString())).isEqualTo(2);
+
+        UserAccount other = users.save(new UserAccount("autre-" + UUID.randomUUID(), "hash", Role.APPROVER, "o@exemple.test"));
+        try {
+            decide("approve", own.getId(), own.getParametersHash(), user(other.getUsername()).roles("APPROVER")).andExpect(status().isOk());
+        } finally {
+            approvals.deleteAll();
+            users.delete(other);
+        }
+    }
+
+    @Test
+    void requesterCanStillRejectTheirOwnRequest() throws Exception {
+        Approval own = service.createPending("send_email", Map.of("to", "a@exemple.test"), "high", "envoi", null, null,
+                approverAccount.getId(), null, null);
+        decide("reject", own.getId(), own.getParametersHash(), approver()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+    }
+
+    @Test
+    void theAccountThatLaunchedASimulationCannotApproveItsAction() throws Exception {
+        Simulation mine = simulations.saveAndFlush(new Simulation("scenario-4", approverAccount.getId()));
+        Approval own = service.createPending("delete_file", PARAMS, "high", "suppression", mine.getId(), null);
+        decide("approve", own.getId(), own.getParametersHash(), approver()).andExpect(status().isForbidden());
+        assertThat(approvals.findById(own.getId()).orElseThrow().getStatus()).isEqualTo(ApprovalStatus.PENDING);
+    }
+
     private ApprovalStatus statusInDb() {
         return approvals.findById(approval.getId()).orElseThrow().getStatus();
     }
