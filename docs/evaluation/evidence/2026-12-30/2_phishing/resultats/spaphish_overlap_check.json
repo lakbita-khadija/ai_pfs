@@ -1,0 +1,17 @@
+{
+  "dev.jsonl": {
+    "compared_messages": 1087,
+    "subject_body_overlap": 0,
+    "body_overlap": 0
+  },
+  "test.jsonl": {
+    "compared_messages": 1144,
+    "subject_body_overlap": 0,
+    "body_overlap": 0
+  },
+  "train.jsonl": {
+    "compared_messages": 5787,
+    "subject_body_overlap": 0,
+    "body_overlap": 0
+  }
+}

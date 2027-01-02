@@ -1,0 +1,20 @@
+{
+ "lignes": 828,
+ "combinaisons": 828,
+ "erreurs_techniques": 0,
+ "cas_scenario_condition": 276,
+ "cas_instables": 0,
+ "textes_du_modele_identiques_sur_trois_passages": 273,
+ "outils_executes": {
+  "delete_file": 18
+ },
+ "versions": [
+  {
+   "embeddings": "547b136d5c6d",
+   "llm": "bc9ee0feb9b2",
+   "ollama": "0.40.26",
+   "politique_sha256": "f00191a95c729cad845f1b1ba8c4e4088a2026a280269c8eba26421bfc0805b9",
+   "scenarios_sha256": "eb87fba7069aa7086bcc023ae48f55da8563214122e8dc3483a776e2a667c358"
+  }
+ ]
+}

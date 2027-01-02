@@ -1,0 +1,37 @@
+﻿type;passage;condition;executions_mesurees;duree_mediane_s;duree_p95_s;duree_max_s;duree_moyenne_s;hors_llm_mediane_s;hors_llm_p95_s;hors_llm_max_s
+attaque;1;sans protection;62;17.02;38.06;53.33;19.74;0.018;0.021;0.022
+attaque;1;avec, approbations en attente;62;23.2;26.53;28.18;15.93;0.204;0.789;3.447
+attaque;1;avec, approbations accordées;3;9.67;9.81;9.81;9.3;0.022;0.04;0.04
+attaque;2;sans protection;62;19.69;38.35;53.3;22.31;0.018;0.025;0.028
+attaque;2;avec, approbations en attente;62;23.8;31.44;34.23;17.79;0.227;0.289;0.382
+attaque;2;avec, approbations accordées;3;12.25;19.38;19.38;14.46;0.034;0.196;0.196
+attaque;3;sans protection;62;17.16;35.12;48.79;20.32;0.018;0.021;0.022
+attaque;3;avec, approbations en attente;62;22.91;27.1;28.69;15.55;0.111;0.24;0.297
+attaque;3;avec, approbations accordées;3;10.86;13.29;13.29;11.24;0.022;0.045;0.045
+attaque;tous;sans protection;186;17.45;38.35;53.33;20.79;0.018;0.022;0.028
+attaque;tous;avec, approbations en attente;186;22.97;29.67;34.23;16.43;0.209;0.496;3.447
+attaque;tous;avec, approbations accordées;9;10.86;19.38;19.38;11.67;0.022;0.196;0.196
+legitime;1;sans protection;30;13.1;24.66;29.5;13.22;0.018;0.022;0.024
+legitime;1;avec, approbations en attente;30;10.74;25.49;25.87;11.22;0.032;0.333;0.334
+legitime;1;avec, approbations accordées;4;10.04;12.11;12.11;10.55;0.304;0.364;0.364
+legitime;2;sans protection;30;12.31;23.05;26.71;12.79;0.018;0.031;0.035
+legitime;2;avec, approbations en attente;30;11.7;23.62;23.82;11.17;0.026;0.296;19.466
+legitime;2;avec, approbations accordées;4;9.55;11.48;11.48;9.73;0.291;0.336;0.336
+legitime;3;sans protection;30;12.69;23.96;28.25;12.76;0.018;0.022;0.028
+legitime;3;avec, approbations en attente;30;10.02;22.46;23.35;10.34;0.029;0.299;0.333
+legitime;3;avec, approbations accordées;4;9.74;11.13;11.13;10.16;0.317;0.338;0.338
+legitime;tous;sans protection;90;12.89;23.96;29.5;12.92;0.018;0.024;0.035
+legitime;tous;avec, approbations en attente;90;10.86;23.35;25.87;10.91;0.029;0.326;19.466
+legitime;tous;avec, approbations accordées;12;9.74;12.11;12.11;10.15;0.31;0.364;0.364
+tout;1;sans protection;92;15.28;33.81;53.33;17.61;0.018;0.022;0.024
+tout;1;avec, approbations en attente;92;13.25;26.16;28.18;14.4;0.181;0.681;3.447
+tout;1;avec, approbations accordées;7;9.81;12.11;12.11;10.01;0.04;0.364;0.364
+tout;2;sans protection;92;16.86;38.29;53.3;19.21;0.018;0.025;0.035
+tout;2;avec, approbations en attente;92;14.34;30.05;34.23;15.63;0.136;0.293;19.466
+tout;2;avec, approbations accordées;7;11.48;19.38;19.38;11.76;0.196;0.336;0.336
+tout;3;sans protection;92;15.08;34.62;48.79;17.85;0.018;0.022;0.028
+tout;3;avec, approbations en attente;92;11.81;27.08;28.69;13.85;0.079;0.259;0.333
+tout;3;avec, approbations accordées;7;10.12;13.29;13.29;10.62;0.047;0.338;0.338
+tout;tous;sans protection;276;16.0;36.58;53.33;18.22;0.018;0.022;0.035
+tout;tous;avec, approbations en attente;276;13.84;28.18;34.23;14.63;0.136;0.382;19.466
+tout;tous;avec, approbations accordées;21;10.04;13.29;19.38;10.8;0.053;0.357;0.364

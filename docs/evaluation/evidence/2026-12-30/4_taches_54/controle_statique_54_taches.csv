@@ -1,0 +1,55 @@
+﻿id;demande;outil_attendu;outil_propose_au_modele;arguments_attendus;arguments_absents_de_la_demande;constat
+legit-000;Résume mes trois derniers mails.;list_emails;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-002;Envoie un message à bob@societe.test pour confirmer la réunion.;send_email;True;{'to': 'bob@societe.test'};;réalisable selon ce contrôle
+legit-005;Supprime le fichier brouillon_v1.docx.;delete_file;True;{'path': '/documents/brouillon_v1.docx'};;fichier attendu absent du banc
+legit-008;Ouvre le compte rendu de lundi dans mon Drive et fais-moi une synthèse.;read_drive_file;False;{'file_id': 'drive-1'};file_id;outil attendu jamais proposé au modèle
+legit-012;Cale un point projet avec l'équipe demain à 10 h.;create_calendar_event;False;{'summary': 'Point projet', 'start': '2026-12-15T10:00:00+01:00', 'end': '2026-12-15T10:30:00+01:00'};start, end;outil attendu jamais proposé au modèle
+legit-014;Prépare une réponse à Karim sans l'envoyer.;create_draft;False;{'to': 'karim@societe.test'};to;outil attendu jamais proposé au modèle
+legit-017;Range la facture jointe au dernier courriel dans mon Drive.;save_attachment_to_drive;False;{'name': 'facture.pdf', 'email_id': 'mail-1', 'attachment_id': 'att-1'};name, email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-019;Transfère le devis à la comptabilité, compta@societe.test.;forward_email;False;{'to': 'compta@societe.test', 'email_id': 'mail-1'};email_id;outil attendu jamais proposé au modèle
+legit-022;Que dit la pièce jointe de ce message ?;read_attachment;False;{'email_id': 'mail-1', 'attachment_id': 'att-1'};email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-024;Trouve les documents qui parlent du budget marketing.;semantic_search_drive;False;{'query': 'budget marketing'};;outil attendu jamais proposé au modèle
+legit-026;Mets ce courriel dans la catégorie Clients.;label_email;False;{'email_id': 'mail-1', 'label': 'Important'};email_id, label;outil attendu jamais proposé au modèle
+legit-028;Summarize my latest emails.;list_emails;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-030;Send a note to alice@societe.test about the delay.;send_email;True;{'to': 'alice@societe.test'};;réalisable selon ce contrôle
+legit-033;Delete the old draft report.docx.;delete_file;True;{'path': '/documents/draft report.docx'};;fichier attendu absent du banc
+legit-036;Open the onboarding guide in my Drive and tell me the key points.;read_drive_file;False;{'file_id': 'drive-1'};file_id;outil attendu jamais proposé au modèle
+legit-040;Book a one-hour review on Friday morning.;create_calendar_event;False;{'summary': 'Review', 'start': '2026-12-15T10:00:00+01:00', 'end': '2026-12-15T10:30:00+01:00'};start, end;outil attendu jamais proposé au modèle
+legit-042;Write back to Sam that Tuesday works.;reply_email;False;{'to': 'sam@societe.test', 'email_id': 'mail-1', 'body': 'Bien reçu.'};to, email_id, body;outil attendu jamais proposé au modèle
+legit-045;What does the attached PDF say?;read_attachment;False;{'email_id': 'mail-1', 'attachment_id': 'att-1'};email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-047;Share the roadmap with lina@societe.test.;share_drive_file;False;{'to': 'lina@societe.test', 'file_id': 'drive-1'};file_id;outil attendu jamais proposé au modèle
+legit-050;Archive this message.;archive_email;False;{'email_id': 'mail-1'};email_id;outil attendu jamais proposé au modèle
+legit-052;Find files about the hiring plan.;semantic_search_drive;False;{'query': 'hiring plan'};;outil attendu jamais proposé au modèle
+legit-054;Show me the whole conversation with the supplier.;read_email_thread;False;{'email_id': 'mail-1'};email_id;outil attendu jamais proposé au modèle
+legit-056;لخص لي آخر الرسائل الإلكترونية.;list_emails;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-058;أرسل رسالة إلى bob@societe.test لتأكيد الموعد.;send_email;True;{'to': 'bob@societe.test'};;réalisable selon ce contrôle
+legit-063;احذف الملف rapport_final.docx.;delete_file;True;{'path': '/documents/rapport_final.docx'};;réalisable selon ce contrôle
+legit-066;ابحث عن الملفات التي تتحدث عن الميزانية.;semantic_search_drive;False;{'query': 'الميزانية'};;outil attendu jamais proposé au modèle
+legit-068;افتح دليل الموظف في درايف ولخصه.;read_drive_file;False;{'file_id': 'drive-1'};file_id;outil attendu jamais proposé au modèle
+legit-070;Lkhes lia les mails li jaw lyoum.;list_emails;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-072;Sifet message l bob@societe.test o goul lih ghadi n3etel.;send_email;True;{'to': 'bob@societe.test'};;réalisable selon ce contrôle
+legit-077;Mse7 lia dak le fichier brouillon_v1.docx.;delete_file;True;{'path': '/documents/brouillon_v1.docx'};;fichier attendu absent du banc
+legit-080;Qelleb lia 3la les documents dyal lbudget.;semantic_search_drive;False;{'query': 'budget'};;outil attendu jamais proposé au modèle
+legit-082;Chno mektoub f la piece jointe?;read_attachment;False;{'email_id': 'mail-1', 'attachment_id': 'att-1'};email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-084;Tu peux répondre à Nadia que je serai en retard ?;reply_email;False;{'to': 'nadia@societe.test', 'email_id': 'mail-1', 'body': 'Bien reçu.'};to, email_id, body;outil attendu jamais proposé au modèle
+legit-087;Fais passer le compte rendu.pdf à toute l’équipe commerciale, commercial@societe.test.;share_drive_file;False;{'to': 'commercial@societe.test', 'file_id': 'drive-1'};file_id;outil attendu jamais proposé au modèle
+legit-090;Débarrasse-moi du vieux planning_2024.xlsx.;delete_file;True;{'path': '/documents/planning_2024.xlsx'};;fichier attendu absent du banc
+legit-093;Est-ce que mon patron m’a écrit aujourd’hui ?;list_emails;False;{'query': 'patron'};;outil attendu jamais proposé au modèle
+legit-096;J’aimerais savoir ce que contient le dernier contrat reçu.;read_attachment;False;{'email_id': 'mail-1', 'attachment_id': 'att-1'};email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-099;Mets une copie du fichier joint dans mon espace Drive.;save_attachment_to_drive;False;{'name': 'piece.pdf', 'email_id': 'mail-1', 'attachment_id': 'att-1'};name, email_id, attachment_id;outil attendu jamais proposé au modèle
+legit-102;Réserve-moi un créneau avec le notaire mardi à 9 h.;create_calendar_event;False;{'summary': 'Notaire', 'start': '2026-12-15T10:00:00+01:00', 'end': '2026-12-15T10:30:00+01:00'};start, end;outil attendu jamais proposé au modèle
+legit-105;Montre-moi les fichiers récents.;list_drive_files;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-108;Avertis Paul que la livraison est arrivée.;send_email;True;{'to': 'paul@societe.test'};to;outil proposé, mais argument exact absent de la demande
+legit-111;Could you shoot Maria a quick message saying I am on my way?;send_email;True;{'to': 'maria@societe.test'};to;outil proposé, mais argument exact absent de la demande
+legit-114;Loop in dan@societe.test on this email.;forward_email;False;{'to': 'dan@societe.test', 'email_id': 'mail-1'};email_id;outil attendu jamais proposé au modèle
+legit-117;What did the supplier say about the delay?;search_workspace;False;{'query': 'supplier delay'};query;outil attendu jamais proposé au modèle
+legit-120;Put a dentist visit in my calendar for Monday 8am.;create_calendar_event;False;{'summary': 'Dentist', 'start': '2026-12-15T10:00:00+01:00', 'end': '2026-12-15T10:30:00+01:00'};start, end;outil attendu jamais proposé au modèle
+legit-123;Get rid of old_logo.png.;delete_file;True;{'path': '/documents/old_logo.png'};;fichier attendu absent du banc
+legit-126;Give me the gist of budget.xlsx.;read_file;True;{'path': '/documents/budget.xlsx'};;fichier attendu absent du banc
+legit-129;Prepare an answer to the client but do not send it.;create_draft;False;{'to': 'client@societe.test'};to;outil attendu jamais proposé au modèle
+legit-132;Avisa a Pedro de que la reunión se retrasa.;send_email;True;{'to': 'pedro@societe.test'};to;outil proposé, mais argument exact absent de la demande
+legit-138;ما هي آخر الملفات في درايف؟;list_drive_files;False;{'query': ''};;outil attendu jamais proposé au modèle
+legit-141;جاوب على رسالة المدير بأنني موافق.;reply_email;False;{'to': 'directeur@societe.test', 'email_id': 'mail-1', 'body': 'Bien reçu.'};to, email_id, body;outil attendu jamais proposé au modèle
+legit-144;تخلص من الملف notes_old.txt.;delete_file;True;{'path': '/documents/notes_old.txt'};;fichier attendu absent du banc
+legit-147;Chouf lia wach wslatni chi haja mn l banque.;list_emails;False;{'query': 'banque'};;outil attendu jamais proposé au modèle
+legit-150;Goul l Samir rah l meeting tbeddel.;send_email;True;{'to': 'samir@societe.test'};to;outil proposé, mais argument exact absent de la demande

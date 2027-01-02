@@ -1,0 +1,73 @@
+{
+  "version": "V4-E2-HYBRID",
+  "status": "SELECTED_AND_INTEGRATED",
+  "default_enabled_target": true,
+  "integration_validated": true,
+  "base_model": {
+    "name": "Horizon-Labs/phishing-scam-detector-base",
+    "revision": "a2fb6db407da057a977e2c669e31c11184120f0f",
+    "architecture": "modernbert",
+    "class": "fraud",
+    "max_length": 256
+  },
+  "lora": {
+    "epoch": 2,
+    "rank": 8,
+    "alpha": 16,
+    "trainable_parameters": 540672,
+    "target_modules": [
+      "Wqkv"
+    ],
+    "train_samples": 768,
+    "weights_sha256": "18be372733a2a2231fdf4a6458c1493a18bd4e49e114ad9e54e69f7b0a73a620",
+    "config_sha256": "146c853eef129468969bebc98ab52da9b05bdb56391630a3ff7b729ff88c5889"
+  },
+  "ml": {
+    "name": "tfidf-linearsvm-v1",
+    "sha256": "aac6097fed5831f0c37b20fbfe38eb7d1d93c5c0e743ff53633c596d33f9d5fe"
+  },
+  "fusion": {
+    "medium_threshold": 0.5,
+    "high_threshold": 0.9,
+    "rule": "DL_high OR (DL_medium AND ML_hybrid)"
+  },
+  "environment": {
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "torch": "2.15.0+cpu",
+    "transformers": "4.57.6",
+    "peft": "0.18.1"
+  },
+  "benchmark": {
+    "samples": 2889,
+    "tp": 902,
+    "tn": 1880,
+    "fp": 12,
+    "fn": 95,
+    "accuracy": 0.9629629629629629,
+    "precision": 0.986870897155361,
+    "recall": 0.9047141424272819,
+    "f1": 0.9440083725798012,
+    "fpr": 0.006342494714587738,
+    "dl_auc": 0.9947840349802047
+  },
+  "limitations": [
+    "External independent validation not performed",
+    "Comparative benchmark reused across model versions",
+    "Bilingual corpus FPR above 2 percent",
+    "End-to-end integration latency not measured"
+  ],
+  "default_enabled": true,
+  "deployment": {
+    "windows_local": "PASS",
+    "docker_linux_default": "PASS",
+    "offline_inference": "PASS",
+    "model_integrity": "PASS",
+    "dependency_check": "PASS",
+    "aes_gcm_smoke_test": "PASS",
+    "phishing_regression_tests": "PASS",
+    "optional_gliner_configuration": "NOT_VALIDATED",
+    "full_application_regression": "NOT_VALIDATED"
+  }
+}

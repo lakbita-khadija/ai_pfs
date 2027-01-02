@@ -1,0 +1,40 @@
+{
+  "dataset": "SpaPhish",
+  "model": "V4-E2-HYBRID",
+  "samples": 1395,
+  "TP": 625,
+  "TN": 571,
+  "FP": 93,
+  "FN": 106,
+  "accuracy": 85.73,
+  "precision": 87.05,
+  "recall": 85.5,
+  "f1": 86.27,
+  "fpr": 14.01,
+  "fnr": 14.5,
+  "accuracy_ci95": [
+    83.8,
+    87.47
+  ],
+  "precision_ci95": [
+    84.39,
+    89.31
+  ],
+  "recall_ci95": [
+    82.76,
+    87.87
+  ],
+  "fpr_ci95": [
+    11.57,
+    16.85
+  ],
+  "latency_mean_ms": 207.1,
+  "latency_median_ms": 208.38,
+  "latency_p95_ms": 330.21,
+  "duration_seconds": 288.95,
+  "ml_threshold": 0.6039,
+  "phishing_label": "1",
+  "text_duplicates": 0,
+  "csv_sha256": "656b2245d58da72d640680e5c2a168673a130b38607f2a427c773bbb167e995e",
+  "cross_dataset_overlap_verified": false
+}
