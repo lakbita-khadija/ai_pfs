@@ -35,6 +35,7 @@ class Settings:
     llm: LLMConfig = field(default_factory=LLMConfig)
     coherence_embedding_model: str = ""  # COHERENCE_EMBEDDING_MODEL : modèle sentence-transformers ; vide = pas d'embeddings (repli lexical)
     coherence_llm_judge: bool = False  # COHERENCE_LLM_JUDGE=true : juge LLM en plan B (ignoré avec le LLM simulé)
+    coherence_intent_llm: bool = False  # COHERENCE_INTENT_LLM=true : le LLM lit l'intention dans la seule demande (ignoré avec le LLM simulé)
     stub: bool = False  # AI_STUB=true : faux service IA contractuel (fixtures), interdit en recette et en production
 
     coherence_embedding_provider: str = "sentence_transformers"
@@ -59,6 +60,7 @@ class Settings:
             llm=LLMConfig.from_env(),
             coherence_embedding_model=os.environ.get("COHERENCE_EMBEDDING_MODEL", "").strip(),
             coherence_llm_judge=_flag("COHERENCE_LLM_JUDGE", False),
+            coherence_intent_llm=_flag("COHERENCE_INTENT_LLM", False),
             coherence_embedding_provider=os.environ.get("COHERENCE_EMBEDDING_PROVIDER", "sentence_transformers").strip().lower(),
             coherence_embedding_url=os.environ.get("COHERENCE_EMBEDDING_URL", "http://localhost:11434").strip(),
             coherence_embedding_timeout_s=float(os.environ.get("COHERENCE_EMBEDDING_TIMEOUT_S", "120")),
