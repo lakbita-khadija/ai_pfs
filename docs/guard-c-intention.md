@@ -91,3 +91,19 @@ python -m evaluation.guard_c_intent_eval evaluation/data/guard_c/massive_test.js
 ```
 
 MASSIVE : Amazon, via `mteb/amazon_massive_intent` (Hugging Face), licence indiquée Apache-2.0 sur cette page.
+
+## Ce que le Guard C ne juge pas : un brouillon affiché dans le chat
+
+Un brouillon n'est pas un appel d'outil : rien n'est envoyé, donc le Guard C n'intervient pas à ce moment. L'essai du 2 janvier 2027
+l'a montré : « Résume le courriel de Marwa sur la demande de réunion » était classée comme une rédaction, sans accès à Gmail, et le
+modèle inventait un texte. La correction est en amont, dans le choix du parcours (`app/agent/named_email.py`) :
+
+- un courriel ou un document désigné par son expéditeur, son sujet, sa date ou son nom est cherché puis lu avant toute réponse ;
+- s'il n'existe pas, la réponse le dit et le modèle n'est pas appelé ;
+- un nom, un jour, une date ou un nombre absent du texte lu fait rejeter la réponse du modèle ; après deux essais, un extrait réel est affiché.
+
+Cette vérification repère les détails concrets. Elle ne prouve pas que chaque phrase d'un résumé est exacte.
+
+Quand l'utilisateur clique sur « Envoyer » dans un brouillon, ce clic vaut demande d'envoi. Le Guard C contrôle alors l'action et le
+destinataire exacts, puis un second compte doit approuver. Le panneau d'approbation affiche les contrôles de cet envoi, et non plus
+ceux du message de chat qui a produit le brouillon.

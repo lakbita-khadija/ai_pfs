@@ -24,9 +24,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .email_query import ALL, READ, UNREAD, EmailFilter, parse_filter
+from .named_email import NamedEmail, named_document
+from .named_email import parse as parse_named_email
 
 READ_TOOLS = frozenset({
     "list_emails", "read_email", "search_workspace", "read_attachment", "list_drive_files", "read_drive_file", "list_calendar_events",
@@ -182,6 +184,10 @@ class Intent:
     # Importer une pièce jointe du Workspace dans Drive (« enregistre le PDF joint dans mon Drive ») : parcours déterministe dédié,
     # jamais un résumé ni un bloc de rédaction (agent/attachment_upload.py).
     attachment_upload: bool = False
+    # Courriel ou document EXISTANT désigné par son expéditeur, son sujet ou son nom (« résume le courriel de Marwa ») : il est cherché
+    # puis lu avant toute réponse, jamais rédigé de mémoire (agent/named_email.py).
+    named_email: NamedEmail | None = None
+    named_document: str | None = None
 
     def allowed_tools(self, all_tools: frozenset[str] | set[str]) -> frozenset[str] | None:
         """Outils proposés au modèle ; ``None`` : aucun filtrage (comportement historique)."""
@@ -315,6 +321,18 @@ def classify(text: str) -> Intent:
         return Intent("read", **common)
     if _is_action(t) and not (calendar and not email and not drive and re.match(r"^(?:affiche|liste|montre|consulte|verifie|show|list|check)\b", t) and not re.search(r"\b(?:ajoute|cree|supprime|annule|deplace|modifie|envoie|invite)\b", t)):
         return Intent("action", **common)
+    target = parse_named_email(text)
+    if target is not None:
+        common |= dict(workspace=True, email=True, drive=False, calendar=False, plural=target.plural, read_state=target.filter.read_state)
+        common["email_filter"] = replace(target.filter, sender=target.sender, terms=tuple(target.topic_words[:5]))
+        if target.plural:  # « résume les courriels de Marwa » : parcours de synthèse existant, avec le filtre de la demande
+            return Intent("compose" if target.kind == "reply" else "read", **common)
+        # Répondre à un courriel précis : il est lu d'abord, puis la réponse est rédigée à partir de son contenu réel.
+        return Intent("compose" if target.kind == "reply" else "read", named_email=target, **common)
+    document = named_document(text) if not (workspace and (email or calendar)) and not common["latest_document"] else None
+    if document is not None:
+        common |= dict(workspace=True, drive=True, email=False, calendar=False)
+        return Intent("read", named_document=document, **common)
     compose = bool(COMPOSE.search(t)) or bool(target and re.search(r"\b(?:tradui|translat)", t))
     if compose:
         # « Résume mes 3 derniers e-mails » est une LECTURE (le résultat est affiché dans le chat), pas une rédaction.

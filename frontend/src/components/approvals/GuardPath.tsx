@@ -54,7 +54,7 @@ const who = (a: Approval, verb: string) => `${verb}${a.decidedBy ? ` par ${a.dec
 /** Parcours vertical des contrôles, puis décision humaine. Un lien plein relie deux étapes réellement exécutées ; un lien pointillé, sinon. */
 export function GuardPath({ approval }: { approval: Approval }) {
   const decisions = approval.guardDecisions ?? approval.guardAlerts ?? null;
-  const steps = guardPath(decisions);
+  const steps = guardPath(decisions, true);
   const human = HUMAN[approval.status] ?? HUMAN.PENDING;
   return (
     <>

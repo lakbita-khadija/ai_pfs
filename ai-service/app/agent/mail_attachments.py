@@ -66,7 +66,8 @@ def drafting_email(message: str) -> bool:
     """La demande porte sur la rédaction d'un e-mail (même si elle commence par « Recherche … dans Drive »)."""
     t = fold(message)
     from .incoming_pdf import requested_count
-    if requested_count(message) is not None:
+    from .named_email import reads_attachment
+    if requested_count(message) is not None or reads_attachment(message):
         return False
     return bool(_DRAFT_EMAIL.search(t) or (wants_attachment(message) and re.search(r"\b(?:e-?mails?|mails?|courriels?|brouillon)\b", t)) or re.search(
         rf"\b(?:envoie|envoyer|transmets|transmettre|send)\b[^.?!\n]{{0,80}}\b(?:{_NOUNS})\b", t))

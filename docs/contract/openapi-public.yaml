@@ -1368,6 +1368,7 @@ components:
           type: [array, "null"]
           description: Toutes les decisions des Guards et du moteur pour cette demande, ALLOW compris.
           items: { $ref: "#/components/schemas/GuardDecision" }
+        fromDraft: { type: [boolean, "null"], description: "Vrai si l'envoi vient du bouton Envoyer d'un brouillon ; initialRequest est alors la demande qui a produit ce brouillon." }
 
     GuardDecision:
       type: object

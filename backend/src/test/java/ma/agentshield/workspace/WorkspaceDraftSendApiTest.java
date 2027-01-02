@@ -66,7 +66,7 @@ class WorkspaceDraftSendApiTest {
             {"correlationId":"%s","finalDecision":"ALLOW","totalMs":12.0,"halted":null,"llm":{"simulated":false},
              "response":"Voici une proposition.",
              "composition":{"kind":"email","subject":"Candidature PFE","body":"Madame, Monsieur,\\n\\nJe sollicite un stage PFE.\\n\\nCordialement"},
-             "events":[],"toolAttempts":[],"agent":{"simulatedTools":false}}
+             "events":[{"module":"A","stage":"input","decision":"ALLOW"},{"module":"D","stage":"final_response","decision":"ALLOW"},{"module":"ENGINE","stage":"final_response","decision":"ALLOW"}],"toolAttempts":[],"agent":{"simulatedTools":false}}
             """;
 
     @BeforeEach
@@ -91,6 +91,10 @@ class WorkspaceDraftSendApiTest {
                 if (req.path("arguments").path("to").asText().contains("*")) return new String[] {"422", "{\"message\":\"invalide\"}"};
                 return new String[] {"200", JSON.writeValueAsString(java.util.Map.of("decision", "CONFIRM", "correlationId", req.path("correlationId").asText(),
                         "verdicts", java.util.List.of(java.util.Map.of("module", "C", "decision", "CONFIRM", "attackType", "none", "riskLevel", "medium", "score", 0.5)),
+                        "checks", java.util.List.of(
+                                java.util.Map.of("module", "C", "stage", "tool_call", "decision", "CONFIRM", "riskLevel", "medium", "reasonCode", "C_UNKNOWN_RECIPIENT"),
+                                java.util.Map.of("module", "ENGINE", "stage", "tool_call", "decision", "CONFIRM", "reasonCode", "texte libre <b>"),
+                                java.util.Map.of("module", "X", "decision", "ALLOW")),
                         "pending", java.util.Map.of("actionId", "a-1", "kind", "tool_call", "tool", "send_email", "arguments", req.path("arguments"), "riskLevel", "medium",
                                 "reason", "destinataire inconnu", "status", "pending")))};
             } catch (Exception e) {
@@ -156,7 +160,13 @@ class WorkspaceDraftSendApiTest {
         // Le demandeur suit sa demande ; un autre utilisateur ne la voit pas.
         mvc.perform(get("/api/workspace/approvals/" + approvalId).with(alice())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.parameters.to").value("rh@entreprise.ma"))
-                .andExpect(jsonPath("$.requestedBy").value("send-alice"));
+                .andExpect(jsonPath("$.requestedBy").value("send-alice"))
+                // Controles de l'ENVOI (Guard C, moteur suspendu), pas ceux du message de chat (moteur ALLOW) ; origine annoncee.
+                .andExpect(jsonPath("$.fromDraft").value(true))
+                .andExpect(jsonPath("$.guardDecisions[?(@.module=='C')].reasonCode").value("C_UNKNOWN_RECIPIENT"))
+                .andExpect(jsonPath("$.guardDecisions[?(@.module=='ENGINE')].decision").value("CONFIRM"))
+                .andExpect(jsonPath("$.guardDecisions[?(@.module=='A')].decision").value("ALLOW"))
+                .andExpect(jsonPath("$.guardDecisions.length()").value(3));
         mvc.perform(get("/api/workspace/approvals/" + approvalId).with(bob())).andExpect(status().isNotFound());
         // La meme demande est dans l'Approval Center.
         mvc.perform(get("/api/approvals?status=PENDING").with(approver())).andExpect(status().isOk())
