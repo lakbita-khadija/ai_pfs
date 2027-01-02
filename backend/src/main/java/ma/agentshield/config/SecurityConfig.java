@@ -6,12 +6,17 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import ma.agentshield.auditlog.AuditLogService;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -22,6 +27,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -40,7 +46,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, ObjectMapper mapper,
-            SecurityContextRepository securityContextRepository) throws Exception {
+            SecurityContextRepository securityContextRepository, AuditLogService audit) throws Exception {
         http
                 // Le login n'a pas encore de session a proteger ; le jeton est emis des la reponse (CsrfCookieFilter).
                 .csrf(csrf -> csrf
@@ -71,9 +77,23 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) ->
                                 writeError(mapper, res, 401, "UNAUTHENTICATED", "Authentification requise."))
-                        .accessDeniedHandler((req, res, e) ->
-                                writeError(mapper, res, 403, "FORBIDDEN", "Acces refuse.")));
+                        .accessDeniedHandler((req, res, e) -> {
+                            auditDeniedDecision(audit, req, e);
+                            writeError(mapper, res, 403, "FORBIDDEN", "Acces refuse.");
+                        }));
         return http.build();
+    }
+
+    private static final Pattern DECISION_PATH = Pattern.compile("/api/approvals/([0-9a-fA-F-]{36})/(approve|reject|revise)");
+
+    /** Un compte sans droit (ANALYST) ou une requete sans jeton CSRF a vise une decision d'approbation : refus trace. */
+    private static void auditDeniedDecision(AuditLogService audit, HttpServletRequest request, AccessDeniedException cause) {
+        Matcher path = DECISION_PATH.matcher(request.getRequestURI());
+        if (request.getUserPrincipal() != null && path.matches()) {
+            audit.record(AuditLogService.Entry.of(request.getUserPrincipal().getName(), "APPROVAL_UNAUTHORIZED", "DENIED")
+                    .resource("approval", path.group(1)).details(Map.of("attempt", path.group(2),
+                            "reason", cause instanceof CsrfException ? "CSRF" : "ROLE")));
+        }
     }
 
     private static final CookieCsrfTokenRepository CSRF_REPOSITORY = csrfTokenRepository();

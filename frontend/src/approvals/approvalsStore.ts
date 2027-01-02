@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { invalidate } from "../lib/dataVersion";
 import { approvalsService } from "../services/approvals.service";
 import { ApiError } from "../services/http";
-import type { SessionUser } from "../types";
+import type { Approval, ApprovalBlock, SessionUser } from "../types";
 
 /**
  * État partagé des demandes d'approbation, pour que la carte affichée dans le chat et l'Approval Center restent
@@ -40,15 +40,25 @@ export function canApprove(user: SessionUser | null | undefined): boolean {
   return role === "APPROVER" || role === "ADMIN";
 }
 
-/** Le demandeur ne peut pas approuver sa propre demande, même ADMIN (règle appliquée par le backend, qui répond 403). */
-export function isOwnRequest(user: SessionUser | null | undefined, approval: { requestedBy?: string | null } | null | undefined): boolean {
-  return !!user?.username && user.username === approval?.requestedBy;
+/** Statut montré au demandeur tant qu'un autre compte habilité n'a pas décidé. */
+export const INDEPENDENT_PENDING = "En attente d'une approbation indépendante";
+
+const BLOCK_NOTE: Record<ApprovalBlock, string> = {
+  OWN_REQUEST: `${INDEPENDENT_PENDING} : un autre compte approbateur ou administrateur doit décider. Vous pouvez retirer votre demande.`,
+  EDITED_CONTENT: "Vous avez modifié le contenu de cette demande : un autre compte approbateur ou administrateur doit l'approuver. Vous pouvez la refuser.",
+  UNKNOWN_REQUESTER: "Le demandeur est inconnu : cette demande ne peut pas être approuvée. Vous pouvez la refuser.",
+  NOT_AUTHORIZED: `${INDEPENDENT_PENDING}. Votre compte ne peut pas décider.`,
+};
+
+/** Ce que le backend autorise pour ce compte (il revérifie à la décision) : rien n'est déduit du rôle ni du nom dans le navigateur. */
+export function approvalGate(approval: Pick<Approval, "status" | "approvalBlock"> | null | undefined): { blocked: boolean; note: string | null } {
+  const block = approval?.status === "PENDING" ? approval.approvalBlock : null;
+  return block ? { blocked: true, note: BLOCK_NOTE[block] ?? BLOCK_NOTE.NOT_AUTHORIZED } : { blocked: false, note: null };
 }
-export const OWN_REQUEST_NOTE = "Vous êtes à l'origine de cette demande : un autre compte approbateur ou administrateur doit l'approuver. Vous pouvez la refuser.";
 
 async function refreshPendingCount(signal?: AbortSignal) {
   try {
-    const page = await approvalsService.list({ status: "PENDING", page: 0, size: 1 }, signal);
+    const page = await approvalsService.list({ status: "PENDING", page: 0, size: 1, scope: "decidable" }, signal);
     if (!signal?.aborted && typeof page?.total === "number") set({ pendingCount: page.total });
   } catch (e) {
     if (signal?.aborted) return;

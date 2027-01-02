@@ -15,10 +15,10 @@ describe("Navigation et rôles", () => {
     expect(NAV_ITEMS.some((i) => /simulation|lab/i.test(i.label))).toBe(false);
   });
 
-  it("analyste : journal d'audit visible, Approval Center masqué", async () => {
+  it("analyste : journal d'audit visible, Approval Center limité à ses propres demandes", async () => {
     renderApp("/", { "GET /api/dashboard/summary": { body: summary() } });
     const hrefs = await links();
-    expect(hrefs).toEqual(["/", "/workspace", "/monitor", "/threats", "/audit", "/analytics", "/settings"]);
+    expect(hrefs).toEqual(["/", "/workspace", "/monitor", "/threats", "/approvals", "/audit", "/analytics", "/settings"]);
   });
 
   it("approbateur : Approval Center visible avec le vrai nombre en attente, journal d'audit masqué", async () => {
@@ -39,9 +39,9 @@ describe("Navigation et rôles", () => {
   });
 
   it("une page non autorisée n'est pas rendue et n'appelle aucune API de données", async () => {
-    const { api } = renderApp("/approvals", {});
+    const { api } = renderApp("/audit", { ...as(APPROVER_USER) });
     expect(await screen.findByText("Accès non autorisé pour votre rôle")).toBeInTheDocument();
-    expect(api.calls.some((c) => c.url.startsWith("/api/approvals"))).toBe(false);
+    expect(api.calls.some((c) => c.url.startsWith("/api/audit"))).toBe(false);
   });
 
   it("/lab n'existe plus : page introuvable", async () => {

@@ -258,7 +258,7 @@ Le Guard C compare chaque action à la **demande initiale** de l'utilisateur (`a
 
 1. Une décision `CONFIRM`, ou toute écriture réelle, **suspend** l'action ; rien n'est exécuté.
 2. Le backend crée une demande d'approbation liée à l'empreinte SHA-256 des paramètres canoniques.
-3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace). **Le compte à l'origine de la demande ne peut pas l'approuver**, même `ADMIN` (refus 403, tracé dans le journal d'audit) ; il peut seulement la refuser. Il faut donc au moins deux comptes.
+3. Un `APPROVER` ou un `ADMIN` approuve ou rejette dans l'Approval Center (ou sur la carte du Workspace). **Le compte à l'origine de la demande ne peut pas l'approuver**, même `ADMIN` (refus 403, tracé dans le journal d'audit) ; il peut seulement la retirer. Il n'existe ni second mode ni secours : il faut au moins deux comptes. Détail, diagramme et démonstration : [docs/separation-des-taches.md](docs/separation-des-taches.md).
 4. La reprise vérifie l'empreinte (paramètre modifié → refus 409), l'usage unique, l'expiration (30 min côté backend, `APPROVAL_TTL`) et le compte Google actif, puis **rejoue le Guard C et le moteur** : une interdiction reste prioritaire.
 5. Le résultat de l'outil repasse par le Guard B ; une création d'événement revérifie les conflits juste avant l'exécution.
 

@@ -56,7 +56,7 @@ const TABS: { id: TabId; label: string }[] = [
 
 const PERMISSION_LABEL: Record<string, string> = {
   "overview:view": "Consulter la vue d'ensemble", "workspace:use": "Utiliser l'AI Agent Workspace", "events:view": "Consulter les événements de sécurité",
-  "incidents:view": "Consulter les menaces et incidents", "incidents:manage": "Ouvrir et suivre des incidents", "approvals:view": "Consulter les demandes d'approbation",
+  "incidents:view": "Consulter les menaces et incidents", "incidents:manage": "Ouvrir et suivre des incidents", "approvals:own": "Suivre ses propres demandes d'approbation", "approvals:view": "Consulter les demandes d'approbation",
   "approvals:decide": "Approuver ou rejeter les actions", "audit:view": "Consulter le journal d'audit", "audit:export": "Exporter le journal d'audit",
   "analytics:view": "Consulter les analyses de détection", "settings:view": "Consulter les paramètres", "integrations:check": "Vérifier les intégrations",
   "integrations:manage": "Connecter ou déconnecter le compte Google de l'agent",

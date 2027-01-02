@@ -1,4 +1,5 @@
 import { ApiError, request, upload } from "./http";
+import type { ApprovalPage } from "../types";
 import type { AttachmentCandidate, AutoReply, Composition, WorkspaceDocument } from "../components/workspace/types";
 
 const BASE = "/api/workspace/conversations";
@@ -54,5 +55,7 @@ export const workspaceDocuments = {
   editAutoReply: (conversation: string, run: string, body: string, version?: number, removeAttachments?: string[]) =>
     request<{ autoReply: AutoReply }>(`${BASE}/${conversation}/runs/${run}/auto-reply`, { method: "PUT", json: { body, version, removeAttachments } }),
   /** État réel d'une demande d'approbation pour son demandeur (tous rôles). */
+  /** « Mes demandes » : celles du compte connecté uniquement (le backend lit l'identité dans la session). */
+  myApprovals: (page: number, size: number, signal?: AbortSignal) => request<ApprovalPage>(`/api/workspace/approvals?page=${page}&size=${size}`, {}, signal),
   approval: (id: string, signal?: AbortSignal) => request<import("../types").Approval>(`/api/workspace/approvals/${id}`, {}, signal),
 };

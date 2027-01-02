@@ -16,7 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/workspace", label: "AI Agent Workspace", icon: Bot, group: "ESPACE DE TRAVAIL", permission: "workspace:use" },
   { to: "/monitor", label: "Live Security Monitor", icon: Radar, group: "OPÉRATIONS DE SÉCURITÉ", permission: "events:view" },
   { to: "/threats", label: "Threats & Incidents", icon: TriangleAlert, group: "OPÉRATIONS DE SÉCURITÉ", permission: "incidents:view" },
-  { to: "/approvals", label: "Approval Center", icon: ClipboardCheck, group: "OPÉRATIONS DE SÉCURITÉ", permission: "approvals:view", badge: "approvals" },
+  { to: "/approvals", label: "Approval Center", icon: ClipboardCheck, group: "OPÉRATIONS DE SÉCURITÉ", permission: "approvals:own", badge: "approvals" },
   { to: "/audit", label: "Journal d'audit", icon: ScrollText, group: "ANALYSE ET TRAÇABILITÉ", permission: "audit:view" },
   { to: "/analytics", label: "Detection Analytics", icon: ChartColumn, group: "ANALYSE ET TRAÇABILITÉ", permission: "analytics:view" },
   { to: "/settings", label: "Paramètres", icon: Settings, group: "ADMINISTRATION", permission: "settings:view" },

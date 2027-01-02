@@ -457,6 +457,9 @@ public class WorkspaceController {
         result.set("composition",composition);
         saveResult(id,runId,result);
         audit(raw.path("verdicts"),correlation);
+        if(send.hasNonNull("approvalId")) trace(AuditLogService.Entry.of(p.getName(),"APPROVAL_REQUESTED","SUCCESS")
+                .resource("approval",send.path("approvalId").asText()).decision("CONFIRM","ENGINE").correlation(correlation)
+                .details(Map.of("tool","send_email","origin","draft")));
         trace(AuditLogService.Entry.of(p.getName(),"DRAFT_SEND_REQUESTED","PENDING_APPROVAL".equals(send.path("status").asText())?"SUCCESS":"DENIED")
                 .resource(send.hasNonNull("approvalId")?"approval":"conversation",send.hasNonNull("approvalId")?send.path("approvalId").asText():id.toString())
                 .decision(DECISIONS.contains(decision)?decision:"BLOCK","ENGINE").correlation(correlation).details(Map.of("tool","send_email")));
@@ -549,6 +552,14 @@ public class WorkspaceController {
         result.set("composition",next);
         saveResult(id,runId,result);
         return next;
+    }
+
+    /** « Mes demandes » (tous roles) : uniquement celles du compte connecte, avec leur statut. Aucun parametre ne permet d'en viser un autre. */
+    @GetMapping("/approvals")
+    public ma.agentshield.approvals.ApprovalPageView myApprovals(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,Principal p) {
+        if(page<0||size<1||size>100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pagination invalide.");
+        owner(p);
+        return approvalReads.list(null,page,size,null,null,null,ApprovalReadService.Scope.MINE,p.getName());
     }
 
     /** Etat d'une demande d'approbation pour son DEMANDEUR (Workspace, tous roles) : jamais celle d'un autre utilisateur. */

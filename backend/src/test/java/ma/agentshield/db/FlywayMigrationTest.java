@@ -32,7 +32,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(7); // V7 : notifications et surveillance Gmail/Agenda
+        assertThat(result.migrationsExecuted).isEqualTo(8); // V8 : separation des taches des approbations
     }
 
     private static Connection connect() throws SQLException {

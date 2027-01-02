@@ -164,7 +164,7 @@ Le script :
   http://localhost:3000.
 
 Comptes de développement : `analyst`, `approver` et `admin`, avec le mot de passe `DEV_SEED_PASSWORD` du `.env`.
-**Seul `approver` (ou `admin`) peut valider une action dans l'Approval Center.**
+**Seul `approver` (ou `admin`) peut valider une action dans l'Approval Center.** Jamais sa propre demande, `admin` compris : voir [separation-des-taches.md](separation-des-taches.md).
 
 Diagnostic :
 ```powershell

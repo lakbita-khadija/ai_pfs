@@ -1,6 +1,6 @@
 import { CalendarCheck, Check, FileText, Loader2, MailWarning, PenLine, Reply, Send, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { approvalsStore, canApprove, decisionErrorMessage, isOwnRequest, OWN_REQUEST_NOTE, useApprovalsVersion } from "../../approvals/approvalsStore";
+import { INDEPENDENT_PENDING, approvalGate, approvalsStore, canApprove, decisionErrorMessage, useApprovalsVersion } from "../../approvals/approvalsStore";
 import { useOptionalUser } from "../../auth/AuthContext";
 import { SEVERITY_LABEL, formatDateTime } from "../../format";
 import { useAsync } from "../../hooks";
@@ -100,6 +100,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
   const [removed, setRemoved] = useState<string[]>([]);
   const [busy, setBusy] = useState<"save" | "reject" | "approve" | null>(null);
   const [confirmReject, setConfirmReject] = useState(false);
+  const [confirmApprove, setConfirmApprove] = useState(false);
   const [error, setError] = useState("");
 
   if (card.outcome === "suspicious" || status === "SUSPICIOUS") return <SuspiciousCard card={card} />;
@@ -107,10 +108,10 @@ export function AutoReplyCard({ card, onEdit }: Props) {
   const pending = status === "PENDING_APPROVAL";
   const decidable = pending && approver && !!approval && approval.status === "PENDING" && !busy;
 
-  const own = isOwnRequest(user, approval); // le backend refuse l'auto-approbation (403)
+  const gate = approvalGate(approval); // règle du backend, qui la revérifie à la décision
 
   async function approve() {
-    if (!approval || !decidable || own) return;
+    if (!approval || !decidable || gate.blocked) return;
     setBusy("approve");
     setSending(true);
     setError("");
@@ -120,6 +121,7 @@ export function AutoReplyCard({ card, onEdit }: Props) {
       setError(decisionErrorMessage(e));
     } finally {
       setSending(false);
+      setConfirmApprove(false);
       setBusy(null);
       approvalsStore.changed(); // Approval Center, compteurs, Security Monitor et cette carte relisent l'état réel
     }
@@ -250,6 +252,12 @@ export function AutoReplyCard({ card, onEdit }: Props) {
               {busy === "save" ? "Réanalyse…" : "Enregistrer et réanalyser"}
             </button>
           </>
+        ) : confirmApprove && pending ? (
+          <div role="alertdialog" aria-label="Confirmation de l'envoi" className="ws-approval-confirm">
+            <p>Confirmer l'envoi ? La réponse affichée ci-dessus partira avec ce contenu exact. Un envoi ne peut pas être annulé.</p>
+            <button type="button" className="ws-btn ws-btn-ghost" disabled={!!busy} onClick={() => setConfirmApprove(false)}>Annuler</button>
+            <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable || gate.blocked} onClick={() => void approve()}>Confirmer l'approbation</button>
+          </div>
         ) : confirmReject ? (
           <div className="ws-approval-confirm">
             <p>Refuser cette réponse ? Rien ne sera envoyé.</p>
@@ -263,19 +271,19 @@ export function AutoReplyCard({ card, onEdit }: Props) {
             )}
             {pending && approver && (
               <>
-                <button type="button" className="ws-btn ws-btn-ghost" disabled={!decidable} onClick={() => setConfirmReject(true)}><X aria-hidden="true" size={14} /> Refuser</button>
-                <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable || own} onClick={() => void approve()}
+                <button type="button" className="ws-btn ws-btn-ghost" disabled={!decidable} onClick={() => setConfirmReject(true)}><X aria-hidden="true" size={14} /> {approval?.ownRequest ? "Retirer ma demande" : "Refuser"}</button>
+                {approval && !gate.blocked && <button type="button" className="ws-btn ws-btn-primary" disabled={!decidable} onClick={() => setConfirmApprove(true)}
                   title="Une seule approbation : la demande est la même que dans l'Approval Center">
-                  <Send aria-hidden="true" size={14} /> {busy === "approve" ? "Envoi…" : "Approuver et envoyer"}
-                </button>
+                  <Send aria-hidden="true" size={14} /> Approuver et envoyer
+                </button>}
               </>
             )}
           </>
         )}
       </div>
-      {pending && approver && own && <p className="ws-approval-note">{OWN_REQUEST_NOTE}</p>}
+      {pending && approver && gate.note && <p className="ws-approval-note">{gate.note}</p>}
       {pending && !approver && (
-        <p className="ws-approval-note">Seul un approbateur (rôle APPROVER ou ADMIN) peut approuver ou refuser cette réponse. Elle reste en attente d'ici là.</p>
+        <p className="ws-approval-note">{INDEPENDENT_PENDING}. Seul un autre compte approbateur ou administrateur peut décider de cette réponse.</p>
       )}
       {approval?.decidedBy && (
         <p className="ws-muted ws-approval-note">Décidée par {approval.decidedBy}{approval.decidedAt ? ` le ${formatDateTime(approval.decidedAt)}` : ""}.</p>

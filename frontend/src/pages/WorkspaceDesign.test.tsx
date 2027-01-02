@@ -87,7 +87,7 @@ describe("Nouvelle interface du chat", () => {
     const card = await screen.findByRole("region", { name: "Action à approuver : Envoyer un email" });
     expect(within(card).getByText("En attente d'approbation")).toBeInTheDocument(); // état réel, lu via l'API du demandeur
     expect(within(card).queryByRole("button", { name: /Approuver/ })).not.toBeInTheDocument();
-    expect(within(card).getByText(/rôle APPROVER ou ADMIN/)).toBeInTheDocument();
+    expect(within(card).getByText(/Seul un autre compte approbateur ou administrateur/)).toBeInTheDocument();
   });
 
   it("approbateur : approuve depuis le chat avec l'empreinte exacte des paramètres", async () => {

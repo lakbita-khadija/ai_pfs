@@ -62,7 +62,7 @@ describe("Vue d'ensemble", () => {
     await user.click(screen.getByRole("button", { name: "Personnalisée" }));
     const from = screen.getByLabelText("Du");
     await user.clear(from);
-    await user.type(from, "2026-12-20T10:00");
+    await user.type(from, "2099-12-20T10:00");
     await user.click(screen.getByRole("button", { name: "Appliquer" }));
     expect(await screen.findByText("La date de début doit précéder la date de fin.")).toBeInTheDocument();
   });

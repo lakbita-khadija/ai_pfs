@@ -3,9 +3,10 @@ import { request } from "./http";
 
 /** Approval Center : validation humaine des actions CONFIRM (contrat : /api/approvals). Réservé aux rôles APPROVER et ADMIN. */
 export const approvalsService = {
-  list: (q: { status: ApprovalStatus | ""; page: number; size: number; search?: string; tool?: string; execution?: string }, signal?: AbortSignal) => {
+  list: (q: { status: ApprovalStatus | ""; page: number; size: number; search?: string; tool?: string; execution?: string; scope?: "decidable" }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(q.page), size: String(q.size) });
     if (q.status) params.set("status", q.status);
+    if (q.scope) params.set("scope", q.scope);
     if (q.search) params.set("search", q.search);
     if (q.tool) params.set("tool", q.tool);
     if (q.execution) params.set("execution", q.execution);

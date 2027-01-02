@@ -33,7 +33,8 @@ public class ApprovalController {
     @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
     public ApprovalPageView list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String status, @RequestParam(required = false) String search,
-            @RequestParam(required = false) String tool, @RequestParam(required = false) String execution) {
+            @RequestParam(required = false) String tool, @RequestParam(required = false) String execution,
+            @RequestParam(defaultValue = "all") String scope, Authentication authentication) {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagination invalide.");
         }
@@ -56,14 +57,14 @@ public class ApprovalController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut invalide.");
             }
         }
-        return reads.list(wanted, page, size, search, tool, executionFilter);
+        return reads.list(wanted, page, size, search, tool, executionFilter, scopeOf(scope), authentication.getName());
     }
 
     /** Compteurs de l'Approval Center : statut EFFECTIF (une demande en attente expiree compte comme EXPIRED) et execution reelle. */
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
-    public Map<String, Object> stats() {
-        return reads.stats();
+    public Map<String, Object> stats(Authentication authentication) {
+        return reads.stats(authentication.getName());
     }
 
     /** Historique d'une demande : creation, decision, execution (journal d'audit et horodatages de la demande). */
@@ -77,14 +78,14 @@ public class ApprovalController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
-    public ApprovalView get(@PathVariable String id) {
+    public ApprovalView get(@PathVariable String id, Authentication authentication) {
         UUID uuid;
         try {
             uuid = UUID.fromString(id);
         } catch (IllegalArgumentException e) {
             throw notFound();
         }
-        return reads.find(uuid).orElseThrow(ApprovalController::notFound);
+        return reads.findFor(uuid, authentication.getName()).orElseThrow(ApprovalController::notFound);
     }
 
     /** AS-S3-013. 409 : deja traitee, expiree, empreinte differente ou reprise refusee. */
@@ -111,6 +112,15 @@ public class ApprovalController {
     @PreAuthorize("hasAnyRole('APPROVER', 'ADMIN')")
     public ApprovalView revise(@PathVariable String id, @Valid @RequestBody RevisionRequest body, Authentication authentication) {
         return decisions.revise(parse(id), body.parametersHash(), body.subject(), body.body(), authentication.getName());
+    }
+
+    private static ApprovalReadService.Scope scopeOf(String scope) {
+        return switch (scope) {
+            case "all" -> ApprovalReadService.Scope.ALL;
+            case "decidable" -> ApprovalReadService.Scope.DECIDABLE;
+            case "mine" -> ApprovalReadService.Scope.MINE;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtres invalides.");
+        };
     }
 
     private static UUID parse(String id) {

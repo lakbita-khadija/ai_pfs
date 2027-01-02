@@ -6,11 +6,11 @@ import type { SessionUser } from "./types";
  * du backend. Masquer une page ou un bouton est un confort : chaque endpoint contrôle lui-même le rôle.
  */
 export type Permission =
-  | "overview:view" | "workspace:use" | "events:view" | "incidents:view" | "incidents:manage" | "approvals:view"
+  | "overview:view" | "workspace:use" | "events:view" | "incidents:view" | "incidents:manage" | "approvals:view" | "approvals:own"
   | "approvals:decide" | "audit:view" | "audit:export" | "analytics:view" | "settings:view" | "integrations:check"
   | "integrations:manage";
 
-const COMMON: Permission[] = ["overview:view", "workspace:use", "events:view", "incidents:view", "analytics:view", "settings:view"];
+const COMMON: Permission[] = ["overview:view", "workspace:use", "events:view", "incidents:view", "approvals:own", "analytics:view", "settings:view"];
 export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   ANALYST: [...COMMON, "incidents:manage", "audit:view", "integrations:check"],
   APPROVER: [...COMMON, "approvals:view", "approvals:decide"],

@@ -27,25 +27,45 @@ public class ApprovalReadService {
     private final SecretMasker masker;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final ApprovalPolicy policy;
+    private final ApprovalContext context;
 
     public ApprovalReadService(ApprovalRepository approvals, UserAccountRepository users, SecretMasker masker,
-            ObjectMapper mapper, Clock clock) {
+            ObjectMapper mapper, Clock clock, ApprovalPolicy policy, ApprovalContext context) {
         this.approvals = approvals;
         this.users = users;
         this.masker = masker;
         this.mapper = mapper;
         this.clock = clock;
+        this.policy = policy;
+        this.context = context;
+    }
+
+    /** ALL : toutes ; DECIDABLE : demandees par un AUTRE compte (a traiter par l'approbateur) ; MINE : les siennes. */
+    public enum Scope { ALL, DECIDABLE, MINE }
+
+    private static Specification<Approval> requestedBy(UUID user) {
+        return (root, q, cb) -> cb.equal(root.get("requestedBy"), user);
+    }
+
+    private static Specification<Approval> decidableBy(UUID user) {
+        return (root, q, cb) -> cb.and(cb.isNotNull(root.get("requestedBy")), cb.notEqual(root.get("requestedBy"), user));
     }
 
     @Transactional(readOnly = true)
     public ApprovalPageView list(ApprovalStatus status, int page, int size) {
-        return list(status, page, size, null, null, null);
+        return list(status, page, size, null, null, null, Scope.ALL, null);
     }
 
     @Transactional(readOnly = true)
-    public ApprovalPageView list(ApprovalStatus status, int page, int size, String search, String tool, ExecutionStatus execution) {
+    public ApprovalPageView list(ApprovalStatus status, int page, int size, String search, String tool, ExecutionStatus execution,
+            Scope scope, String username) {
         Instant now = clock.instant();
         Specification<Approval> spec = withStatus(status, now);
+        if (scope != Scope.ALL) {
+            UUID viewer = users.findByUsername(username).map(UserAccount::getId).orElse(new UUID(0, 0));
+            spec = spec.and(scope == Scope.MINE ? requestedBy(viewer) : decidableBy(viewer));
+        }
         if (tool != null && !tool.isBlank()) {
             spec = spec.and((root, q, cb) -> cb.equal(root.get("toolName"), tool));
         }
@@ -80,6 +100,18 @@ public class ApprovalReadService {
         return approvals.findById(id).map(this::view);
     }
 
+    /** Detail pour un compte donne : contexte de la demande et possibilite de l'approuver, calcules ici et jamais par le navigateur. */
+    @Transactional(readOnly = true)
+    public Optional<ApprovalView> findFor(UUID id, String username) {
+        UserAccount viewer = users.findByUsername(username).orElse(null);
+        return approvals.findById(id).map(a -> detail(a, viewer));
+    }
+
+    private ApprovalView detail(Approval a, UserAccount viewer) {
+        return view(a).detail(viewer != null && viewer.getId().equals(a.getRequestedBy()),
+                viewer == null ? ApprovalPolicy.Block.NOT_AUTHORIZED : policy.blockFor(a, viewer).orElse(null), context.of(a));
+    }
+
     ApprovalView view(Approval a) {
         String by = a.getDecidedBy() == null ? null : users.findById(a.getDecidedBy()).map(UserAccount::getUsername).orElse(null);
         String requester = a.getRequestedBy() == null ? null : users.findById(a.getRequestedBy()).map(UserAccount::getUsername).orElse(null);
@@ -88,7 +120,7 @@ public class ApprovalReadService {
 
     /** Compteurs globaux par statut effectif et par resultat d'execution. */
     @Transactional(readOnly = true)
-    public Map<String, Object> stats() {
+    public Map<String, Object> stats(String username) {
         Instant now = clock.instant();
         Map<String, Long> status = new java.util.LinkedHashMap<>();
         for (ApprovalStatus s : ApprovalStatus.values()) {
@@ -100,6 +132,8 @@ public class ApprovalReadService {
         }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("byStatus", status);
+        out.put("decidable", approvals.count(withStatus(ApprovalStatus.PENDING, now)
+                .and(decidableBy(users.findByUsername(username).map(UserAccount::getId).orElse(new UUID(0, 0))))));
         out.put("byExecution", execution);
         out.put("total", approvals.count());
         return out;
@@ -144,7 +178,8 @@ public class ApprovalReadService {
     /** Demande visible par son DEMANDEUR (Workspace) : jamais celle d'un autre utilisateur. */
     @Transactional(readOnly = true)
     public Optional<ApprovalView> findRequestedBy(UUID id, UUID requester) {
-        return approvals.findById(id).filter(a -> requester != null && requester.equals(a.getRequestedBy())).map(this::view);
+        return approvals.findById(id).filter(a -> requester != null && requester.equals(a.getRequestedBy()))
+                .map(a -> detail(a, users.findById(requester).orElse(null)));
     }
 
     /** Une demande en attente dont le delai est depasse est EXPIRED, meme si le planificateur n'est pas encore passe. */
@@ -156,7 +191,8 @@ public class ApprovalReadService {
         return new ApprovalView(a.getId().toString(), effectiveStatus(a, now), a.getToolName(), a.getRiskLevel(),
                 masker.mask(a.getReason()), a.getParametersHash(), maskedParameters(a),
                 a.getSimulationId() == null ? null : a.getSimulationId().toString(), a.getCreatedAt(), a.getExpiresAt(),
-                a.getDecidedAt(), decidedBy, a.getExecutionStatus(), masker.mask(a.getExecutionDetail()), a.getExecutedAt(), requestedBy);
+                a.getDecidedAt(), decidedBy, a.getExecutionStatus(), masker.mask(a.getExecutionDetail()), a.getExecutedAt(), requestedBy,
+                masker.mask(a.getDecisionComment()), null, null, null, null);
     }
 
     private Map<String, Object> maskedParameters(Approval a) {

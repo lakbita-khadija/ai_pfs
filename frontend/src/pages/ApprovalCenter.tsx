@@ -1,5 +1,5 @@
 import { Ban, CheckCircle2, Clock, Hourglass, ShieldCheck, ThumbsDown, ThumbsUp, TriangleAlert, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -7,15 +7,16 @@ import {
   Section, SelectField, TableWrap, Tabs, Timeline, useToast,
 } from "../components/ds";
 import {
-  APPROVAL_STATUS_LABEL, EXECUTION_STATUS_LABEL, PARAM_LABEL, attachmentText, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, decisionErrorMessage, isOwnRequest, OWN_REQUEST_NOTE, useApprovalsVersion,
+  APPROVAL_STATUS_LABEL, INDEPENDENT_PENDING, approvalGate, EXECUTION_STATUS_LABEL, PARAM_LABEL, attachmentText, TOOL_ACTION_LABEL, TOOL_APP, approvalsStore, decisionErrorMessage, useApprovalsVersion,
 } from "../approvals/approvalsStore";
-import { formatDateTime, formatRelative, shortId } from "../format";
+import { ATTACK_LABEL, DECISION_LABEL, GUARD_SHORT, SEVERITY_LABEL, STAGE_LABEL, formatDateTime, formatRelative, shortId } from "../format";
 import { useAsync } from "../hooks";
 import { useDataVersion } from "../lib/dataVersion";
 import { can } from "../permissions";
 import { approvalsService } from "../services/approvals.service";
+import { workspaceDocuments } from "../services/workspaceDocuments.service";
 import { ApiError } from "../services/http";
-import type { Approval, ApprovalStatus } from "../types";
+import type { Approval, ApprovalStatus, GuardAlert } from "../types";
 
 const PAGE_SIZE = 20;
 type TabId = ApprovalStatus | "ALL";
@@ -56,6 +57,63 @@ const CONSEQUENCE: Record<string, string> = {
  */
 export default function ApprovalCenter() {
   const { user } = useAuth();
+  const approver = can(user, "approvals:view");
+  const [view, setView] = useState<"decide" | "mine">("decide");
+  if (!approver) return <MyRequests />;
+  const switcher = (
+    <Tabs label="Vue des demandes" value={view} onChange={setView} tabs={[{ id: "decide", label: "À traiter" }, { id: "mine", label: "Mes demandes" }]} />
+  );
+  return view === "mine" ? <MyRequests switcher={switcher} /> : <DecisionQueue switcher={switcher} />;
+}
+
+/** Demandes du compte connecté et leur statut (tous les rôles) : aucune décision d'approbation n'est proposée ici. */
+function MyRequests({ switcher }: { switcher?: ReactNode }) {
+  const [page, setPage] = useState(0);
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => (!switcher && /^[0-9a-f-]{36}$/i.test(params.get("id") ?? "") ? params.get("id") : null));
+  const version = useApprovalsVersion();
+  const dv = useDataVersion("approvals");
+  const list = useAsync((s) => workspaceDocuments.myApprovals(page, PAGE_SIZE, s), [page, version, dv]);
+  return (
+    <div className="ds-page">
+      <PageHeader eyebrow="Opérations de sécurité" title="Mes demandes d'approbation"
+        lead="Chaque action sensible que vous demandez est suspendue jusqu'à la décision d'un autre compte habilité. Personne n'approuve sa propre demande." />
+      {switcher}
+      <Card flush label="Mes demandes d'approbation">
+        <Async state={list.state} onRetry={list.reload} rows={6} isEmpty={(d) => d.items.length === 0}
+          empty={<EmptyState icon={ShieldCheck} title="Aucune demande">Les actions sensibles que vous demandez à l'agent apparaîtront ici.</EmptyState>}>
+          {(data) => (
+            <>
+              <TableWrap label="Mes demandes d'approbation">
+                <table className="ds-table">
+                  <caption className="sr-only">Mes demandes d'approbation</caption>
+                  <thead><tr><th scope="col">Action demandée</th><th scope="col">Risque</th><th scope="col">Demandée</th><th scope="col">Statut</th><th scope="col">Décidée par</th><th scope="col"><span className="sr-only">Détails</span></th></tr></thead>
+                  <tbody>
+                    {data.items.map((a) => (
+                      <tr key={a.id} className="clickable" aria-selected={selectedId === a.id} onClick={() => setSelectedId(a.id)}>
+                        <td><span className="ds-row-title">{TOOL_ACTION_LABEL[a.toolName] ?? a.toolName}</span><div className="ds-row-sub truncate" style={{ maxWidth: 360 }}>{a.reason}</div></td>
+                        <td><RiskBadge level={a.riskLevel} /></td>
+                        <td title={formatDateTime(a.createdAt)}>{formatRelative(a.createdAt)}</td>
+                        <td>{a.status === "PENDING" ? <Badge tone="sanitize" dot>{INDEPENDENT_PENDING}</Badge> : <StatusCell a={a} />}</td>
+                        <td>{a.decidedBy ?? <span className="muted">—</span>}</td>
+                        <td><Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedId(a.id); }} aria-label={`Voir la demande ${a.id}`}>Détails</Button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+              <Pagination page={data.page} size={data.size} total={data.total} onGoto={setPage} label="demande(s)" />
+            </>
+          )}
+        </Async>
+      </Card>
+      {selectedId && <ApprovalDetail key={selectedId} id={selectedId} mine canDecide={false} onClose={() => setSelectedId(null)} onDecided={() => approvalsStore.changed()} />}
+    </div>
+  );
+}
+
+function DecisionQueue({ switcher }: { switcher: ReactNode }) {
+  const { user } = useAuth();
   const canDecide = can(user, "approvals:decide");
   const [tab, setTab] = useState<TabId>("PENDING");
   const [search, setSearch] = useState("");
@@ -77,7 +135,7 @@ export default function ApprovalCenter() {
   const dv = useDataVersion("approvals");
   const stats = useAsync((s) => approvalsService.stats(s), [version, dv]);
   const list = useAsync(
-    (s) => approvalsService.list({ status: tab === "ALL" ? "" : tab, page, size: PAGE_SIZE, search: q || undefined, tool: tool || undefined, execution: execution || undefined }, s),
+    (s) => approvalsService.list({ status: tab === "ALL" ? "" : tab, page, size: PAGE_SIZE, search: q || undefined, tool: tool || undefined, execution: execution || undefined, scope: tab === "PENDING" ? "decidable" : undefined }, s),
     [tab, page, q, tool, execution, version, dv],
   );
 
@@ -101,8 +159,9 @@ export default function ApprovalCenter() {
         title="Approval Center"
         lead="Actions sensibles de l'agent suspendues dans l'attente d'une décision humaine. Rien n'est exécuté sans approbation, et l'approbation porte sur le contenu exact affiché."
       />
+      {switcher}
       <div className="ds-grid kpis">
-        <Kpi label="En attente" value={kv(st?.byStatus.PENDING)} icon={Hourglass} tone="sanitize" foot={<span>non expirées</span>} />
+        <Kpi label="En attente" value={kv(st?.byStatus.PENDING)} icon={Hourglass} tone="sanitize" foot={<span>{st?.decidable != null ? `dont ${st.decidable} à traiter par vous` : "non expirées"}</span>} />
         <Kpi label="Approuvées" value={kv(st?.byStatus.APPROVED)} icon={ThumbsUp} tone="allow" />
         <Kpi label="Rejetées" value={kv(st?.byStatus.REJECTED)} icon={ThumbsDown} tone="block" />
         <Kpi label="Expirées" value={kv(st?.byStatus.EXPIRED)} icon={Clock} />
@@ -116,7 +175,7 @@ export default function ApprovalCenter() {
       <Card flush label="Demandes de validation">
         <div style={{ padding: "4px 16px 0" }}>
           <Tabs label="Statut des demandes" value={tab} onChange={(t) => { setTab(t); setPage(0); setSelectedId(null); if (t !== "APPROVED") setExecution(""); }}
-            tabs={TABS.map((t) => ({ ...t, count: st ? (t.id === "ALL" ? st.total : st.byStatus[t.id] ?? 0) : null }))} />
+            tabs={TABS.map((t) => ({ ...t, count: st ? (t.id === "ALL" ? st.total : t.id === "PENDING" && st.decidable != null ? st.decidable : st.byStatus[t.id] ?? 0) : null }))} />
         </div>
         <div className="ds-toolbar" style={{ padding: "12px 16px" }}>
           <SearchField label="Rechercher une demande" placeholder="Outil, identifiant, demandeur, justification…" value={search} onChange={setSearch} />
@@ -189,12 +248,18 @@ function StatusCell({ a }: { a: Approval }) {
 
 type Decision = "approve" | "reject";
 
-function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; canDecide: boolean; onClose: () => void; onDecided: () => void }) {
+/** Verdict d'un Guard en clair : codes stables du backend, jamais un texte produit par le modèle. */
+function alertText(g: GuardAlert): string {
+  return [`${GUARD_SHORT[g.module] ?? g.module} : ${DECISION_LABEL[g.decision] ?? g.decision}`,
+    g.stage && STAGE_LABEL[g.stage], g.attackType && g.attackType !== "none" && (ATTACK_LABEL[g.attackType] ?? g.attackType),
+    g.riskLevel && `gravité ${(SEVERITY_LABEL[g.riskLevel] ?? g.riskLevel).toLowerCase()}`, g.reasonCode].filter(Boolean).join(" · ");
+}
+
+function ApprovalDetail({ id, mine = false, canDecide, onClose, onDecided }: { id: string; mine?: boolean; canDecide: boolean; onClose: () => void; onDecided: () => void }) {
   const toast = useToast();
-  const { user } = useAuth();
   const version = useApprovalsVersion();
-  const { state, reload } = useAsync((signal) => approvalsService.get(id, signal), [id, version]);
-  const history = useAsync((signal) => approvalsService.history(id, signal), [id, version]);
+  const { state, reload } = useAsync((signal) => (mine ? workspaceDocuments.approval(id, signal) : approvalsService.get(id, signal)), [id, mine, version]);
+  const history = useAsync((signal) => (mine ? Promise.resolve([]) : approvalsService.history(id, signal)), [id, mine, version]);
   const [pending, setPending] = useState<Decision | null>(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -230,7 +295,7 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
   };
 
   const a = state.status === "ready" ? state.data : null;
-  const own = isOwnRequest(user, a);
+  const gate = approvalGate(a);
   return (
     <Drawer
       label="Détail de la demande"
@@ -239,8 +304,8 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
       onClose={onClose}
       footer={a && a.status === "PENDING" && canDecide ? (
         <>
-          <Button variant="danger" icon={Ban} onClick={() => { setError(null); setPending("reject"); }}>Rejeter</Button>
-          <Button variant="success" icon={ThumbsUp} disabled={own} onClick={() => { setError(null); setPending("approve"); }}>Approuver</Button>
+          <Button variant="danger" icon={Ban} onClick={() => { setError(null); setPending("reject"); }}>{a.ownRequest ? "Retirer ma demande" : "Rejeter"}</Button>
+          {!gate.blocked && <Button variant="success" icon={ThumbsUp} onClick={() => { setError(null); setPending("approve"); }}>Approuver</Button>}
         </>
       ) : undefined}
     >
@@ -256,8 +321,11 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
                 <StatusCell a={x} />
                 <RiskBadge level={x.riskLevel} />
               </div>
-              {own && canDecide && x.status === "PENDING" && <Notice>{OWN_REQUEST_NOTE}</Notice>}
+              {gate.note && (mine ? <Notice>{INDEPENDENT_PENDING} : un autre compte habilité doit décider.</Notice> : <Notice>{gate.note}</Notice>)}
               {error && <div role="alert" className="ds-error"><TriangleAlert size={16} aria-hidden="true" /><div><strong>{error}</strong></div></div>}
+              {x.initialRequest && (
+                <Section title="Demande initiale de l'utilisateur"><p style={{ margin: 0, fontSize: 13, overflowWrap: "anywhere" }}>{x.initialRequest}</p></Section>
+              )}
               <Section title="Action exacte">
                 <DL items={[
                   ["Action", <span key="a">{TOOL_ACTION_LABEL[x.toolName] ?? x.toolName} <Code>{x.toolName}</Code></span>],
@@ -274,6 +342,12 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
               <Section title="Conséquences">
                 <Notice tone="warn">{CONSEQUENCE[x.toolName] ?? "L'outil sera exécuté avec les paramètres exacts ci-dessous."}</Notice>
               </Section>
+              {x.guardAlerts && (
+                <Section title="Alertes des Guards">
+                  {x.guardAlerts.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Aucune alerte enregistrée pour cette demande.</p>
+                    : <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{x.guardAlerts.map((g, i) => <li key={i}>{alertText(g)}</li>)}</ul>}
+                </Section>
+              )}
               <Section title="Justification de la mise en attente">
                 <p style={{ margin: 0, fontSize: 13 }}>{x.reason}</p>
               </Section>
@@ -287,12 +361,13 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
                 <Section title="Décision et exécution">
                   <DL items={[
                     ["Décidée par", x.decidedBy ? `${x.decidedBy}${x.decidedAt ? ` le ${formatDateTime(x.decidedAt)}` : ""}` : null],
+                    ["Motif de la décision", x.decisionReason ?? null],
                     ["Exécution", x.executionStatus ? `${EXECUTION_STATUS_LABEL[x.executionStatus] ?? x.executionStatus}${x.executedAt ? ` le ${formatDateTime(x.executedAt)}` : ""}` : null],
                     ["Détail", x.executionDetail ?? null],
                   ]} />
                 </Section>
               )}
-              <Section title="Historique">
+              {!mine && <Section title="Historique">
                 <Async state={history.state} onRetry={history.reload} rows={3}>
                   {(h) => <Timeline items={h.map((e, i) => ({
                     key: `${e.timestamp}-${i}`, time: `${formatDateTime(e.timestamp)}${e.actor ? ` · ${e.actor}` : ""}`,
@@ -300,7 +375,7 @@ function ApprovalDetail({ id, canDecide, onClose, onDecided }: { id: string; can
                     title: HISTORY_LABEL[e.action] ?? e.action,
                   }))} />}
                 </Async>
-              </Section>
+              </Section>}
 
               {pending && (
                 <Modal role="alertdialog" title={pending === "approve" ? "Confirmer l'approbation" : "Confirmer le rejet"} onClose={() => !busy && setPending(null)}
@@ -333,6 +408,11 @@ const HISTORY_LABEL: Record<string, string> = {
   APPROVAL_REVISED: "Brouillon modifié avant décision",
   APPROVAL_APPROVED: "Approuvée",
   APPROVAL_REJECTED: "Rejetée",
+  APPROVAL_SELF_DENIED: "Auto-approbation refusée",
+  APPROVAL_UNAUTHORIZED: "Décision refusée : compte non habilité",
+  APPROVAL_REPLAY_DENIED: "Rejeu refusé : demande déjà traitée",
+  APPROVAL_DECISION_DENIED: "Décision refusée : expirée ou paramètres changés",
+  APPROVAL_EXPIRED: "Demande expirée",
   ACTION_EXECUTED: "Exécution confirmée par l'outil",
   ACTION_FAILED: "Échec de l'exécution",
   ACTION_BLOCKED: "Bloquée par la politique à l'exécution",

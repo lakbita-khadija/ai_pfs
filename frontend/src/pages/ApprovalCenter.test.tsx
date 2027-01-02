@@ -116,12 +116,49 @@ describe("Approval Center", () => {
     expect(await screen.findByText("Impossible de charger les données.")).toBeInTheDocument();
   });
 
-  it("le demandeur ne peut pas approuver sa propre demande, mais peut la refuser", async () => {
-    renderApp("/approvals", { ...routes([approval({ requestedBy: ADMIN_USER.username })]), ...as(ADMIN_USER) });
+  it.each([["OWN_REQUEST", /En attente d'une approbation indépendante/, "Retirer ma demande"], ["EDITED_CONTENT", /Vous avez modifié le contenu/, "Rejeter"],
+    ["UNKNOWN_REQUESTER", /Le demandeur est inconnu/, "Rejeter"]] as const)(
+    "%s : aucun bouton Approuver, même pour un administrateur", async (approvalBlock, note, reject) => {
+      renderApp("/approvals", { ...routes([approval({ approvalBlock, ownRequest: approvalBlock === "OWN_REQUEST" })]), ...as(ADMIN_USER) });
+      const panel = await open();
+      expect(await within(panel).findByText(note)).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: "Approuver" })).not.toBeInTheDocument();
+      expect(within(panel).getByRole("button", { name: reject })).toBeEnabled();
+    });
+
+  it("l'onglet En attente ne demande que les demandes à traiter par ce compte", async () => {
+    const { api } = renderApp("/approvals", routes([approval()], { "GET /api/approvals/stats": { body: approvalStats({ decidable: 1 }) } }));
+    expect(await screen.findByText("dont 1 à traiter par vous")).toBeInTheDocument();
+    expect(api.calls.filter((c) => c.url.startsWith("/api/approvals?")).every((c) => c.url.includes("scope=decidable"))).toBe(true);
+  });
+
+  it("contexte pour l'approbateur : demandeur, demande initiale et alertes des Guards", async () => {
+    renderApp("/approvals", routes([approval({ initialRequest: "Envoie le rapport au client",
+      guardAlerts: [{ module: "C", stage: "tool_call", decision: "CONFIRM", attackType: "none", riskLevel: "high", reasonCode: "C_UNKNOWN_RECIPIENT" }] })]));
     const panel = await open();
-    expect(await within(panel).findByText(/un autre compte approbateur ou administrateur doit l'approuver/)).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Approuver" })).toBeDisabled();
-    expect(within(panel).getByRole("button", { name: "Rejeter" })).toBeEnabled();
+    expect(await within(panel).findByText("Envoie le rapport au client")).toBeInTheDocument();
+    expect(within(panel).getByText("Guard C : À confirmer · Appel d'outil · gravité élevée · C_UNKNOWN_RECIPIENT")).toBeInTheDocument();
+    expect(within(panel).getByText("analyste")).toBeInTheDocument();
+  });
+
+  it("analyste : voit ses demandes et leur statut, sans décision ni appel réservé aux approbateurs", async () => {
+    const mine = approval({ ownRequest: true, approvalBlock: "NOT_AUTHORIZED" });
+    const { api } = renderApp("/approvals", { "GET /api/workspace/approvals": { body: pageOf([mine, approval({ id: "ap-2", status: "REJECTED", decidedBy: "valideur" })]) },
+      "GET /api/workspace/approvals/ap-1": { body: mine } });
+    expect(await screen.findByRole("heading", { name: "Mes demandes d'approbation" })).toBeInTheDocument();
+    expect(await screen.findByText("En attente d'une approbation indépendante")).toBeInTheDocument();
+    expect(screen.getByText("valideur")).toBeInTheDocument();
+    const panel = await open();
+    expect(await within(panel).findByText(/un autre compte habilité doit décider/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Approuver|Rejeter|Retirer/ })).not.toBeInTheDocument();
+    expect(api.calls.some((c) => c.url.startsWith("/api/approvals"))).toBe(false);
+  });
+
+  it("approbateur : bascule entre À traiter et Mes demandes", async () => {
+    const user = userEvent.setup();
+    renderApp("/approvals", routes([approval()], { "GET /api/workspace/approvals": { body: pageOf([]) } }));
+    await user.click(await screen.findByRole("tab", { name: "Mes demandes" }));
+    expect(await screen.findByText("Aucune demande")).toBeInTheDocument();
   });
 
   it("l'administrateur peut aussi décider", async () => {

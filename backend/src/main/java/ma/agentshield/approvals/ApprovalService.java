@@ -74,7 +74,7 @@ public class ApprovalService {
         approval.setRunId(runId);
         try {
             Approval saved = approvals.saveAndFlush(approval);
-            if (notifications != null && (requestedBy != null || conversationId != null)) {
+            if (notifications != null && simulationId == null && (requestedBy != null || conversationId != null)) {
                 // Action du Workspace ou reponse automatique : approbateurs (RBAC) et demandeur notifies, apres validation.
                 notifications.notifyRolesAfterCommit(java.util.List.of("APPROVER", "ADMIN"),
                         ma.agentshield.notifications.NotificationService.Notice.of("approval_required", "warning",

@@ -24,7 +24,7 @@ export default function App() {
           <Route path="workspace" element={<RequirePermission permission="workspace:use"><LiveWorkspace /></RequirePermission>} />
           <Route path="monitor" element={<RequirePermission permission="events:view"><LiveSecurityMonitor /></RequirePermission>} />
           <Route path="threats" element={<RequirePermission permission="incidents:view"><ThreatMonitoring /></RequirePermission>} />
-          <Route path="approvals" element={<RequirePermission permission="approvals:view"><ApprovalCenter /></RequirePermission>} />
+          <Route path="approvals" element={<RequirePermission permission="approvals:own"><ApprovalCenter /></RequirePermission>} />
           <Route path="audit" element={<RequirePermission permission="audit:view"><AuditTrail /></RequirePermission>} />
           <Route path="analytics" element={<RequirePermission permission="analytics:view"><DetectionAnalytics /></RequirePermission>} />
           <Route path="settings" element={<RequirePermission permission="settings:view"><Settings /></RequirePermission>} />

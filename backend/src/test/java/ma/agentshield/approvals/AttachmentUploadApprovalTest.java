@@ -25,7 +25,7 @@ class AttachmentUploadApprovalTest {
     private final byte[] pdf = "%PDF-1.4 document de test synthetique".getBytes(StandardCharsets.UTF_8);
 
     private ApprovalDecisionService service() {
-        var s = new ApprovalDecisionService(null, null, null, null, null, null, new SecretMasker(), new ObjectMapper(), Clock.systemUTC());
+        var s = new ApprovalDecisionService(null, null, null, null, null, null, new SecretMasker(), new ObjectMapper(), Clock.systemUTC(), null);
         s.setDocuments(store);
         return s;
     }

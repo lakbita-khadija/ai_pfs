@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import ma.agentshield.auditlog.AuditLogService;
+import ma.agentshield.auth.UserAccount;
 import ma.agentshield.auth.UserAccountRepository;
 import ma.agentshield.events.SecretMasker;
 import ma.agentshield.integration.AiServiceClient;
@@ -26,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Decision humaine sur une action CONFIRM (AS-S3-013, F08). Une action n'est reprise que si : la demande existe, elle
  * est encore en attente et non expiree, l'empreinte lue par l'approbateur est celle enregistree, les parametres
  * conserves correspondent encore a cette empreinte, et UNE SEULE decision a reussi (prise en charge atomique).
- * Separation des roles : le demandeur d'une action ne peut pas l'approuver, meme ADMIN (il peut la refuser).
+ * Separation des taches ({@link ApprovalPolicy}) : ni le demandeur ni un auteur du contenu n'approuve, meme ADMIN (il peut retirer sa demande).
  * Aucun appel de reprise n'est fait pour un refus. Jamais de parametres ni de secret dans les journaux.
  */
 @Service
@@ -43,6 +44,7 @@ public class ApprovalDecisionService {
     private final SecretMasker masker;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final ApprovalPolicy policy;
     private AuditLogService audit;
     private ma.agentshield.notifications.NotificationService notifications;
 
@@ -56,7 +58,7 @@ public class ApprovalDecisionService {
      * (confirmation de l'outil), refusee ou en echec. Jamais « executee » sans confirmation du connecteur.
      */
     private void notifyOutcome(Approval a, String state, String detail) {
-        if (notifications == null || (a.getRequestedBy() == null && a.getConversationId() == null)) {
+        if (notifications == null || a.getSimulationId() != null || (a.getRequestedBy() == null && a.getConversationId() == null)) {
             return;
         }
         String label = ToolLabels.label(a.getToolName());
@@ -133,9 +135,37 @@ public class ApprovalDecisionService {
         }
     }
 
+    /** Decision acceptee : l'acteur est l'approbateur, {@code requester} le demandeur ; les deux identites restent distinctes. */
+    private void traceDecision(String username, String action, Approval approval) {
+        if (audit != null) {
+            audit.record(AuditLogService.Entry.of(username, action, "SUCCESS").resource("approval", approval.getId())
+                    .details(Map.of("tool", approval.getToolName(), "requester", requester(approval))));
+        }
+    }
+
+    /** Tentative refusee (auto-approbation, rejeu, expiration, compte non habilite) : toujours tracee, sans aucun parametre. */
+    private void denied(String action, String username, Approval approval, String reason) {
+        if (audit != null) {
+            audit.record(AuditLogService.Entry.of(username, action, "DENIED").resource("approval", approval.getId())
+                    .details(Map.of("tool", approval.getToolName(), "requester", requester(approval), "reason", reason)));
+        }
+    }
+
+    private String requester(Approval approval) {
+        return approval.getRequestedBy() == null ? "inconnu"
+                : users.findById(approval.getRequestedBy()).map(UserAccount::getUsername).orElse("inconnu");
+    }
+
+    private void requireDecider(UserAccount account, Approval approval) {
+        if (!ApprovalPolicy.mayDecide(account)) {
+            denied("APPROVAL_UNAUTHORIZED", account.getUsername(), approval, ApprovalPolicy.Block.NOT_AUTHORIZED.name());
+            throw new AccessDeniedException("Compte non habilite");
+        }
+    }
+
     public ApprovalDecisionService(ApprovalRepository approvals, ApprovalService approvalService,
             ApprovalReadService reads, UserAccountRepository users, ApprovalSimulations simulations,
-            AiServiceClient ai, SecretMasker masker, ObjectMapper mapper, Clock clock) {
+            AiServiceClient ai, SecretMasker masker, ObjectMapper mapper, Clock clock, ApprovalPolicy policy) {
         this.approvals = approvals;
         this.approvalService = approvalService;
         this.reads = reads;
@@ -145,6 +175,7 @@ public class ApprovalDecisionService {
         this.masker = masker;
         this.mapper = mapper;
         this.clock = clock;
+        this.policy = policy;
     }
 
     public ApprovalView approve(UUID id, String parametersHash, String comment, String username) {
@@ -157,8 +188,9 @@ public class ApprovalDecisionService {
 
     @org.springframework.transaction.annotation.Transactional
     public ApprovalView revise(UUID id, String hash, String subject, String body, String username) {
-        users.findByUsername(username).orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
+        UserAccount author = users.findByUsername(username).orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
         Approval a = approvals.findById(id).orElseThrow(ApprovalController::notFound);
+        requireDecider(author, a);
         Instant now = clock.instant();
         if (ApprovalReadService.effectiveStatus(a, now) != ApprovalStatus.PENDING || !a.getParametersHash().equals(hash)
                 || !"send_email".equals(a.getToolName()) || a.getSimulationId() != null) {
@@ -175,6 +207,7 @@ public class ApprovalDecisionService {
         // CAS obtains the database row lock before contacting Python. Failure rolls back the DB update.
         if (approvals.reviseVersion(id, json, nextHash, hash, now, ApprovalStatus.PENDING) != 1)
             throw conflict("Version obsolete.");
+        policy.recordRevision(id, author.getId(), hash, nextHash); // annulee avec la revision si le service IA la refuse
         String correlation = CorrelationIds.newId();
         try {
             ai.reviseApproval(id.toString(), a.getToolName(), previous, next, correlation);
@@ -186,35 +219,35 @@ public class ApprovalDecisionService {
         return reads.find(id).orElseThrow(ApprovalController::notFound);
     }
 
-    static final String SELF_APPROVAL = "Vous etes a l'origine de cette demande : un autre compte APPROVER ou ADMIN doit l'approuver.";
-
-    /** Demandeur : compte du Workspace (ou proprietaire de la reponse automatique), sinon compte qui a lance la simulation. */
-    private boolean isRequester(Approval approval, UUID account) {
-        return account.equals(approval.getRequestedBy()) || account.equals(simulations.createdBy(approval.getSimulationId()));
-    }
-
     private ApprovalView decide(UUID id, boolean approve, String parametersHash, String comment, String username) {
-        UUID approver = users.findByUsername(username).map(u -> u.getId())
-                .orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
+        UserAccount account = users.findByUsername(username).orElseThrow(() -> new AccessDeniedException("Compte inconnu"));
+        UUID approver = account.getId();
         Approval approval = approvals.findById(id).orElseThrow(ApprovalController::notFound);
+        requireDecider(account, approval);
         Instant now = clock.instant();
 
         ApprovalStatus effective = ApprovalReadService.effectiveStatus(approval, now);
         if (effective == ApprovalStatus.EXPIRED) {
+            denied("APPROVAL_DECISION_DENIED", username, approval, "EXPIRED");
             throw conflict("Demande expiree.");
         }
         if (effective != ApprovalStatus.PENDING) {
+            denied("APPROVAL_REPLAY_DENIED", username, approval, effective.name());
             throw conflict("Demande deja traitee.");
         }
         if (!MessageDigest.isEqual(approval.getParametersHash().getBytes(StandardCharsets.UTF_8),
                 parametersHash.getBytes(StandardCharsets.UTF_8))) {
+            denied("APPROVAL_DECISION_DENIED", username, approval, "PARAMETERS_CHANGED");
             throw conflict("Empreinte des parametres differente.");
         }
         Map<String, Object> arguments = null;
         if (approve) {
-            if (isRequester(approval, approver)) {
-                trace(username, "APPROVAL_APPROVED", "DENIED", id, "reason", "Auto-approbation refusee");
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, SELF_APPROVAL);
+            ApprovalPolicy.Block block = policy.blockFor(approval, account).orElse(null);
+            if (block != null) {
+                // Demandeur inconnu : refus d'habilitation, pas une tentative d'auto-approbation.
+                denied(block == ApprovalPolicy.Block.OWN_REQUEST || block == ApprovalPolicy.Block.EDITED_CONTENT
+                        ? "APPROVAL_SELF_DENIED" : "APPROVAL_UNAUTHORIZED", username, approval, block.name());
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, block.message());
             }
             arguments = verifiedArguments(approval);
         }
@@ -222,6 +255,7 @@ public class ApprovalDecisionService {
         String safeComment = comment == null ? null : masker.mask(comment);
         ApprovalStatus target = approve ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
         if (approvals.claimVersion(id, target, approver, now, safeComment, ApprovalStatus.PENDING, parametersHash) == 0) {
+            denied("APPROVAL_REPLAY_DENIED", username, approval, "CONCURRENT_DECISION");
             throw conflict("Demande deja traitee ou expiree.");
         }
 
@@ -238,7 +272,7 @@ public class ApprovalDecisionService {
                     // Jamais d'appel au service sans le fichier original : echec visible, rien n'est importe.
                     approvals.recordExecution(id, ExecutionStatus.FAILED, ATTACHMENT_MISSING, clock.instant(), ExecutionStatus.EXECUTING);
                     notifyOutcome(approval, "failed", ATTACHMENT_MISSING);
-                    trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                    traceDecision(username, "APPROVAL_APPROVED", approval);
                     trace(AuditLogService.SYSTEM, "ACTION_FAILED", "FAILURE", id, "reason", "Piece jointe indisponible");
                     simulations.complete(approval.getSimulationId(), now);
                     return reads.find(id).orElseThrow(ApprovalController::notFound);
@@ -253,7 +287,7 @@ public class ApprovalDecisionService {
                 approvals.recordExecution(id, outcome, detail, clock.instant(), ExecutionStatus.EXECUTING);
                 notifyOutcome(approval, "approved", null);
                 notifyOutcome(approval, outcome == ExecutionStatus.EXECUTED ? "executed" : "failed", detail);
-                trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                traceDecision(username, "APPROVAL_APPROVED", approval);
                 // Resultat REEL de l'outil, distinct de la decision humaine : jamais de succes avant la confirmation de l'outil.
                 trace(AuditLogService.SYSTEM, "ACTION_" + outcome.name(), outcome == ExecutionStatus.EXECUTED ? "SUCCESS" : "FAILURE", id,
                         "tool", approval.getToolName());
@@ -271,14 +305,14 @@ public class ApprovalDecisionService {
                         "Action introuvable ou parametres differents cote service IA : rien n'a ete execute. Recreez la demande.",
                         clock.instant(), ExecutionStatus.EXECUTING);
                 notifyOutcome(approval, "failed", "Action introuvable ou parametres differents cote service IA : rien n'a ete execute.");
-                trace(username, "APPROVAL_APPROVED", "SUCCESS", id, "tool", approval.getToolName());
+                traceDecision(username, "APPROVAL_APPROVED", approval);
                 trace(AuditLogService.SYSTEM, "ACTION_FAILED", "FAILURE", id, "reason", "Reprise refusee par le service IA");
                 throw conflict("Le service IA refuse la reprise : action expiree, deja reprise ou parametres differents. Rien n'a ete execute.");
             }
         } else {
             log.info("Approbation refusee id={} par={}", id, username);
             notifyOutcome(approval, "rejected", safeComment);
-            trace(username, "APPROVAL_REJECTED", "SUCCESS", id, "tool", approval.getToolName());
+            traceDecision(username, "APPROVAL_REJECTED", approval);
         }
         simulations.complete(approval.getSimulationId(), now);
         return reads.find(id).orElseThrow(ApprovalController::notFound);

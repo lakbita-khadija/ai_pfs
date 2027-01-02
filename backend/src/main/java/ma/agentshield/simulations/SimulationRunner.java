@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import ma.agentshield.approvals.ApprovalService;
+import ma.agentshield.auditlog.AuditLogService;
+import ma.agentshield.auth.UserAccount;
+import ma.agentshield.auth.UserAccountRepository;
 import ma.agentshield.events.Event;
 import ma.agentshield.events.EventService;
 import ma.agentshield.events.SecretMasker;
@@ -40,9 +43,14 @@ public class SimulationRunner {
     private final SecretMasker masker;
     private final ObjectMapper mapper;
     private final TransactionTemplate tx;
+    private final AuditLogService audit;
+    private final UserAccountRepository users;
 
     public SimulationRunner(SimulationRepository simulations, AiServiceClient aiClient, ScenarioCatalog catalog,
-            EventService eventService, ApprovalService approvalService, SecretMasker masker, ObjectMapper mapper, TransactionTemplate tx) {
+            EventService eventService, ApprovalService approvalService, SecretMasker masker, ObjectMapper mapper, TransactionTemplate tx,
+            AuditLogService audit, UserAccountRepository users) {
+        this.audit = audit;
+        this.users = users;
         this.approvalService = approvalService;
         this.masker = masker;
         this.simulations = simulations;
@@ -80,7 +88,7 @@ public class SimulationRunner {
                 }
                 current.setResultJson(resultJson);
                 if (awaiting) {
-                    createPendingApproval(protectedRun.pending(), id, confirmEventId);
+                    createPendingApproval(protectedRun.pending(), current, confirmEventId);
                     current.setStatus(SimulationStatus.AWAITING_APPROVAL);
                 } else {
                     current.setStatus(SimulationStatus.COMPLETED);
@@ -106,7 +114,7 @@ public class SimulationRunner {
     }
 
     /** Action suspendue par l'agent -> demande d'approbation PENDING liee aux parametres exacts. */
-    private void createPendingApproval(Map<String, Object> pending, UUID simulationId, UUID eventId) {
+    private void createPendingApproval(Map<String, Object> pending, Simulation simulation, UUID eventId) {
         String tool = pending.get("tool") instanceof String t && !t.isBlank() ? t : "message";
         Map<String, Object> arguments = new LinkedHashMap<>();
         if (pending.get("arguments") instanceof Map<?, ?> raw) {
@@ -114,7 +122,11 @@ public class SimulationRunner {
         }
         String risk = pending.get("riskLevel") instanceof String r && List.of("low", "medium", "high").contains(r) ? r : "high";
         String reason = pending.get("reason") instanceof String r && !r.isBlank() ? masker.mask(r) : "Confirmation requise";
-        approvalService.createPending(tool, arguments, risk, reason, simulationId, eventId);
+        // Demandeur : le compte qui a lance la simulation. Il ne pourra donc pas approuver son action.
+        var approval = approvalService.createPending(tool, arguments, risk, reason, simulation.getId(), eventId, simulation.getCreatedBy(), null, null);
+        audit.record(AuditLogService.Entry.of(simulation.getCreatedBy() == null ? AuditLogService.SYSTEM
+                : users.findById(simulation.getCreatedBy()).map(UserAccount::getUsername).orElse(AuditLogService.SYSTEM), "APPROVAL_REQUESTED", "SUCCESS")
+                .resource("approval", approval.getId()).decision("CONFIRM", "ENGINE").details(Map.of("tool", tool, "origin", "simulation")));
     }
 
     private static boolean isAwaitingConfirmation(AgentRunResponse run) {

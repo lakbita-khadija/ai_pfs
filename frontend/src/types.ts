@@ -135,7 +135,16 @@ export interface Approval {
   executionDetail?: string | null;
   executedAt?: string | null;
   requestedBy?: string | null;
+  decisionReason?: string | null;
+  /** Détail uniquement, calculé par le backend pour le compte connecté (il revérifie tout à la décision). */
+  ownRequest?: boolean | null;
+  approvalBlock?: ApprovalBlock | null;
+  initialRequest?: string | null;
+  guardAlerts?: GuardAlert[] | null;
 }
+
+export type ApprovalBlock = "OWN_REQUEST" | "EDITED_CONTENT" | "UNKNOWN_REQUESTER" | "NOT_AUTHORIZED";
+export interface GuardAlert { module: string; stage: string | null; decision: string; attackType: string | null; riskLevel: string | null; reasonCode: string | null }
 
 export interface ApprovalPage {
   items: Approval[];
@@ -240,7 +249,7 @@ export interface AuditLogEntry {
 export interface AuditLogPage { items: AuditLogEntry[]; page: number; size: number; total: number; facets?: { actions: string[]; actors: string[] } }
 export interface AuditLogQuery { search: string; actor: string; action: string; outcome: string; decision: string; from: string; to: string; page: number; size: number }
 
-export interface ApprovalStats { byStatus: Record<string, number>; byExecution: Record<string, number>; total: number }
+export interface ApprovalStats { decidable?: number; byStatus: Record<string, number>; byExecution: Record<string, number>; total: number }
 export interface ApprovalHistoryEntry { timestamp: string; action: string; actor: string | null; outcome: string }
 
 export interface EvaluationReports {

@@ -18,6 +18,8 @@ public final class Permissions {
     public static final String INCIDENTS_VIEW = "incidents:view";
     public static final String INCIDENTS_MANAGE = "incidents:manage";
     public static final String APPROVALS_VIEW = "approvals:view";
+    /** Consulter SES demandes et leur statut (tous les roles), sans pouvoir decider. */
+    public static final String APPROVALS_OWN = "approvals:own";
     public static final String APPROVALS_DECIDE = "approvals:decide";
     public static final String AUDIT_VIEW = "audit:view";
     public static final String AUDIT_EXPORT = "audit:export";
@@ -28,7 +30,7 @@ public final class Permissions {
     public static final String INTEGRATIONS_MANAGE = "integrations:manage";
 
     private static final List<String> COMMON = List.of(OVERVIEW_VIEW, WORKSPACE_USE, EVENTS_VIEW, INCIDENTS_VIEW,
-            ANALYTICS_VIEW, SETTINGS_VIEW);
+            APPROVALS_OWN, ANALYTICS_VIEW, SETTINGS_VIEW);
     private static final Map<Role, List<String>> BY_ROLE = new EnumMap<>(Role.class);
 
     static {

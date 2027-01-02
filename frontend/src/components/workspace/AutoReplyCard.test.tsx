@@ -65,10 +65,19 @@ describe("Carte de réponse automatique dans le Workspace", () => {
       "POST /api/approvals/ap-1/approve": () => { sent = true; return { body: replyApproval({ status: "APPROVED", executionStatus: "EXECUTED" }) }; },
     });
     await user.click(await screen.findByRole("button", { name: /Approuver et envoyer/ }));
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false); // confirmation explicite avant tout envoi
+    await user.click(screen.getByRole("button", { name: "Confirmer l'approbation" }));
     await waitFor(() => expect(api.calls.find((c) => c.url === "/api/approvals/ap-1/approve")?.body).toEqual({ parametersHash: "a".repeat(64) }));
     expect(await screen.findByText("Envoyé")).toBeInTheDocument();
     expect(screen.getByText(/message 18c9/)).toBeInTheDocument();
     expect(api.calls.filter((c) => c.url === "/api/approvals/ap-1/approve")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Approuver et envoyer/ })).toBeNull();
+  });
+
+  it("le propriétaire, même administrateur, n'a pas de bouton d'approbation", async () => {
+    renderCard(card(), { "GET /api/approvals/ap-1": { body: replyApproval({ ownRequest: true, approvalBlock: "OWN_REQUEST" }) } });
+    expect(await screen.findByRole("button", { name: "Retirer ma demande" })).toBeEnabled();
+    expect(screen.getByText(/En attente d'une approbation indépendante/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approuver et envoyer/ })).toBeNull();
   });
 
@@ -102,7 +111,7 @@ describe("Carte de réponse automatique dans le Workspace", () => {
 
   it("un analyste voit la carte mais ne peut ni approuver ni refuser", async () => {
     renderCard(card(), { "GET /api/workspace/approvals/ap-1": { body: replyApproval() } }, ANALYST);
-    expect(await screen.findByText(/Seul un approbateur/)).toBeInTheDocument();
+    expect(await screen.findByText(/Seul un autre compte approbateur/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approuver et envoyer/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Refuser/ })).toBeNull();
   });
